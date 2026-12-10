@@ -3,16 +3,15 @@ export interface DemoPrompt {
   topic: string;
 }
 
+const prompt = (text: string): DemoPrompt => ({ label: text, topic: text });
+
 export const DEMO_PROMPTS: DemoPrompt[] = [
-  {
-    label: "Why the American colonists wanted independence",
-    topic: "Why did the American colonists want independence from Britain?",
-  },
-  { label: "How photosynthesis works", topic: "How does photosynthesis turn sunlight into food?" },
-  { label: "How a solar eclipse happens", topic: "Why does a solar eclipse happen, and why is it rare?" },
-  { label: "How the heart pumps blood", topic: "How does the human heart pump blood around the body?" },
-  { label: "What a lever is", topic: "How do levers make work easier?" },
-  { label: "The water cycle", topic: "How does water move between the sea, the sky and the land?" },
-  { label: "Why the seasons change", topic: "Why do we have seasons?" },
-  { label: "How the Roman Empire grew", topic: "How did Rome grow from a small city into an empire?" },
+  prompt("How do supply and demand set a price?"),
+  prompt("How does probability work with two dice?"),
+  prompt("How does binary search work?"),
+  prompt("Explain how an electric circuit works with a battery and a bulb"),
+  prompt("How does the internet route a packet from my laptop to a website?"),
+  prompt("Why is the sky blue?"),
+  prompt("How do plate tectonics cause earthquakes and volcanoes?"),
+  prompt("How does the Moon cause the tides?"),
 ];
