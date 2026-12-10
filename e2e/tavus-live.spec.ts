@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 const code = process.env["NOMI_DEMO_CODE"] ?? "";
-const scenario = process.env["LIVE"] ?? "smoke";
+const scenario = process.env["LIVE"] ?? "";
 const outDir = process.env["LIVE_OUT"] ?? "test-results/tavus-live";
 const origin = "http://localhost:5199";
 const local = "http://127.0.0.1:4173";
@@ -16,7 +16,10 @@ declare global {
   }
 }
 
-test.skip(code === "", "set NOMI_DEMO_CODE to run against the live gateway and Tavus");
+test.skip(
+  code === "" || scenario === "",
+  "set NOMI_DEMO_CODE and LIVE=smoke or LIVE=full to spend Tavus minutes",
+);
 test.use({
   trace: "off",
   video: "off",

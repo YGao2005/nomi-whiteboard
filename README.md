@@ -1,111 +1,174 @@
 # Nomi whiteboard
 
 A whiteboard lesson that runs in a web browser.
-A tutor draws on an infinite canvas, one step at a time. The learner pans and zooms the canvas.
+A tutor talks with you and draws on an infinite canvas, one step at a time. You answer with a chip, by typing, by voice, or with the pen, and you pan and zoom the canvas.
 
-This repository is private for now. It holds no secrets: never add a key, a token, or a `.env` file.
+See it with no key and no sign-in: [a saved lesson on the hosted site](https://ygao2005.github.io/nomi-whiteboard/lesson.html?replay=caching-draw&autostart=1).
 
-## Try it (quick start)
+This repository is private for now. It holds no secrets: never commit a key, a token, or a `.env` file.
+
+## Try it (hosted)
 
 Open https://ygao2005.github.io/nomi-whiteboard/ in Chrome.
 
-1. Pick "Use an invite code" and type the invite you were given. An invite shares our gateway: you need no key. (A link of the form `...#code=<invite>` fills it in for you.)
-2. Pick a topic, or type your own. Eight topics that we tested:
-   - How do supply and demand set a price?
-   - How does probability work with two dice?
-   - How does binary search work?
-   - Explain how an electric circuit works with a battery and a bulb
-   - How does the internet route a packet from my laptop to a website?
-   - Why is the sky blue?
-   - How do plate tectonics cause earthquakes and volcanoes?
-   - How does the Moon cause the tides?
+1. Pick "Use an invite code" and type the invite you were given. An invite shares our gateway: you need no key. A link of the form `...#code=<invite>` fills it in for you.
+2. Pick a topic, or type your own. The start screen lists eight topics that we tested (`src/demo-prompts.ts`).
 3. Press Start lesson. Allow the microphone if you use the Tavus face: the tutor talks, you can speak, and it stops when you interrupt.
 
-What to expect: the first mark appears in about 4 to 6 seconds. Each turn adds a slide to the right of the last one. Answer a question with a chip, by typing, by voice, or by drawing. Drag or scroll to pan, pinch or Ctrl+scroll to zoom. M mutes the microphone. The lesson menu ends the lesson. The call has a time cap.
-Topics that need a map or a body diagram (the heart, history maps) use a real picture from Wikimedia Commons with an invite.
+What to expect: the first mark appears in about 4 to 6 seconds. Each turn adds a slide to the right of the last one. Drag or scroll to pan, pinch or Ctrl+scroll to zoom. M mutes the microphone. The lesson menu ends the lesson. The call has a time cap.
+Topics that need a map or a body diagram use a real picture from Wikimedia Commons when you use an invite.
 
-Own keys: pick "Use your own keys" and paste an Anthropic key and a Tavus key. Both are needed. The browser sends tutor calls to api.anthropic.com (Sonnet 5.5) and face calls to tavusapi.com, and nothing else. The first lesson makes the two tools and the persona in your Tavus account (`src/tavus/persona.ts`), and later lessons reuse them. The face call has a 15 minute cap. Pictures of the web come only with an invite; with your own keys the board draws the labelled placeholder frame.
+Own keys: pick "Use your own keys" and paste an Anthropic key and a Tavus key. Both are needed. The browser sends tutor calls to api.anthropic.com and face calls to tavusapi.com, and nothing else. The first lesson makes the two tools and the persona in your Tavus account (`src/tavus/persona.ts`), and later lessons reuse them. The face call has a 15 minute cap. With your own keys, the board draws a labelled placeholder frame where a web picture would go.
 
 Privacy: the page is static. Your keys stay in this browser (localStorage) until you press Forget keys. Your invite stays in this browser tab (sessionStorage). Your voice goes to Tavus for the face call only. With an invite, tutor words go through our gateway to zero-data-retention model providers; with your own keys, they go straight from your browser to Anthropic. We keep no recording.
 
-Host it yourself: `pnpm deploy:pages` builds with the base path `/nomi-whiteboard/` and force-pushes `dist` to the `gh-pages` branch (nothing else). The root page opens `lesson.html`; the saved-lesson page is `replay.html`. Check a hosted site with `HOSTED_URL=<site> HOSTED_LIVE=1 pnpm exec playwright test -c playwright.hosted.config.ts`: the live part needs an invite (see `e2e/s6/kit.ts`) and costs a few cents.
+## Run it on your computer
 
-## Run it locally
+You need:
+
+| Tool                                          | Version                                    | For                                  |
+| --------------------------------------------- | ------------------------------------------ | ------------------------------------ |
+| [Node.js](https://nodejs.org)                 | 22.18 or later (24 LTS is in `.nvmrc`)     | everything                           |
+| [pnpm](https://pnpm.io)                       | 9 (`corepack enable` gives the pinned one) | everything                           |
+| Chromium for Playwright                       | installed by `pnpm bootstrap`              | the tests                            |
+| [Rust](https://rustup.rs) and a Nomi checkout | `rust-toolchain.toml` pins Rust            | only to build the lesson brain again |
 
 ```sh
-pnpm install
+git clone https://github.com/YGao2005/nomi-whiteboard
+cd nomi-whiteboard
+corepack enable
+pnpm bootstrap
 pnpm dev
 ```
 
-Open the address that `pnpm dev` prints.
+`pnpm bootstrap` checks Node.js and pnpm, installs the packages and Chromium, and runs the type check. It tells you what to do when a tool is missing. On Linux, Chromium also needs system libraries: `pnpm exec playwright install --with-deps chromium` (it uses sudo).
+
+Then open one of these pages on the address that `pnpm dev` prints (usually http://localhost:5173):
+
+| Page                                           | Needs     | What it does                                                        |
+| ---------------------------------------------- | --------- | ------------------------------------------------------------------- |
+| `/lesson.html?replay=caching-draw&autostart=1` | nothing   | Plays a saved lesson through the real lesson code. No network call. |
+| `/lesson.html`                                 | an invite | The start screen, then a live lesson through our gateway.           |
+| `/lesson.html`, "Use your own keys"            | two keys  | A live lesson that calls Anthropic and Tavus from your browser.     |
+| `/ui.html`                                     | nothing   | The component gallery.                                              |
+
+`/` is the older replay page of the first slides. The lesson is `lesson.html`.
+
+### Lesson page options
+
+- `?replay=<deck>` plays a saved lesson with no model call: `caching-draw` (drawn slides, `src/lesson/page/decks/`) or `caching` (the core's test deck, `packages/lesson-wasm/test/fixtures/decks/`). `?autostart=1` skips the start screen.
+- `#code=<invite>` sets the invite (kept in sessionStorage). `?topic=` sets the topic. `?gw=<url>` sets the demo gateway.
+- `?voice=tavus` (the default), `browser`, or `none`. A replay uses `none` unless you set it. `?cap=<seconds>` sets the Tavus call cap. `?video=0` leaves your camera off.
+- `?fakemic=1` feeds `public/voices/*.wav` to the Tavus call as the learner (`window.__voice.play("voices/answer.wav")`).
+- A live run from a port that the gateway does not allow: `GATEWAY_URL=<gateway> node scripts/gateway-proxy.ts`, then `?gw=http://127.0.0.1:4298/demo`.
 
 ## Check it
 
 ```sh
 pnpm typecheck
 pnpm lint
-pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-The install step is needed one time. Each test records a video in `test-results/
+One spec: `pnpm exec playwright test e2e/lesson-app.spec.ts`. All tests are Playwright specs in `e2e/`, run one at a time (about 25 minutes for all). They mock the gateway, Anthropic and Tavus, so they need no key and make no paid call. One exception needs the network: `e2e/hosted/hosted-smoke.spec.ts` opens the hosted site. Each test records a video in `test-results/`.
 
-## Lesson brain (WebAssembly)
+The live specs skip themselves, and they cost money. Each needs credentials and a switch. Put the credentials in `.env` (copy `.env.example`); the Playwright configs read it. Type the switch for one run only, so that a plain `pnpm test:e2e` never spends money: `SMOKE_LIVE=1 pnpm exec playwright test e2e/live-smoke.spec.ts`.
 
-The lesson state machine is Rust code from the Nomi repository, built as WebAssembly.
-The built output is in `packages/lesson-wasm/pkg/`, so you do not need Rust to run or test the page.
-To build it again, you need a Nomi checkout that has the change from pull request 2698, and `wasm-bindgen` 0.2.129 in `.tools/bin/`:
+| Switch (one run)              | Credentials (`.env`)                   | Spec                                                       |
+| ----------------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| `SMOKE_LIVE=1`                | `NOMI_GATEWAY_URL`, `NOMI_INVITE_CODE` | `e2e/live-smoke.spec.ts`                                   |
+| `S6_LIVE=1` or `S6_TAVUS=1`   | `NOMI_INVITE_CODE`                     | `e2e/s6/*` rehearsals (`S6_TAVUS` spends Tavus minutes)    |
+| `LIVE=smoke` or `LIVE=full`   | `NOMI_DEMO_CODE`                       | `e2e/tavus-live.spec.ts` (spends Tavus minutes)            |
+| `KEYS_LIVE=1`                 | `ANTHROPIC_API_KEY`, `TAVUS_API_KEY`   | `e2e/keys-live.spec.ts`                                    |
+| `HOSTED_LIVE=1`, `HOSTED_URL` | `NOMI_INVITE_CODE`                     | `pnpm exec playwright test -c playwright.hosted.config.ts` |
 
-```sh
-NOMI_CORE=~/Nomi/core pnpm build:wasm
+`e2e/no-flicker.spec.ts` and one test of `e2e/s6/full-lesson-replay.spec.ts` need `ffmpeg` and skip without it.
+
+## How it works
+
+```text
+  learner: voice, chips, typing, pen
+      |                         |
+      v                         v
+  Tavus face (Daily call)    dock, panel, toolbar          src/ui/
+  TavusRelay, TavusSpeaker      |
+  src/tavus/                    |
+      |   heard words, turns    |   answers, controls
+      +------------+------------+
+                   v
+          LessonController                                 src/lesson/controller/
+          (turns, slides, camera, pen, timers)
+                   |                       ^
+                   v                       | replies
+          LessonHost + lesson brain  --->  ModelTransport   src/lesson/
+          (Rust core as WebAssembly)       gateway | own key | replay
+          packages/lesson-wasm/            src/lesson/gateway.ts, src/direct/, src/lesson/transport.ts
+                   |
+                   v  slides and steps
+          LessonCanvas (frames, camera, ink)                src/app/lesson-canvas.ts
+                   |
+                   v  one iframe
+          board runtime (draws each part in a worker)      vendor/board-runtime/
+          picture packs from Cache Storage                 src/pictures/, public/pack-sw.js
 ```
 
-`packages/lesson-wasm/SOURCE` names the Nomi commit.
+`src/app/app.ts` builds this graph for `lesson.html`. The lesson brain decides each step: it asks the model for the next slide, reads the reply, and tells the canvas what to draw and the speaker what to say. Tavus hears the learner and decides when the learner has the floor; the tutor's words go back to Tavus as `conversation.echo`. If the call cannot start or drops, the lesson goes on with the browser voice.
 
-## UI
+In progress: route A (#2751) makes Tavus the talker, through our gateway as its model, and a separate drawer owns the board.
 
-`src/ui/` holds the Nomi Mac look: `tokens.css` (colors, type, spacing, shadows, motion), `icons.ts`, and plain DOM components with props and events (`panel/`, `shell/`).
-`ui.html` is the component gallery: `?fixture=beside|over|closed|card|card4` match the Mac snapshots in `e2e/mac-reference/`, `?shell=transcript|chat` shows the lesson shell, `?theme=dark` switches the palette.
+## Folders
 
-## The lesson page
+| Folder                     | What it holds                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/`                 | `lesson.html`: the start screen hand-off, the lesson graph, the canvas.                                                   |
+| `src/lesson/`              | The lesson host over the WebAssembly brain, with an injected clock and a model transport. `controller/` runs a lesson.    |
+| `src/ui/`                  | The Nomi Mac look: `tokens.css`, `icons.ts`, and plain DOM components with props and events. Gallery: `ui.html`.          |
+| `src/tavus/`               | The Tavus face call: Daily room, relay of its events, speaker. `tavus.html` is the call on its own.                       |
+| `src/start/`               | The start screen: invite or own keys, topic, plain-word errors.                                                           |
+| `src/pictures/`            | Web pictures: `K.picture` needs, the gateway picture source, the Cache Storage shelf.                                     |
+| `src/host/`, `src/canvas/` | The board runtime frame and its messages; the pan and zoom viewport.                                                      |
+| `src/direct/`, `src/keys/` | Own-keys mode: Anthropic and Tavus calls from the browser, and the key store.                                             |
+| `packages/lesson-wasm/`    | The Rust wrapper of the Nomi lesson core, its built output in `pkg/`, and the fixtures the tests replay.                  |
+| `vendor/`                  | Copies from the Nomi repository: board runtime, picture packs, contract schemas, tutor prompt. `SOURCE` names the commit. |
+| `e2e/`                     | Playwright specs. `support/` and `faults/kit.ts` hold the shared mocks. `mac-reference/` holds the Mac snapshots.         |
+| `scripts/`                 | Bootstrap, the wasm build, the sync from Nomi, the Pages deploy, the gateway proxy, the Tavus persona.                    |
 
-`lesson.html` is the one entry page: start card, then the lesson controller, the board, the dock and panel, the lesson menu, and the voice (Tavus face by default, browser voice or none as options).
+## The lesson brain (WebAssembly)
 
-- `#code=<invite>` sets the invite (kept in sessionStorage). `?topic=` sets the topic. `?gw=<url>` sets the demo gateway.
-- `?voice=tavus` (default), `browser`, or `none`. `?cap=<seconds>` sets the Tavus call cap, `?video=0` leaves the learner camera off.
-- `?replay=<deck>` runs a saved lesson with no model call (`caching`, `caching-draw`). `?autostart=1` skips the start card.
-- Live run from a port the gateway does not allow: `GATEWAY_URL=<gateway> node scripts/gateway-proxy.ts`, then `?gw=http://127.0.0.1:4298/demo`.
-- `?fakemic=1` feeds `public/voices/*.wav` to the Tavus call as the learner (`window.__voice.play("voices/answer.wav")`).
+The lesson state machine is Rust code from the Nomi repository (`nomi-lesson`, `nomi-board`), built as WebAssembly.
+The built output is committed in `packages/lesson-wasm/pkg/`, so you do not need Rust to run or test the page. `packages/lesson-wasm/SOURCE` names the Nomi commit.
+
+To build it again you need a Nomi checkout (a private repository):
+
+```sh
+NOMI_CORE=<nomi>/core pnpm bootstrap
+```
+
+`pnpm build:wasm` installs the `wasm-bindgen` that `packages/lesson-wasm/Cargo.toml` pins into `.tools/bin/` when it is missing, then builds. After a build, run `pnpm exec playwright test e2e/lesson-*.spec.ts`: the TypeScript host must still equal the native logs.
 
 ## Sync from Nomi
 
-One sync brings the Nomi core, the board runtime, the prompt and the fixtures to the commit named in `vendor/SOURCE` and `packages/lesson-wasm/SOURCE`.
+One sync brings the Nomi core, the board runtime, the prompt and the fixtures to one Nomi commit, and rebuilds the wasm:
 
 ```sh
-NOMI=~/Nomi pnpm sync:core
+NOMI=<nomi> pnpm sync:core
 ```
 
-`pnpm sync:core` copies `apps/board-runtime`, the contract files of `schemas/board-canvas`, the tutor prompt of the version `nomi-api` uses (`LESSON_PROMPT`) as `vendor/prompts/board-lesson/tutor.md`, the tutor role of `config/models.toml` as `vendor/tutor-role.json` (own-keys lessons use it), the shared fixtures and the report fixture, then rebuilds the wasm. Then write the native logs again: the golden logs (`test/fixtures/golden/`) and `test/fixtures/prompt-native.json` come from a throwaway native test in a scratch copy of Nomi (see `packages/lesson-wasm/SOURCE`). Run `pnpm exec playwright test e2e/lesson-*.spec.ts` after it: the TypeScript host must still equal the native logs.
+`scripts/sync-core.sh` copies `apps/board-runtime`, the contract files of `schemas/board-canvas`, the tutor prompt of the version `nomi-api` uses (`LESSON_PROMPT`) as `vendor/prompts/board-lesson/tutor.md`, the tutor role of `config/models.toml` as `vendor/tutor-role.json` (own-keys lessons use it), and the shared fixtures. Then write the native logs again: the golden logs (`packages/lesson-wasm/test/fixtures/golden/`) and `prompt-native.json` come from a throwaway native test in a scratch copy of Nomi (see `packages/lesson-wasm/SOURCE`).
 
-## Layout
+## Tavus call page (route B)
 
-- `src/`: the browser code (TypeScript, strict).
-- `src/lesson/`: the lesson host. It runs the WebAssembly lesson brain with an injected clock and a model transport (`ReplayTransport` for tests).
-- `vendor/board-runtime/`: the drawing runtime, copied one time from the Nomi repository. `SOURCE` names the commit.
-- `src/pictures/`: web pictures. When a slide calls `K.picture`, the wasm facade (`picture_needs`, from `nomi_lesson::needs_of_action`) names the pictures, `GatewayPictures` asks `{gateway}/ai/picture`, and `Shelf` keeps the pack in Cache Storage. `public/pack-sw.js` serves `pack/web-*@1/` from that cache, so the board runtime loads the pack as the Mac app does from disk. A slide waits for its pictures for up to 15 seconds; on a miss it keeps the placeholder frame.
-- `vendor/packs/`: the pictures and icons that the runtime can load.
-- `public/fixtures/`: saved lessons for the replay page.
-- `packages/lesson-wasm/`: the Rust wrapper and the built WebAssembly.
-- `e2e/`: Playwright tests.
+`tavus.html` runs a lesson with a Tavus face on its own page. The page starts the call through the demo gateway (`POST /demo/tavus/start`), and ends it on End, tab close, a dropped room and the cap.
+
+Open `/tavus.html#code=<invite>`. Query: `gw` (gateway URL), `cap` (seconds, default 140), `video=0` (no learner camera). Tests: `pnpm exec playwright test e2e/tavus*.spec.ts` (mock Daily and gateway).
+
+Customer key: `TAVUS_API_KEY=<key> node scripts/tavus-persona.ts` creates the two tools and the persona in that account and prints `{palId, faceId}`. It is idempotent. `--print` shows the request bodies without a key.
+
+## Host it yourself
+
+`pnpm deploy:pages` builds with the base path `/nomi-whiteboard/` and force-pushes `dist` to the `gh-pages` branch of `origin`. The root page opens `lesson.html`; the first replay page is `replay.html`.
+Check a hosted site with `HOSTED_URL=<site> pnpm exec playwright test -c playwright.hosted.config.ts`. Add `HOSTED_LIVE=1` and an invite to run one live lesson (a few cents).
 
 ## License
 
 No license has been chosen yet. See `LICENSE`.
-
-## Tavus call (route B)
-
-`tavus.html` runs a lesson with a Tavus face. The page starts the call through the demo gateway (`POST /demo/tavus/start`), and ends it on End, tab close, a dropped room and the cap. Tavus hears the learner and decides the turn; the tutor answers through the gateway and its lines go back to Tavus as `conversation.echo`. If the call cannot start or drops, the lesson goes on with browser voice.
-
-Open `/tavus.html#code=<invite>`. Query: `gw` (gateway URL), `cap` (seconds, default 140), `video=0` (no learner camera). Tests: `pnpm exec playwright test e2e/tavus*.spec.ts` (mock Daily and gateway). The live spec needs `NOMI_DEMO_CODE` and spends Tavus minutes: `LIVE=smoke|full`.
-
-Customer key: `TAVUS_API_KEY=<key> node scripts/tavus-persona.ts` creates the two tools and the persona (full pipeline, Tavus LLM muted by a `hand_to_tutor` tool, Raven-2 with callouts off, Sparrow-2) in that account and prints `{palId, faceId}`. It is idempotent. `--print` shows the request bodies without a key.

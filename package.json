@@ -5,9 +5,10 @@
   "type": "module",
   "packageManager": "pnpm@9.12.3",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   },
   "scripts": {
+    "bootstrap": "sh scripts/bootstrap.sh",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

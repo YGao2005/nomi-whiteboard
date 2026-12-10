@@ -1,4 +1,7 @@
 import { defineConfig } from "@playwright/test";
+import { loadDotEnv } from "./e2e/support/env";
+
+loadDotEnv(import.meta.dirname);
 
 const base = process.env["S6_BASE"] ?? "https://ygao2005.github.io/nomi-whiteboard/";
 
