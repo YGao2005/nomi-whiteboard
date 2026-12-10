@@ -108,6 +108,71 @@ test.describe("the TS host runs the lesson brain with a replayed model", () => {
     ]);
   });
 
+  test("onBatch comes once after the effects of each wasm call, and a send inside it waits for the next turn", async ({
+    page,
+  }) => {
+    const seen = await page.evaluate((files) => {
+      const { clock: c, host: h, transport: t } = window.lesson;
+      const clock = new c.ManualClock();
+      const seen: string[] = [];
+      let sent = false;
+      const host = new h.LessonHost({
+        clock,
+        transport: new t.ReplayTransport({ fixtures: files, clock }),
+        view: () => ({ view: [0, 0, 1280, 720], focus: null }),
+        onStep: (step) => seen.push(`step:${step.event.type}:${step.from}`),
+        onEffect: (effect) => seen.push(`effect:${effect.type}`),
+        onAction: () => undefined,
+        onBatch: () => {
+          seen.push(`batch:${host.snapshot().lane.lane}`);
+          if (!sent) {
+            sent = true;
+            host.send({ type: "next" });
+          }
+        },
+      });
+      host.start({ kind: "lesson", concept: "caching", conceptual: true, pace: "now" });
+      clock.run();
+      host.dispose();
+      return seen;
+    }, deck("caching"));
+    expect(seen.slice(0, 7)).toEqual([
+      "step:start:person",
+      "effect:skipped",
+      "effect:save_version",
+      "effect:request",
+      "effect:start_timer",
+      "batch:thinking",
+      "step:next:person",
+    ]);
+    expect(seen.filter((item) => item.startsWith("batch")).length).toBeGreaterThan(3);
+    for (let at = 0; at < seen.length; at++) {
+      if (seen[at]?.startsWith("batch")) expect(seen[at + 1]?.startsWith("effect:")).toBeFalsy();
+    }
+  });
+
+  test("onBatch does not run after dispose", async ({ page }) => {
+    const batches = await page.evaluate((files) => {
+      const { clock: c, host: h, transport: t } = window.lesson;
+      const clock = new c.ManualClock();
+      let batches = 0;
+      const host = new h.LessonHost({
+        clock,
+        transport: new t.ReplayTransport({ fixtures: files, clock }),
+        view: () => ({ view: [0, 0, 1280, 720], focus: null }),
+        onEffect: (effect) => {
+          if (effect.type === "request") host.dispose();
+        },
+        onAction: () => undefined,
+        onBatch: () => batches++,
+      });
+      host.start({ kind: "lesson", concept: "caching", conceptual: true, pace: "now" });
+      clock.run();
+      return batches;
+    }, deck("caching"));
+    expect(batches).toBe(0);
+  });
+
   test("a wasm error reaches onFatal, and the host takes nothing after it", async ({ page }) => {
     const result = await page.evaluate((files) => {
       const { clock: c, host: h, transport: t } = window.lesson;
