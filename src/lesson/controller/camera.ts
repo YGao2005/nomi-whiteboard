@@ -52,7 +52,7 @@ export class LessonCamera {
         break;
       case "move":
         this.clearCue();
-        this.fly(decided.to, () => {
+        this.fly(decided.to, target, () => {
           this.host.ready(unit);
         });
         break;
@@ -75,7 +75,7 @@ export class LessonCamera {
       case "move":
         this.clearCue();
         this.moving = slide;
-        this.fly(decided.to, () => {
+        this.fly(decided.to, target, () => {
           if (this.moving === slide) this.moving = null;
         });
         return true;
@@ -97,7 +97,7 @@ export class LessonCamera {
     const target = this.host.board.slideArea([slide]);
     if (!target) return;
     const decided = camera({ ...this.signals(target, true), refit: true }, this.person, "follow");
-    if (decided.type === "move") this.fly({ ...decided.to, ease: "out" }, () => undefined);
+    if (decided.type === "move") this.fly({ ...decided.to, ease: "out" }, target, () => undefined);
   }
 
   personMove(target: Area, unit: number | null): void {
@@ -108,7 +108,7 @@ export class LessonCamera {
       if (unit !== null) this.host.ready(unit);
       return;
     }
-    this.fly({ ...decided.to, ease: "out" }, () => {
+    this.fly({ ...decided.to, ease: "out" }, target, () => {
       if (unit !== null) this.host.ready(unit);
     });
   }
@@ -136,10 +136,10 @@ export class LessonCamera {
     return this.host.board.following ? "follow" : "free";
   }
 
-  private fly(move: Move, then: () => void): void {
+  private fly(move: Move, box: Area, then: () => void): void {
     this.last = move.target;
     const mine = this.epoch;
-    void this.host.board.run(move).then(() => {
+    void this.host.board.run({ ...move, target: box }).then(() => {
       if (mine === this.epoch) then();
     });
   }

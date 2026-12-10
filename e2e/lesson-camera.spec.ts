@@ -298,7 +298,7 @@ test.describe("the lesson camera follows the engine's frames and new slides, and
       s.board.area = { x: 1500, y: 0, w: 1400, h: 900 };
       s.controller.show("t1s1");
       await settle();
-      return s.board.moves.map((move) => move.target.x < 0 && move.target.x + move.target.w > 1280);
+      return s.board.moves.map((move) => move.target.x === 0 && move.target.w === 1280);
     });
     expect(got).toEqual([true]);
   });
