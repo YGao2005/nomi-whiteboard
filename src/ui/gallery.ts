@@ -168,6 +168,7 @@ if (fixture !== null) {
             size: (params.get("face") ?? "full") as FaceSize,
             look: (params.get("look") ?? "idle") as FaceLook,
           },
+      params.get("chat"),
     ),
   );
 } else if (shellView === "transcript" || shellView === "chat") {

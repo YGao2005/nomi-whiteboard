@@ -25,13 +25,18 @@ export const loopOf = (points: [number, number][]): [number, number][] | null =>
   return Math.hypot(last[0] - first[0], last[1] - first[1]) <= size * LOOP_GAP ? points : null;
 };
 
+export const circleWords = (hit: Hit): { thing: string; ask: string } => {
+  if (hit.label !== null)
+    return { thing: `the label "${hit.label}" of the ${hit.thing}`, ask: "What does it mean?" };
+  return {
+    thing: hit.part === null ? `the ${hit.thing}` : `the ${hit.part} of the ${hit.thing}`,
+    ask: "What is it?",
+  };
+};
+
 export const circleQuestion = (hit: Hit): string => {
-  if (hit.label !== null) {
-    return `I circled the label "${hit.label}" of the ${hit.thing}. What does it mean?`;
-  }
-  return hit.part === null
-    ? `I circled the ${hit.thing}. What is it?`
-    : `I circled the ${hit.part} of the ${hit.thing}. What is it?`;
+  const { thing, ask } = circleWords(hit);
+  return `I circled ${thing}. ${ask}`;
 };
 
 export const inWorld = (slide: Area, area: Area): Area => {
