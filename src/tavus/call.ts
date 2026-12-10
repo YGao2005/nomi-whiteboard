@@ -30,6 +30,9 @@ export class TavusCall {
   private readonly listeners = new Set<Listener>();
   private capTimer: unknown = null;
   private ending: Promise<void> | null = null;
+  private palOn = false;
+  private userOn = false;
+  private present = false;
   private readonly unload = () => {
     void this.end("pagehide");
   };
@@ -104,8 +107,20 @@ export class TavusCall {
   private receive(data: unknown): void {
     const event = parseEvent(data);
     if (!event) return;
-    if (event.kind === "present") this.mark("pal-present");
+    if (event.kind === "present") {
+      if (this.present) return;
+      this.present = true;
+      this.mark("pal-present");
+    }
     if (event.kind === "left") this.mark("pal-left");
+    if (event.kind === "pal_speaking") {
+      if (event.on === this.palOn) return;
+      this.palOn = event.on;
+    }
+    if (event.kind === "user_speaking") {
+      if (event.on === this.userOn) return;
+      this.userOn = event.on;
+    }
     for (const fn of [...this.listeners]) fn(event);
   }
 
