@@ -82,6 +82,23 @@
   --nomi-control-search-height: 38px;
   --nomi-control-large-height: 44px;
   --nomi-titlebar-height: 53px;
+  --nomi-board-paper: #fbfbf8;
+  --nomi-board-ink: #1d2330;
+  --nomi-board-cue: #e07a1f;
+  --nomi-board-ring: #2f6fdf;
+  --nomi-board-ring-muted: #9aa1b2;
+  --nomi-face-background: #14161c;
+  --nomi-face-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+
+  --nomi-slide-shadow-blur: 8px;
+  --nomi-slide-shadow: rgb(0 0 0 / 6%);
+  --nomi-ring-offset: 9px;
+  --nomi-grid-dot: 0.7px;
+  --nomi-percent-width: 72px;
+  --nomi-step-segment-width: 8.5px;
+  --nomi-step-segment-height: 3px;
+  --nomi-step-gap: 4px;
+
   --nomi-control-large-corner: 10px;
   --nomi-surface-corner: 10px;
 
