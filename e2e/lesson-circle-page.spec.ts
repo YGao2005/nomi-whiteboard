@@ -41,7 +41,9 @@ const open = async (page: Page): Promise<string[]> => {
     sessionStorage.setItem("nomi.invite", "mock-invite");
   });
   await page.route("**/demo/ai/chat", (route) => {
-    bodies.push(route.request().postData() ?? "");
+    const body = route.request().postData() ?? "";
+    const call = JSON.parse(body) as { messages: { content: string }[] };
+    if (call.messages.at(-1)?.content.startsWith("KIND: ")) bodies.push(body);
     return route.fulfill({
       status: 200,
       headers: { "content-type": "text/event-stream" },
