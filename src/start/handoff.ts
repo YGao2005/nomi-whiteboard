@@ -1,5 +1,4 @@
 import { loadKeys, type Keys } from "../keys/store";
-import type { StartChoice } from "./screen";
 
 export const CODE_KEY = "nomi.invite";
 export const MODE_KEY = "nomi.start.mode";
@@ -8,7 +7,7 @@ const CHOICE_KEY = "nomi.start";
 export type Chosen =
   { mode: "invite"; code: string; topic: string } | { mode: "keys"; keys: Keys; topic: string };
 
-export const remember = (choice: StartChoice, session: Storage = sessionStorage): void => {
+export const remember = (choice: Chosen, session: Storage = sessionStorage): void => {
   session.setItem(CHOICE_KEY, JSON.stringify({ mode: choice.mode, topic: choice.topic }));
 };
 

@@ -1,7 +1,8 @@
 import "../ui/tokens.css";
 import "../ui/ui.css";
 import "./start.css";
-import { mountStart, type StartChoice } from "./screen";
+import { mountStart } from "./screen";
+import type { Chosen } from "./handoff";
 import { GATEWAY_URL } from "../keys/providers";
 import { remember } from "./handoff";
 
@@ -18,7 +19,7 @@ const next = params.get("next") ?? "/lesson.html";
 mountStart(app, {
   initialCode,
   probes: { gateway: params.get("gw") ?? GATEWAY_URL },
-  onReady: (choice: StartChoice) => {
+  onReady: (choice: Chosen) => {
     remember(choice);
     location.assign(next);
   },

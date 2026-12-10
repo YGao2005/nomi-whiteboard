@@ -1,14 +1,12 @@
 import { el } from "../ui/dom";
 import { DEMO_PROMPTS, type DemoPrompt } from "../demo-prompts";
-import { forgetKeys, hasKeys, loadKeys, saveKeys, type Keys } from "../keys/store";
+import { forgetKeys, hasKeys, loadKeys, saveKeys } from "../keys/store";
 import { explainError, type Explained } from "./errors";
+import { CODE_KEY, MODE_KEY, type Chosen } from "./handoff";
 import { checkInvite, checkKeys, type Probes } from "./probe";
 
-export type StartChoice =
-  { mode: "invite"; code: string; topic: string } | { mode: "keys"; keys: Keys; topic: string };
-
 export interface StartOptions {
-  onReady: (choice: StartChoice) => void;
+  onReady: (choice: Chosen) => void;
   probes?: Probes;
   prompts?: DemoPrompt[];
   storage?: Storage;
@@ -16,7 +14,6 @@ export interface StartOptions {
   initialCode?: string | undefined;
 }
 
-import { CODE_KEY, MODE_KEY } from "./handoff";
 const PRIVACY = "Your keys stay in this browser. They are sent only to Anthropic and Tavus, never to Nomi.";
 
 type Mode = "invite" | "keys";
