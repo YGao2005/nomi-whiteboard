@@ -9,6 +9,7 @@ import { describeStartError } from "./errors";
 import { FallbackSpeaker } from "./fallback";
 import { BrowserSpeaker } from "./browser-speaker";
 import { createFace } from "./face";
+import { createFakeMic } from "./fake-mic";
 import { httpGateway } from "./gateway";
 import { TavusRelay, watchPen, type LessonSide } from "./relay";
 import { TavusSpeaker } from "./speaker";
@@ -40,39 +41,7 @@ const mark = (name: string, detail?: string) => {
   marks.push({ name, at: Math.round(performance.now()), ...(detail === undefined ? {} : { detail }) });
 };
 
-const fakeMic = (() => {
-  if (params.get("fakemic") !== "1") return null;
-  const ctx = new AudioContext({ sampleRate: 48000 });
-  const dest = ctx.createMediaStreamDestination();
-  const silence = ctx.createConstantSource();
-  silence.offset.value = 0;
-  silence.connect(dest);
-  silence.start();
-  const buffers = new Map<string, AudioBuffer>();
-  return {
-    track: dest.stream.getAudioTracks()[0] as MediaStreamTrack,
-    async play(file: string) {
-      await ctx.resume();
-      let buffer = buffers.get(file);
-      if (!buffer) {
-        buffer = await ctx.decodeAudioData(await (await fetch(`/${file}`)).arrayBuffer());
-        buffers.set(file, buffer);
-      }
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(dest);
-      mark("voice:start", file);
-      const ended = new Promise<void>((resolve) => {
-        source.onended = () => {
-          resolve();
-        };
-      });
-      source.start();
-      await ended;
-      mark("voice:end", file);
-    },
-  };
-})();
+const fakeMic = params.get("fakemic") === "1" ? createFakeMic(mark) : null;
 
 const viewport = new Viewport();
 const face = createFace();

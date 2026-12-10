@@ -75,7 +75,7 @@ export const statusOf = (lane: LaneLike, flags: EarsFlags, listening: boolean): 
   return flags.hears ? "waiting" : "yourTurn";
 };
 
-export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags): DockState => {
+export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true): DockState => {
   const notice: DockNotice | null = ui.notice
     ? { text: ui.notice.text, button: ui.notice.button, disabled: ui.notice.disabled }
     : null;
@@ -83,7 +83,7 @@ export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags): DockState => {
     running: ui.running,
     caption: ui.caption,
     said: ui.said,
-    words: ui.words,
+    words: karaoke ? ui.words : "quiet",
     captionShown: ui.captionShown,
     questionOpen: ui.questionOpen,
     options: ui.options,
@@ -102,6 +102,8 @@ export interface BindOptions {
   setDock: (state: DockState) => void;
   hears?: boolean;
   speaking?: () => boolean;
+  listening?: () => boolean;
+  karaoke?: boolean;
   onMute?: (on: boolean) => void;
   onTranscript?: () => void;
   onDraw?: () => void;
@@ -120,6 +122,8 @@ export const bindLessonUi = ({
   setDock,
   hears = true,
   speaking = () => false,
+  listening,
+  karaoke = true,
   onMute,
   onTranscript,
   onDraw,
@@ -127,7 +131,11 @@ export const bindLessonUi = ({
 }: BindOptions): Binding => {
   let muted = false;
   const refresh = () => {
-    setDock(dockStateOf(controller.state, { hears, muted, speaking: speaking() }));
+    const ui =
+      listening && !controller.state.listening
+        ? { ...controller.state, listening: listening() }
+        : controller.state;
+    setDock(dockStateOf(ui, { hears, muted, speaking: speaking() }, karaoke));
   };
   const events: DockEvents = {
     onSubmit: (text) => {

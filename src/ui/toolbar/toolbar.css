@@ -200,3 +200,41 @@
   width: 56px;
   font-variant-numeric: tabular-nums;
 }
+
+.nomi-lesson-menu {
+  display: flex;
+  gap: var(--nomi-space-xs);
+  align-items: center;
+}
+
+.nomi-lesson-menu .nomi-menu-wrap {
+  position: relative;
+}
+
+.nomi-lesson-menu .nomi-menu-wrap[hidden] {
+  display: none;
+}
+
+.nomi-lesson-menu-list {
+  right: 0;
+  left: auto;
+}
+
+.nomi-lesson-step {
+  color: var(--nomi-text-secondary);
+}
+
+.nomi-lesson-confirm {
+  display: flex;
+  gap: var(--nomi-space-xs);
+  align-items: center;
+  padding: var(--nomi-space-xxs) var(--nomi-space-xs);
+  border: var(--nomi-stroke-heavy) solid var(--nomi-divider);
+  border-radius: var(--nomi-radius-l);
+  background: var(--nomi-surface);
+  box-shadow: var(--nomi-shadow-menu);
+}
+
+.nomi-lesson-confirm[hidden] {
+  display: none;
+}

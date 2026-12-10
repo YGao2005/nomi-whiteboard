@@ -1,0 +1,62 @@
+.nomi-app-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--nomi-background) 88%, transparent);
+}
+
+.nomi-app-cover[hidden] {
+  display: none;
+}
+
+.nomi-app-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nomi-space-s);
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 2 * var(--nomi-space-l)));
+  padding: var(--nomi-space-l);
+  border: var(--nomi-stroke-heavy) solid var(--nomi-divider);
+  border-radius: var(--nomi-radius-l);
+  background: var(--nomi-surface);
+  box-shadow: var(--nomi-shadow-card);
+}
+
+.nomi-app-card h1 {
+  margin: 0;
+}
+
+.nomi-app-lede {
+  margin: 0;
+  color: var(--nomi-text-secondary);
+}
+
+.nomi-app-topic {
+  box-sizing: border-box;
+  height: var(--nomi-control-field-height);
+  padding: 0 var(--nomi-space-s);
+  border: var(--nomi-stroke-heavy) solid var(--nomi-divider);
+  border-radius: var(--nomi-control-large-corner);
+  background: var(--nomi-field);
+  color: var(--nomi-text-primary);
+  outline: none;
+}
+
+.nomi-app-topic:focus {
+  border-color: var(--nomi-text-primary);
+}
+
+.nomi-app-begin {
+  height: var(--nomi-control-large-height);
+}
+
+.nomi-app-notice {
+  margin: 0;
+  color: var(--nomi-text-secondary);
+}
+
+.nomi-app-notice[hidden] {
+  display: none;
+}

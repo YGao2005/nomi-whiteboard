@@ -20,6 +20,7 @@ export class Viewport {
   private flight = 0;
   private landed: (() => void) | null = null;
   onUserMove: (() => void) | null = null;
+  panOnDrag = false;
 
   constructor() {
     this.element = document.createElement("div");
@@ -137,7 +138,7 @@ export class Viewport {
   }
 
   private pointerDown(event: PointerEvent): void {
-    if (!this.spaceHeld && event.button !== 1) return;
+    if (!this.spaceHeld && event.button !== 1 && !(this.panOnDrag && event.button === 0)) return;
     event.preventDefault();
     this.onUserMove?.();
     this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY };

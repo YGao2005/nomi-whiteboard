@@ -7,6 +7,7 @@ export interface DailyPort {
   join(url: string): Promise<void>;
   send(message: unknown): void;
   leave(): Promise<void>;
+  setLocalAudio?(on: boolean): void;
   onMessage(fn: (data: unknown) => void): void;
   onTrack(fn: (kind: "video" | "audio", track: MediaStreamTrack) => void): void;
   onError(fn: (message: string) => void): void;
@@ -34,6 +35,9 @@ export const realDaily: DailyFactory = async ({ audioSource, video }) => {
     },
     send(message) {
       call.sendAppMessage(message, "*");
+    },
+    setLocalAudio(on) {
+      call.setLocalAudio(on);
     },
     async leave() {
       await call.leave().catch(() => undefined);

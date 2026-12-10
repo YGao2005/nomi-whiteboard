@@ -42,6 +42,16 @@ NOMI_CORE=~/Nomi/core pnpm build:wasm
 `src/ui/` holds the Nomi Mac look: `tokens.css` (colors, type, spacing, shadows, motion), `icons.ts`, and plain DOM components with props and events (`panel/`, `shell/`).
 `ui.html` is the component gallery: `?fixture=beside|over|closed|card|card4` match the Mac snapshots in `e2e/mac-reference/`, `?shell=transcript|chat` shows the lesson shell, `?theme=dark` switches the palette.
 
+## The lesson page
+
+`lesson.html` is the one entry page: start card, then the lesson controller, the board, the dock and panel, the lesson menu, and the voice (Tavus face by default, browser voice or none as options).
+
+- `#code=<invite>` sets the invite (kept in sessionStorage). `?topic=` sets the topic. `?gw=<url>` sets the demo gateway.
+- `?voice=tavus` (default), `browser`, or `none`. `?cap=<seconds>` sets the Tavus call cap, `?video=0` leaves the learner camera off.
+- `?replay=<deck>` runs a saved lesson with no model call (`caching`, `caching-draw`). `?autostart=1` skips the start card.
+- Live run from a port the gateway does not allow: `GATEWAY_URL=<gateway> node scripts/gateway-proxy.ts`, then `?gw=http://127.0.0.1:4298/demo`.
+- `?fakemic=1` feeds `public/voices/*.wav` to the Tavus call as the learner (`window.__voice.play("voices/answer.wav")`).
+
 ## Layout
 
 - `src/`: the browser code (TypeScript, strict).

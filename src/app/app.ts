@@ -1,0 +1,483 @@
+import "../ui/tokens.css";
+import "../ui/ui.css";
+import "../style.css";
+import "./app.css";
+import { Viewport } from "../canvas/viewport";
+import { BoardHost } from "../host/board-host";
+import { load } from "../lesson/brain";
+import { RealClock, type Clock } from "../lesson/clock";
+import { LessonController, type LessonLine, type LessonOutcome } from "../lesson/controller/controller";
+import type { Speaker } from "../lesson/controller/ports";
+import { GatewayTransport } from "../lesson/gateway";
+import { loadPromptAssets } from "../lesson/prompt";
+import { ReplayTransport, type ModelTransport } from "../lesson/transport";
+import type { Fixtures, PromptAssets } from "../lesson/types";
+import { BrowserSpeaker } from "../tavus/browser-speaker";
+import { TavusCall } from "../tavus/call";
+import { realDaily, type DailyFactory } from "../tavus/daily";
+import { describeStartError } from "../tavus/errors";
+import { createFace } from "../tavus/face";
+import { FallbackSpeaker } from "../tavus/fallback";
+import { httpGateway, type TavusGateway } from "../tavus/gateway";
+import { TavusRelay } from "../tavus/relay";
+import { TavusSpeaker } from "../tavus/speaker";
+import { el } from "../ui/dom";
+import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
+import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
+import { createShell, type Shell } from "../ui/shell/shell";
+import { BrowserEars, hasBrowserEars } from "./browser-ears";
+import { LessonCanvas } from "./lesson-canvas";
+
+export type VoiceMode = "tavus" | "browser" | "none";
+
+export interface LessonAppOptions {
+  root: HTMLElement;
+  code: string;
+  gateway: string;
+  topic: string;
+  voice: VoiceMode;
+  replay?: Fixtures;
+  transport?: ModelTransport;
+  prompt?: PromptAssets;
+  clock?: Clock;
+  tavus?: {
+    capSeconds?: number;
+    video?: boolean;
+    daily?: DailyFactory;
+    audioSource?: MediaStreamTrack | boolean;
+    gateway?: TavusGateway;
+  };
+  onNote?: (name: string, detail?: string) => void;
+}
+
+export interface LessonApp {
+  shell: Shell;
+  controller: LessonController;
+  canvas: LessonCanvas;
+  start: () => Promise<void>;
+  end: () => Promise<void>;
+  call: TavusCall | null;
+  marks: () => { name: string; at: number; detail?: string }[];
+  note: (name: string, detail?: string) => void;
+}
+
+const STEP_TITLES: Record<string, string> = {
+  teach: "Teach",
+  prime: "Prime",
+  guess: "Guess",
+  worked: "Worked example",
+  practice: "Practice",
+  review: "Review",
+  summary: "Summary",
+};
+
+const lineOf = (line: LessonLine) => ({
+  id: line.id,
+  who: line.who,
+  text: line.text,
+  ...(line.cut ? { cut: true } : {}),
+});
+
+export const mountLesson = (options: LessonAppOptions): LessonApp => {
+  const { root, code, gateway, topic } = options;
+  const marks: { name: string; at: number; detail?: string }[] = [];
+  const mark = (name: string, detail?: string) => {
+    marks.push({ name, at: Math.round(performance.now()), ...(detail === undefined ? {} : { detail }) });
+    options.onNote?.(name, detail);
+  };
+
+  const viewport = new Viewport();
+  const host = new BoardHost();
+  const canvas = new LessonCanvas(viewport, host);
+  const face = createFace();
+  let controller: LessonController | null = null;
+  let binding: Binding | null = null;
+  let call: TavusCall | null = null;
+  let relay: TavusRelay | null = null;
+  let speaker: Speaker | undefined;
+  let tavusSpeaker: TavusSpeaker | null = null;
+  let ears: BrowserEars | undefined;
+  let menu: LessonMenu | null = null;
+  let begun = false;
+  let ended = false;
+
+  const dockEvents = () => binding?.events;
+
+  const shell = createShell({
+    canvas: viewport.element,
+    onFollow: (on) => {
+      canvas.follow(on);
+      controller?.setFollowing(on);
+      shell.corner.setFollowing(on);
+    },
+    onZoom: (action) => {
+      canvas.zoomBy(action);
+    },
+    onBack: () => undefined,
+    onTyping: (typing) => {
+      relay?.floor("typing", typing);
+    },
+    onSend: (text) => {
+      mark("typed", text);
+      controller?.submit(text);
+    },
+    dock: {
+      onSubmit: (text) => {
+        mark("typed", text);
+        controller?.submit(text);
+      },
+      onAnswer: (option) => {
+        mark("chip", option);
+        controller?.answer(option);
+      },
+      onHint: () => {
+        controller?.run("hint");
+      },
+      onMute: (on) => {
+        mark(on ? "mute" : "unmute");
+        call?.setMic(!on);
+        if (ears) {
+          ears.muted = on;
+          if (on) ears.stop();
+        }
+        binding?.setMuted(on);
+      },
+      onDropHeard: () => {
+        controller?.dropHeard();
+      },
+      onDone: () => {
+        mark("done-drawing");
+      },
+      onNotice: () => {
+        dockEvents()?.onNotice();
+      },
+      onTyping: (on) => {
+        relay?.floor("typing", on);
+        if (on) controller?.composing();
+      },
+    },
+  });
+  canvas.onUserMove = () => {
+    controller?.setFollowing(false);
+    shell.corner.setFollowing(false);
+  };
+  canvas.onZoom = (zoom) => {
+    shell.corner.setPercent(zoom * 100);
+  };
+  canvas.insets = () => {
+    const stage = viewport.element.getBoundingClientRect();
+    const dock = shell.dock.element.hidden ? null : shell.dock.element.getBoundingClientRect();
+    const covered =
+      Number.parseFloat(getComputedStyle(shell.element).getPropertyValue("--nomi-covered")) || 0;
+    return {
+      top: 64,
+      right: covered,
+      bottom: dock ? Math.max(stage.bottom - dock.top + 12, 0) : 0,
+      left: 0,
+    };
+  };
+  root.append(shell.element);
+  if (options.voice === "tavus") shell.slots.top.append(face.element);
+
+  const notice = el("p", { class: "nomi-app-notice nomi-secondary-body", attrs: { role: "status" } });
+  notice.hidden = true;
+  const say = (text: string) => {
+    notice.textContent = text;
+    notice.hidden = text === "";
+  };
+
+  const toast = el("span", { class: "nomi-pill nomi-app-toast", attrs: { role: "status" } });
+  toast.hidden = true;
+  shell.slots.top.append(toast);
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  const tell = (text: string) => {
+    toast.textContent = text;
+    toast.hidden = text === "";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.hidden = true;
+    }, 10_000);
+  };
+
+  const input = el("input", {
+    class: "nomi-app-topic nomi-body",
+    attrs: { type: "text", "aria-label": "Topic", value: topic, placeholder: "What do you want to learn?" },
+  });
+  const begin = el("button", {
+    class: "nomi-primary-button nomi-control nomi-app-begin",
+    text: "Start lesson",
+    attrs: { type: "button" },
+  });
+  const card = el(
+    "section",
+    { class: "nomi-app-card", attrs: { "aria-label": "Start a lesson" } },
+    el("h1", { class: "nomi-h2", text: "Learn on a whiteboard" }),
+    el("p", {
+      class: "nomi-secondary-body nomi-app-lede",
+      text: "Nomi talks, draws, and asks you questions. Answer by voice, by typing, or by drawing.",
+    }),
+    input,
+    begin,
+    notice,
+  );
+  const cover = el("div", { class: "nomi-app-cover" }, card);
+  shell.element.append(cover);
+  root.dataset["app"] = "idle";
+
+  const finish = async (outcome: LessonOutcome | null) => {
+    if (ended) return;
+    ended = true;
+    mark("lesson-ended", outcome?.how ?? "");
+    root.dataset["app"] = "ended";
+    await call?.end("leave");
+    face.clear();
+    relay?.dispose();
+    menu?.destroy();
+    ears?.stop();
+    card.querySelector("h1")?.replaceChildren("Lesson ended");
+    input.hidden = true;
+    begin.textContent = "Start another lesson";
+    begin.disabled = false;
+    begin.onclick = () => {
+      location.reload();
+    };
+    say("");
+    cover.hidden = false;
+  };
+
+  const speakerFor = async (): Promise<void> => {
+    if (options.voice === "none") return;
+    const browser = new BrowserSpeaker();
+    speaker = browser;
+    if (options.voice === "browser") {
+      if (hasBrowserEars()) ears = new BrowserEars();
+      return;
+    }
+    const tavus = options.tavus ?? {};
+    const tavusGateway = tavus.gateway ?? httpGateway({ url: gateway, code });
+    let fallback: FallbackSpeaker | null = null;
+    call = new TavusCall({
+      gateway: tavusGateway,
+      daily: tavus.daily ?? realDaily,
+      capSeconds: tavus.capSeconds ?? 140,
+      video: tavus.video ?? true,
+      ...(tavus.audioSource === undefined ? {} : { audioSource: tavus.audioSource }),
+      onTrack: (kind, track) => {
+        face.attach(kind, track);
+      },
+      onEnd: (reason) => {
+        mark("call-ended", reason);
+        if (reason !== "leave" && !ended) {
+          fallback?.fallBack();
+          tell("The video call ended. The lesson goes on with voice only.");
+        }
+      },
+    });
+    tavusSpeaker = new TavusSpeaker(call, {
+      onNote: (name, detail) => {
+        mark(name, detail);
+      },
+    });
+    const switcher = new FallbackSpeaker(tavusSpeaker, browser);
+    fallback = switcher;
+    speaker = switcher;
+    try {
+      await call.start();
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 8000);
+        const off = call?.subscribe((event) => {
+          if (event.kind === "present") {
+            clearTimeout(timer);
+            off?.();
+            resolve();
+          }
+        });
+      });
+    } catch (error) {
+      const described = describeStartError(error);
+      mark("call-failed", described.code);
+      tell(`${described.message} The lesson goes on with voice only.`);
+      switcher.fallBack();
+      call = null;
+      tavusSpeaker = null;
+      return;
+    }
+    relay = new TavusRelay(
+      call,
+      tavusSpeaker,
+      {
+        talk: () => {
+          controller?.talk();
+        },
+        hear: (settled, pending) => {
+          controller?.hear(settled, pending);
+        },
+        composing: () => {
+          controller?.composing();
+        },
+        stuck: () => {
+          controller?.run("stuck");
+        },
+      },
+      {
+        onNote: (name, detail) => {
+          mark(name, detail);
+        },
+      },
+    );
+  };
+
+  let insetBottom = 0;
+  const syncPanel = () => {
+    if (!controller) return;
+    requestAnimationFrame(() => {
+      const bottom = canvas.insets().bottom;
+      if (Math.abs(bottom - insetBottom) < 24) return;
+      insetBottom = bottom;
+      if (canvas.following) canvas.refit();
+    });
+    const ui = controller.state;
+    const lines = ui.visibleTranscript.map(lineOf);
+    const current = ui.caption !== null && ui.caption !== "";
+    const all = current ? [...lines, { id: "now", who: "nomi" as const, text: ui.caption ?? "" }] : lines;
+    shell.panel.transcript.set(all, current ? "now" : null);
+    shell.panel.chat.set(all.map((line) => ({ id: line.id, who: line.who, text: line.text })));
+    menu?.set({
+      paused: ui.lane === "paused" || ui.lane === "stopped",
+      voice: ui.words === "voice",
+      captions: ui.captions,
+      canUndoTurn: ui.canUndoTurn,
+      step: ui.step === null ? null : (STEP_TITLES[ui.step] ?? ui.step),
+    });
+    root.dataset["lane"] = ui.lane;
+    root.dataset["lines"] = String(lines.length);
+    root.dataset["frames"] = String(ui.frames.length);
+  };
+
+  const run = async (): Promise<void> => {
+    if (begun) return;
+    begun = true;
+    begin.disabled = true;
+    root.dataset["app"] = "starting";
+    say("Starting the board...");
+    try {
+      await load();
+      await canvas.ready();
+      const prompt = options.prompt ?? (options.replay ? undefined : await loadPromptAssets());
+      const clock = options.clock ?? new RealClock();
+      const transport =
+        options.transport ??
+        (options.replay
+          ? new ReplayTransport({ fixtures: options.replay, clock })
+          : new GatewayTransport({ url: gateway, code }));
+      say(options.voice === "tavus" ? "Starting the video call..." : "Starting the lesson...");
+      await speakerFor();
+      const wired = new LessonController({
+        clock,
+        transport,
+        ...(prompt ? { prompt } : {}),
+        board: canvas,
+        stage: canvas,
+        ...(speaker ? { speaker } : {}),
+        ...(ears ? { ears } : {}),
+        onEnded: (outcome) => {
+          void finish(outcome);
+        },
+        onFatal: (error) => {
+          mark("fatal", error.message);
+          tell("Something went wrong. Try again in a moment.");
+        },
+      });
+      controller = wired;
+      binding = bindLessonUi({
+        controller: wired as unknown as LessonControllerLike,
+        setDock: (state) => {
+          shell.setDock(state);
+        },
+        speaking: () =>
+          tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),
+        karaoke: options.voice !== "tavus",
+        listening: () => call?.phase === "live" && tavusSpeaker?.speaking !== true,
+        onMute: () => undefined,
+        onTranscript: () => {
+          shell.panel.open("transcript");
+        },
+        onFocusBoard: () => {
+          viewport.element.focus();
+        },
+      });
+      menu = createLessonMenu({
+        onPause: () => {
+          wired.run("pause");
+        },
+        onContinue: () => {
+          wired.lane("continue");
+        },
+        onVoice: (on) => {
+          wired.choose(on ? "voice" : "quiet");
+        },
+        onCaptions: (on) => {
+          wired.setCaptions(on);
+        },
+        onShowTips: () => {
+          shell.tips.reset();
+        },
+        onUndoTurn: () => {
+          wired.lane("undo_turn");
+        },
+        onEnd: () => {
+          wired.run("end");
+          void finish(null);
+        },
+      });
+      shell.slots.topRight.append(menu.element);
+      wired.subscribe(syncPanel);
+      if (speaker) wired.choose("voice");
+      else wired.choose("quiet");
+      cover.hidden = true;
+      root.dataset["app"] = "running";
+      mark("lesson:start", input.value.trim() || topic);
+      wired.start({
+        kind: "lesson",
+        concept: input.value.trim() || topic,
+        conceptual: true,
+        learner: { background: [input.value.trim() || topic] },
+      });
+      syncPanel();
+    } catch (error) {
+      begun = false;
+      begin.disabled = false;
+      root.dataset["app"] = "error";
+      mark("start-failed", error instanceof Error ? error.message : String(error));
+      say(error instanceof Error ? error.message : "The lesson could not start.");
+    }
+  };
+  begin.addEventListener("click", () => {
+    void run();
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") void run();
+  });
+  window.addEventListener("pagehide", () => {
+    void call?.end("pagehide");
+  });
+
+  return {
+    shell,
+    get controller() {
+      if (!controller) throw new Error("the lesson has not started");
+      return controller;
+    },
+    canvas,
+    start: run,
+    end: () => finish(null),
+    get call() {
+      return call;
+    },
+    note: mark,
+    marks: () =>
+      [...marks, ...(call?.marks ?? []).map((m) => ({ ...m, name: `call:${m.name}` }))].sort(
+        (a, b) => a.at - b.at,
+      ),
+  };
+};
