@@ -120,6 +120,7 @@ export const ICON_FILES = {
   menu: "tabler/menu-2",
   lessonPause: "tabler/player-pause",
   lessonPlay: "tabler/player-play",
+  faceOff: "tabler/video-off",
   toolLock: "tabler/lock",
   toolUnlock: "tabler/lock-open",
   toolHand: "tabler/hand-stop",
