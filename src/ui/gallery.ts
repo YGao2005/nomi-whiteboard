@@ -4,6 +4,7 @@ import "./gallery.css";
 import { el } from "./dom";
 import { ICON_NAMES, icon } from "./icons";
 import figma from "./figma-tokens.json";
+import { FIXTURES, shellFixture } from "./fixtures";
 
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme");
@@ -146,7 +147,17 @@ const icons = section(
 
 const root = document.getElementById("ui");
 if (!root) throw new Error("the page has no ui element");
-root.append(el("main", { class: "gallery" }, colors, types, spacing, shadows, icons));
+const fixture = params.get("fixture");
+const shellView = params.get("shell");
+if (fixture !== null) {
+  const build = FIXTURES[fixture];
+  if (!build) throw new Error(`no fixture ${fixture}`);
+  root.append(build());
+} else if (shellView === "transcript" || shellView === "chat") {
+  root.append(shellFixture(shellView));
+} else {
+  root.append(el("main", { class: "gallery" }, colors, types, spacing, shadows, icons));
+}
 void document.fonts.ready.then(() => {
   document.documentElement.dataset["fonts"] = "ready";
 });

@@ -37,6 +37,11 @@ NOMI_CORE=~/Nomi/core pnpm build:wasm
 
 `packages/lesson-wasm/SOURCE` names the Nomi commit.
 
+## UI
+
+`src/ui/` holds the Nomi Mac look: `tokens.css` (colors, type, spacing, shadows, motion), `icons.ts`, and plain DOM components with props and events (`panel/`, `shell/`).
+`ui.html` is the component gallery: `?fixture=beside|over|closed|card|card4` match the Mac snapshots in `e2e/mac-reference/`, `?shell=transcript|chat` shows the lesson shell, `?theme=dark` switches the palette.
+
 ## Layout
 
 - `src/`: the browser code (TypeScript, strict).
