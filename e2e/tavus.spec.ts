@@ -162,4 +162,39 @@ test.describe("call object", () => {
     expect(JSON.parse(end?.body ?? "{}")).toEqual({ conversation_id: "c9" });
     server.close();
   });
+
+  test("Tavus sends each speaking event under several names; listeners see one", async ({ page }) => {
+    await live(page);
+    const got = await page.evaluate(() => {
+      const r = window.rig;
+      const seen: string[] = [];
+      r.call.subscribe((e) =>
+        seen.push(
+          e.kind === "pal_speaking" || e.kind === "user_speaking" ? `${e.kind}:${String(e.on)}` : e.kind,
+        ),
+      );
+      for (const name of [
+        "conversation.started_speaking",
+        "conversation.replica.started_speaking",
+        "conversation.pal.started_speaking",
+      ]) {
+        r.pal(name);
+      }
+      for (const name of ["conversation.stopped_speaking", "conversation.replica.stopped_speaking"])
+        r.pal(name);
+      r.user("conversation.started_speaking");
+      r.user("conversation.user.started_speaking");
+      r.user("conversation.stopped_speaking");
+      r.raw({ event_type: "system.pal_present" });
+      r.raw({ event_type: "system.pal_present" });
+      return seen;
+    });
+    expect(got).toEqual([
+      "pal_speaking:true",
+      "pal_speaking:false",
+      "user_speaking:true",
+      "user_speaking:false",
+      "present",
+    ]);
+  });
 });
