@@ -1,6 +1,7 @@
-import type { BoardPage, Report, Size, Slide, Stroke, ToHost, ToPage } from "./messages";
+import { BOARD_SIZE } from "../canvas/slots";
+import type { BoardPage, Report, Slide, Stroke, ToHost, ToPage } from "./messages";
 
-export const BOARD_SIZE: Size = { w: 1280, h: 720 };
+export { BOARD_SIZE };
 export const FLOOR_PT = 11;
 const READY_TIMEOUT_MS = 30_000;
 const COMMAND_TIMEOUT_MS = 90_000;

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { loadKit } from "./support/kit";
+import { SLOT_W } from "../src/canvas/slots";
 
 test.describe("what the learner does on the board reaches the engine: pen, edits, circles, drawn answers", () => {
   test.beforeEach(async ({ page }) => {
@@ -20,7 +21,7 @@ test.describe("what the learner does on the board reaches the engine: pen, edits
       s.controller.pen(true);
       const down = [...s.session.events];
       s.board.moves.length = 0;
-      s.board.areas.set("t3s1", { x: 1520, y: 0, w: 1280, h: 720 });
+      s.board.areas.set("t3s1", { x: window.kit.slots.SLOT_W, y: 0, w: 1280, h: 720 });
       op(s, "m2", playLoad(0, { slide: "t3s1" }));
       await settle();
       const drawing = { moves: s.board.moves.length, cue: s.controller.state.cue };
@@ -84,7 +85,7 @@ test.describe("what the learner does on the board reaches the engine: pen, edits
   }) => {
     const inks = await page.evaluate(() => {
       const s = window.kit.testkit.scene();
-      s.board.areas.set("t1s1", { x: 1520, y: 0, w: 1280, h: 720 });
+      s.board.areas.set("t1s1", { x: window.kit.slots.SLOT_W, y: 0, w: 1280, h: 720 });
       s.controller.stroke("t1s1", {
         id: "L1",
         before: 0,
@@ -100,9 +101,9 @@ test.describe("what the learner does on the board reaches the engine: pen, edits
       [
         "L1",
         [
-          [1530, 10],
-          [1580, 40],
-          [1640, 90],
+          [SLOT_W + 10, 10],
+          [SLOT_W + 60, 40],
+          [SLOT_W + 120, 90],
         ],
       ],
     ]);
@@ -124,7 +125,7 @@ test.describe("what the learner does on the board reaches the engine: pen, edits
           parts: [],
         },
       ];
-      s.board.areas.set("t1s1", { x: 1520, y: 40, w: 1280, h: 720 });
+      s.board.areas.set("t1s1", { x: window.kit.slots.SLOT_W, y: 40, w: 1280, h: 720 });
       op(s, "m1", playLoad(0));
       await settle();
       s.session.events = [];
@@ -142,7 +143,7 @@ test.describe("what the learner does on the board reaches the engine: pen, edits
       };
     });
     expect(got.events).toEqual([{ type: "circled", text: "I circled the heart. What is it?" }]);
-    expect(got.rings).toEqual([{ area: { x: 1620, y: 140, w: 200, h: 200 }, muted: false }]);
+    expect(got.rings).toEqual([{ area: { x: SLOT_W + 100, y: 140, w: 200, h: 200 }, muted: false }]);
     expect(got.last).toMatchObject({ who: "person", text: "I circled the heart. What is it?" });
     expect(got.notice).toBeNull();
     expect(got.sent).toBe(1);

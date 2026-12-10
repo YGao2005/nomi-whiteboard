@@ -1,11 +1,10 @@
 import type { Camera, Viewport } from "../../canvas/viewport";
-import { BOARD_SIZE, BoardHost, type Played } from "../../host/board-host";
+import { BOARD_SIZE, SLOT_W } from "../../canvas/slots";
+import { BoardHost, type Played } from "../../host/board-host";
 import type { Report, Slide } from "../../host/messages";
 import type { Cue, LessonBoard, SlideStage } from "../controller/ports";
 import type { Area, Move } from "../types";
 
-const SLOT_GAP = 240;
-const SLOT_W = BOARD_SIZE.w + SLOT_GAP;
 const LABEL_H = 56;
 const DIMMED = "0.35";
 

@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { frame } from "./support/sse";
 import { Learner, browserArgs } from "./s6/learner";
+import { SLOT_W } from "../src/canvas/slots";
 
 test.use({ viewport: { width: 1280, height: 800 }, launchOptions: { args: browserArgs } });
 
-const SLOT = 1520;
+const SLOT = SLOT_W;
 const LEFT = { x: 198, y: 258, w: 264, h: 164 };
 const RIGHT = { x: 818, y: 258, w: 264, h: 164 };
 
