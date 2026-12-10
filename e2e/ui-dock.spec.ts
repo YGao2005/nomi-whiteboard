@@ -120,6 +120,19 @@ test("the slash key jumps to the chat box, typing holds the floor, Enter sends, 
   await expect(box).not.toBeFocused();
 });
 
+test("after a typed answer is sent, P reaches the pen and does not type into the box", async ({ page }) => {
+  await open(page, "dock=draw&tip=none");
+  await page.keyboard.press("/");
+  const box = page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything");
+  await expect(box).toBeFocused();
+  await page.keyboard.type("the left one");
+  await page.keyboard.press("Enter");
+  await expect(box).not.toBeFocused();
+  await page.keyboard.press("p");
+  expect(await box.inputValue()).toBe("");
+  expect(await events(page)).toEqual(["typing:true", "typing:false", "submit:the left one", "draw"]);
+});
+
 test("heard words show with a drop button, a notice shows with its button", async ({ page }) => {
   await open(page, "dock=heard&tip=none");
   await expect(page.locator(".nomi-dock-heard-text")).toHaveText("You  so is it the cdn");

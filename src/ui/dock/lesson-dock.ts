@@ -148,6 +148,7 @@ export const createLessonDock = ({
     onSend: (text) => {
       setTyping(false);
       watcher.dismiss();
+      composer.input.blur();
       events.onSubmit(text);
     },
     onEscape: () => {
