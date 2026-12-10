@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
@@ -35,6 +35,13 @@ export const inset = (rect: Rect, by: number): Rect => [
   Math.max(0, rect[2] - 2 * by),
   Math.max(0, rect[3] - 2 * by),
 ];
+
+export const hasReference = (state: string): boolean => existsSync(join(REFERENCE_DIR, `${state}.png`));
+
+export const keepWeb = (state: string, png: Buffer): void => {
+  mkdirSync(OUT_DIR, { recursive: true });
+  writeFileSync(join(OUT_DIR, `${state}.web.png`), png);
+};
 
 export const referenceSlides = (state: string): Rect[] => {
   const board = JSON.parse(readFileSync(join(REFERENCE_DIR, `${state}.state.json`), "utf8")) as {
@@ -176,14 +183,15 @@ export const compare = (state: string, webPng: Buffer, masks: Rect[]): Compared 
   return { state, mismatch: (100 * badBlocks) / blockTotal, pixelMismatch: (100 * bad) / pixels, pixels };
 };
 
-export const report = (rows: Compared[], missing: string[]): void => {
+export const report = (rows: Compared[], missing: string[], unreferenced: string[] = []): void => {
   mkdirSync(OUT_DIR, { recursive: true });
   const lines = rows.map(
     (row) => `${row.state.padEnd(26)} ${row.mismatch.toFixed(2)}%  (pixels ${row.pixelMismatch.toFixed(2)}%)`,
   );
   for (const state of missing) lines.push(`${state.padEnd(26)} not built`);
+  for (const state of unreferenced) lines.push(`${state.padEnd(26)} no Mac picture`);
   writeFileSync(join(OUT_DIR, "mismatch.txt"), `${lines.join("\n")}\n`);
-  writeFileSync(join(OUT_DIR, "mismatch.json"), JSON.stringify({ rows, missing }, null, 2));
+  writeFileSync(join(OUT_DIR, "mismatch.json"), JSON.stringify({ rows, missing, unreferenced }, null, 2));
   const cards = rows
     .map(
       (row) =>
