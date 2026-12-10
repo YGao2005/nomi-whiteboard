@@ -4,7 +4,7 @@ import "./gallery.css";
 import { el } from "./dom";
 import { ICON_NAMES, icon } from "./icons";
 import figma from "./figma-tokens.json";
-import { FIXTURES, shellFixture } from "./fixtures";
+import { FIXTURES, dockFixture, shellFixture } from "./fixtures";
 
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme");
@@ -149,10 +149,13 @@ const root = document.getElementById("ui");
 if (!root) throw new Error("the page has no ui element");
 const fixture = params.get("fixture");
 const shellView = params.get("shell");
+const dockScenario = params.get("dock");
 if (fixture !== null) {
   const build = FIXTURES[fixture];
   if (!build) throw new Error(`no fixture ${fixture}`);
   root.append(build());
+} else if (dockScenario !== null) {
+  root.append(dockFixture(dockScenario, params.get("tip")));
 } else if (shellView === "transcript" || shellView === "chat") {
   root.append(shellFixture(shellView));
 } else {

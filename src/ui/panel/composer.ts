@@ -6,11 +6,15 @@ export interface ComposerProps {
   onSend: (text: string) => void;
   onTyping?: (typing: boolean) => void;
   disabled?: boolean;
+  variant?: "panel" | "dock";
+  maxLines?: number;
+  onEscape?: () => void;
 }
 
 export interface Composer {
   element: HTMLElement;
   input: HTMLTextAreaElement;
+  value: () => string;
   focus: () => void;
   setPlaceholder: (text: string) => void;
   setDisabled: (disabled: boolean) => void;
@@ -24,6 +28,9 @@ export const createComposer = ({
   onSend,
   onTyping,
   disabled = false,
+  variant = "panel",
+  maxLines = MAX_LINES,
+  onEscape,
 }: ComposerProps): Composer => {
   const input = el("textarea", {
     class: "nomi-composer-input",
@@ -34,7 +41,15 @@ export const createComposer = ({
     { class: "nomi-send-button", attrs: { type: "button", "aria-label": "Send", title: "Send" } },
     icon("send"),
   );
-  const element = el("div", { class: "nomi-composer" }, input, send);
+  const element =
+    variant === "dock"
+      ? el(
+          "div",
+          { class: "nomi-composer", data: { variant } },
+          el("div", { class: "nomi-composer-field" }, input),
+          send,
+        )
+      : el("div", { class: "nomi-composer", data: { variant } }, input, send);
   let typing = false;
 
   const ready = () => input.value.trim() !== "" && !input.disabled;
@@ -42,7 +57,7 @@ export const createComposer = ({
   const resize = () => {
     input.style.height = "auto";
     const line = parseFloat(getComputedStyle(input).lineHeight);
-    input.style.height = `${Math.min(input.scrollHeight, line * MAX_LINES + 10).toString()}px`;
+    input.style.height = `${Math.min(input.scrollHeight, line * maxLines + 10).toString()}px`;
   };
 
   const refresh = () => {
@@ -67,6 +82,11 @@ export const createComposer = ({
 
   input.addEventListener("input", refresh);
   input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && onEscape) {
+      event.preventDefault();
+      onEscape();
+      return;
+    }
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       submit();
@@ -90,6 +110,7 @@ export const createComposer = ({
   return {
     element,
     input,
+    value: () => input.value,
     focus: () => {
       input.focus();
     },

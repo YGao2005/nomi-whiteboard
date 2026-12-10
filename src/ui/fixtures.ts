@@ -2,6 +2,8 @@ import { el } from "./dom";
 import { icon } from "./icons";
 import { createBoardSidePanel, createSidePanelCard } from "./panel/board-side-panel";
 import { PanelModel, type PanelPolicy } from "./panel/model";
+import { IDLE_DOCK, type DockState } from "./dock/lesson-dock";
+import { TIP_ORDER, createTips, memoryStore, TIP_KEY, type TipName } from "./dock/tips";
 import { createShell } from "./shell/shell";
 
 const POLICY: PanelPolicy = { width: 280, keptWidth: 480 };
@@ -127,4 +129,102 @@ export const shellFixture = (view: "transcript" | "chat"): HTMLElement => {
   shell.panel.open(view);
   const root = el("div", { class: "fx-shell" }, shell.element);
   return root;
+};
+
+const CAPTION = "Every instruction starts in memory, at the address the program counter holds.";
+
+export const DOCK_SCENARIOS: Record<string, Partial<DockState>> = {
+  talking: { running: true, caption: CAPTION, said: 34, captionShown: true, status: "talking" },
+  listening: {
+    running: true,
+    caption: CAPTION,
+    said: CAPTION.length,
+    captionShown: true,
+    status: "listening",
+  },
+  muted: { running: true, caption: CAPTION, said: CAPTION.length, captionShown: true, status: "muted" },
+  thinking: { running: true, status: "thinking" },
+  drawing: { running: true, caption: CAPTION, said: CAPTION.length, captionShown: true, status: "drawing" },
+  heard: {
+    running: true,
+    caption: CAPTION,
+    said: CAPTION.length,
+    captionShown: true,
+    status: "listening",
+    heard: "so is it the cdn",
+  },
+  notice: {
+    running: true,
+    caption: CAPTION,
+    said: CAPTION.length,
+    captionShown: true,
+    status: "waiting",
+    notice: { text: "Nomi is quiet. Turn on the voice?", button: "Speak aloud", disabled: false },
+  },
+  question: {
+    running: true,
+    caption: "Where would you put a cache for a busy read API?",
+    said: 49,
+    captionShown: true,
+    status: "listening",
+    questionOpen: true,
+    options: ["In the browser", "At a CDN", "In front of the database", "I don't know"],
+  },
+  draw: {
+    running: true,
+    caption: "Draw how a request travels to the cache.",
+    said: 40,
+    captionShown: true,
+    status: "waiting",
+    questionOpen: true,
+    drawQuestion: true,
+  },
+};
+
+export const dockFixture = (scenario: string, tip: string | null): HTMLElement => {
+  const store = memoryStore();
+  const first = TIP_ORDER.indexOf((tip ?? "") as TipName);
+  const seen = tip === "none" || first < 0 ? [...TIP_ORDER] : TIP_ORDER.slice(0, first);
+  store.setItem(TIP_KEY, JSON.stringify(seen));
+  const canvas = el("div", { class: "fx-canvas", attrs: { tabindex: "-1" } });
+  const events: string[] = [];
+  const note = (name: string) => () => {
+    events.push(name);
+  };
+  Object.assign(window, {
+    __dockEvents: events,
+    __setDock: (state: Partial<DockState>) => {
+      shell.setDock(state);
+    },
+  });
+  const shell = createShell({
+    canvas,
+    tips: createTips(store),
+    dock: {
+      onAnswer: (option) => {
+        events.push(`answer:${option}`);
+      },
+      onHint: note("hint"),
+      onMute: (on) => {
+        events.push(`mute:${String(on)}`);
+      },
+      onDropHeard: note("drop"),
+      onDraw: note("draw"),
+      onDone: note("done"),
+      onNotice: note("notice"),
+      onTyping: (on) => {
+        events.push(`typing:${String(on)}`);
+      },
+      onSubmit: (text) => {
+        events.push(`submit:${text}`);
+      },
+      onFocusBoard: note("board"),
+    },
+    onFollow: () => undefined,
+    onZoom: () => undefined,
+    onBack: () => undefined,
+    onSend: () => undefined,
+  });
+  shell.setDock({ ...IDLE_DOCK, ...(DOCK_SCENARIOS[scenario] ?? {}) });
+  return el("div", { class: "fx-shell" }, shell.element);
 };
