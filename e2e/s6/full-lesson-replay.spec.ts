@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { Learner, browserArgs } from "./learner";
 import { record } from "./kit";
+import { boardDips, hasFfmpeg } from "./flicker";
 
 test.use({ viewport: { width: 1280, height: 800 }, launchOptions: { args: browserArgs } });
 
@@ -31,6 +32,13 @@ test("a replayed lesson runs warm-up to wrap: 6+ slides, typed answers, ends by 
   expect(await page.locator(".slot-label").count()).toBeGreaterThanOrEqual(6);
   expect(answered.length).toBeGreaterThanOrEqual(2);
   expect(rec.errors.filter((e) => !/three\.js|deprecated/i.test(e))).toEqual([]);
+  const video = page.video();
+  await page.close();
+  if (video && hasFfmpeg()) {
+    const { dips, peakInk } = boardDips(await video.path());
+    expect(peakInk).toBeGreaterThan(400);
+    expect(dips, "the board went blank for a moment").toEqual([]);
+  }
 });
 
 test("a pen answer to a drawing question is sent as a lesson turn", async ({ page }, info) => {

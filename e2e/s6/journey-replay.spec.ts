@@ -50,3 +50,19 @@ test("a learner starts, takes a hint, answers by typing, pans, zooms, reads the 
   await rec.shot("ended");
   expect(rec.errors.filter((e) => !/three\.js|deprecated/i.test(e))).toEqual([]);
 });
+
+test("dragging the board with the mouse pans it and drops follow", async ({ page }, info) => {
+  const rec = record(page, info);
+  const learner = new Learner(page);
+  await learner.start(url);
+  await learner.waitQuestion();
+  const before = await learner.view();
+  await page.mouse.move(1000, 200);
+  await page.mouse.down();
+  await page.mouse.move(800, 260, { steps: 8 });
+  await page.mouse.up();
+  await rec.shot("dragged");
+  const after = await learner.view();
+  expect(after.x).not.toBe(before.x);
+  await expect(page.getByText("Free")).toBeVisible();
+});
