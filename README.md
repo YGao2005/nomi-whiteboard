@@ -27,7 +27,7 @@ pnpm test:e2e
 - `src/`: the browser code (TypeScript, strict).
 - `vendor/board-runtime/`: the drawing runtime, copied one time from the Nomi repository. `SOURCE` names the commit.
 - `vendor/packs/`: the pictures and icons that the runtime can load.
-- `fixtures/`: saved lessons for the replay page.
+- `public/fixtures/`: saved lessons for the replay page.
 - `e2e/`: Playwright tests.
 
 ## License

@@ -1,0 +1,26 @@
+import { defineConfig } from "@playwright/test";
+
+const port = 4173;
+
+export default defineConfig({
+  testDir: "e2e",
+  outputDir: "test-results",
+  timeout: 180_000,
+  expect: { timeout: 15_000 },
+  fullyParallel: false,
+  workers: 1,
+  reporter: [["list"], ["html", { open: "never" }]],
+  use: {
+    baseURL: `http://127.0.0.1:${port.toString()}`,
+    viewport: { width: 1280, height: 800 },
+    video: { mode: "on", size: { width: 1280, height: 800 } },
+    trace: "retain-on-failure",
+    launchOptions: { args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--hide-scrollbars"] },
+  },
+  webServer: {
+    command: `pnpm exec vite --host 127.0.0.1 --port ${port.toString()} --strictPort`,
+    url: `http://127.0.0.1:${port.toString()}`,
+    reuseExistingServer: true,
+    timeout: 60_000,
+  },
+});

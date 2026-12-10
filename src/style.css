@@ -1,0 +1,81 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  background: #eceae4;
+  color: #1d2330;
+}
+
+#app {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+}
+
+.bar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  background: #fbfbf8;
+  border-bottom: 1px solid #d8d5cc;
+}
+
+.bar-title {
+  font-weight: 600;
+}
+
+.bar-state {
+  flex: 1;
+  color: #5a6070;
+}
+
+.bar button[aria-pressed="true"] {
+  background: #1d2330;
+  color: #fbfbf8;
+}
+
+.viewport {
+  position: relative;
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+}
+
+.viewport[data-pan="ready"] {
+  cursor: grab;
+}
+
+.viewport[data-pan="drag"] {
+  cursor: grabbing;
+}
+
+.world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.world iframe,
+.world img {
+  pointer-events: none;
+  user-select: none;
+}
+
+.slot-picture {
+  position: absolute;
+  top: 0;
+  background: #fbfbf8;
+  box-shadow: 0 1px 8px rgb(0 0 0 / 12%);
+}
+
+.slot-label {
+  position: absolute;
+  font-size: 28px;
+  color: #5a6070;
+  white-space: nowrap;
+}
