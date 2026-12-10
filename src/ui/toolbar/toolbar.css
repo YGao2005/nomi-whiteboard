@@ -139,7 +139,7 @@
 }
 
 .nomi-swatch-none {
-  border: var(--nomi-stroke-heavy) dashed var(--nomi-text-secondary);
+  border: var(--nomi-stroke-light) dashed var(--nomi-text-secondary);
 }
 
 .nomi-line-sample {
@@ -197,7 +197,7 @@
 }
 
 .nomi-view-bar .nomi-percent {
-  width: 72px;
+  width: var(--nomi-percent-width);
   font-variant-numeric: tabular-nums;
 }
 
@@ -241,7 +241,7 @@
 
 .nomi-step-bar {
   display: flex;
-  gap: 4px;
+  gap: var(--nomi-step-gap);
 }
 
 .nomi-step-bar[hidden] {
@@ -250,8 +250,8 @@
 
 .nomi-step-segment {
   box-sizing: border-box;
-  width: 8.5px;
-  height: 3px;
+  width: var(--nomi-step-segment-width);
+  height: var(--nomi-step-segment-height);
   border-radius: var(--nomi-radius-xl);
   background: var(--nomi-divider);
 }
@@ -265,6 +265,6 @@
 }
 
 .nomi-step-segment[data-state="skipped"] {
-  border: var(--nomi-stroke-heavy) dashed var(--nomi-text-secondary);
+  border: var(--nomi-stroke-light) dashed var(--nomi-text-secondary);
   background: transparent;
 }

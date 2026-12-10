@@ -43,7 +43,7 @@ body {
 .slot-picture {
   position: absolute;
   top: 0;
-  background: #fbfbf8;
+  background: var(--nomi-board-paper);
 }
 
 .slot-title {
@@ -55,10 +55,10 @@ body {
   justify-content: center;
   box-sizing: border-box;
   padding: 0 120px;
-  border: calc(1px / var(--nomi-zoom, 1)) solid var(--nomi-divider);
-  background: #fbfbf8;
-  box-shadow: 0 0 calc(8px / var(--nomi-zoom, 1)) rgb(0 0 0 / 6%);
-  color: #1d2330;
+  border: calc(var(--nomi-stroke-heavy) / var(--nomi-zoom, 1)) solid var(--nomi-divider);
+  background: var(--nomi-board-paper);
+  box-shadow: 0 0 calc(var(--nomi-slide-shadow-blur) / var(--nomi-zoom, 1)) var(--nomi-slide-shadow);
+  color: var(--nomi-board-ink);
   font-size: 56px;
   line-height: 1.2;
   text-align: center;
@@ -92,16 +92,16 @@ body {
   position: absolute;
   top: 0;
   box-sizing: border-box;
-  border: calc(1px / var(--nomi-zoom, 1)) solid var(--nomi-divider);
-  box-shadow: 0 0 calc(8px / var(--nomi-zoom, 1)) rgb(0 0 0 / 6%);
+  border: calc(var(--nomi-stroke-heavy) / var(--nomi-zoom, 1)) solid var(--nomi-divider);
+  box-shadow: 0 0 calc(var(--nomi-slide-shadow-blur) / var(--nomi-zoom, 1)) var(--nomi-slide-shadow);
   pointer-events: none;
 }
 
 .viewport[data-asked="true"] .slot-frame[data-current="true"]::after {
   position: absolute;
-  inset: calc(-9px / var(--nomi-zoom, 1));
-  border: calc(2px / var(--nomi-zoom, 1)) solid var(--nomi-link);
-  border-radius: calc(12px / var(--nomi-zoom, 1));
+  inset: calc(-1 * var(--nomi-ring-offset) / var(--nomi-zoom, 1));
+  border: calc(var(--nomi-stroke-extra) / var(--nomi-zoom, 1)) solid var(--nomi-link);
+  border-radius: calc(var(--nomi-radius-m) / var(--nomi-zoom, 1));
   content: "";
 }
 
@@ -122,20 +122,20 @@ body {
 }
 
 .lesson-cue {
-  border: 3px solid #e07a1f;
-  color: #e07a1f;
+  border: 3px solid var(--nomi-board-cue);
+  color: var(--nomi-board-cue);
   font-size: 24px;
   pointer-events: none;
 }
 
 .lesson-ring {
-  border: 4px solid #2f6fdf;
+  border: 4px solid var(--nomi-board-ring);
   border-radius: 12px;
   pointer-events: none;
 }
 
 .lesson-ring-muted {
-  border-color: #9aa1b2;
+  border-color: var(--nomi-board-ring-muted);
 }
 
 .viewport[data-drag="pan"] {
@@ -148,7 +148,7 @@ body {
 
 .viewport.nomi-grid {
   background-image: radial-gradient(
-    color-mix(in srgb, var(--nomi-text-tertiary) 50%, transparent) 0.7px,
-    transparent 1px
+    color-mix(in srgb, var(--nomi-text-tertiary) 50%, transparent) var(--nomi-grid-dot),
+    transparent calc(var(--nomi-grid-dot) + 0.3px)
   );
 }
