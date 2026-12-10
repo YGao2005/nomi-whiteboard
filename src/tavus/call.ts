@@ -2,7 +2,7 @@ import type { DailyFactory, DailyPort } from "./daily";
 import { interaction, parseEvent, type TavusEvent } from "./events";
 import type { TavusGateway } from "./gateway";
 
-export type EndReason = "leave" | "pagehide" | "cap" | "error" | "gone";
+export type EndReason = "leave" | "pagehide" | "cap" | "error" | "gone" | "stop" | "hidden" | "idle";
 
 export interface CallOptions {
   gateway: TavusGateway;
@@ -25,6 +25,9 @@ type Listener = (event: TavusEvent) => void;
 export class TavusCall {
   phase: CallPhase = "idle";
   conversationId: string | null = null;
+  channel: string | null = null;
+  joinedAt: number | null = null;
+  endedAt: number | null = null;
   endedBy: EndReason | null = null;
   readonly marks: { name: string; at: number; detail?: string }[] = [];
   private port: DailyPort | null = null;
@@ -61,10 +64,12 @@ export class TavusCall {
     this.phase = "starting";
     const page = this.options.page ?? window;
     page.addEventListener("pagehide", this.unload);
+    page.addEventListener("beforeunload", this.unload);
     this.mark("start");
     try {
       const started = await this.options.gateway.start();
       this.conversationId = started.conversationId;
+      this.channel = started.channel ?? null;
       this.mark("created");
       if (this.over()) {
         await this.options.gateway.end(started.conversationId);
@@ -95,6 +100,7 @@ export class TavusCall {
       }
       await port.join(started.url);
       this.mark("joined");
+      this.joinedAt = (this.options.now ?? (() => performance.now()))();
       if (this.over()) return;
       this.phase = "live";
       const cap = Math.min(started.maxSeconds, this.options.capSeconds ?? started.maxSeconds);
@@ -172,11 +178,15 @@ export class TavusCall {
     if (this.capTimer !== null) clear(this.capTimer);
     this.capTimer = null;
     (this.options.page ?? window).removeEventListener("pagehide", this.unload);
+    (this.options.page ?? window).removeEventListener("beforeunload", this.unload);
     const id = this.conversationId;
     this.phase = "ended";
+    this.endedAt = (this.options.now ?? (() => performance.now()))();
     this.mark("ending", this.endedBy ?? "");
+    const beaconed = id !== null && this.endedBy === "pagehide" && this.options.gateway.beacon?.(id) === true;
+    if (beaconed) this.mark("beacon");
     await Promise.allSettled([
-      id === null ? Promise.resolve() : this.options.gateway.end(id),
+      id === null || beaconed ? Promise.resolve() : this.options.gateway.end(id),
       this.port ? this.port.leave() : Promise.resolve(),
     ]);
     this.mark("ended");

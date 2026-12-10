@@ -1,0 +1,343 @@
+import { expect, test, type Page } from "@playwright/test";
+import { frame } from "./support/sse";
+
+interface Room {
+  sent: { event_type: string; properties?: Record<string, unknown> }[];
+  emit: (data: unknown) => void;
+  left: boolean;
+  drop: () => void;
+}
+
+interface Feed {
+  emit: (event: Record<string, unknown>) => void;
+  closed: boolean;
+}
+
+declare global {
+  interface Window {
+    __room: Room;
+    __feed: Feed;
+    __beacons: { url: string; body: string }[];
+  }
+}
+
+const GATEWAY = "https://gw.test/demo";
+const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+
+const DRAWER = [
+  "```js",
+  "const A = { x: 300, y: 260, w: 260, h: 260 };",
+  'slide("Two gears", 3);',
+  'thing("big", 3, (g, t) => { g.strokeStyle = "#2f6fdf"; g.lineWidth = 4; g.beginPath(); g.arc(A.x + 130, A.y + 130, 120 * K.seg(t, 0, 1) + 1, 0, 7); g.stroke(); K.tag(g, "big gear", [A.x + 130, A.y + 130]); });',
+  "```",
+  "```js",
+  'thing("small", 2, (g, t) => { g.strokeStyle = "#e07a1f"; g.lineWidth = 4; g.beginPath(); g.arc(760, 390, 50 * K.seg(t, 0, 1) + 1, 0, 7); g.stroke(); K.tag(g, "small gear", [760, 390]); });',
+  "```",
+  "",
+].join("\n");
+
+const BRIEF = [
+  '<brief frame="new" title="Two gears">',
+  "show: a big gear drives a small gear.",
+  "- big | big gear | 40 teeth",
+  "- small | small gear | 10 teeth",
+  "end: both gears drawn.",
+  "</brief>",
+].join("\n");
+
+const TURN = [
+  { kind: "say", text: "say: Gears trade speed for force." },
+  { kind: "brief", text: BRIEF },
+  { kind: "say", text: "say: The big gear turns once per pedal stroke." },
+  { kind: "say", text: "say: The small gear turns four times for that." },
+  {
+    kind: "ask",
+    text: '<ask format="choice">Which gear turns faster?<option>The big gear</option><option>The small gear</option></ask>',
+  },
+  { kind: "done", text: '<done grade="null" finished="false"/>' },
+];
+
+type Calls = { path: string; body: string }[];
+
+const prepare = async (page: Page, query = "", beat = 204): Promise<Calls> => {
+  const calls: Calls = [];
+  await page.route(`${GATEWAY}/**`, async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const path = request.url().replace(GATEWAY, "");
+    calls.push({ path, body: request.postData() ?? "" });
+    if (path === "/tavus/start") {
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        contentType: "application/json",
+        body: JSON.stringify({
+          conversation_id: "c1",
+          conversation_url: "https://room.test/r",
+          max_seconds: 120,
+          call_token: "tok-1",
+          channel: "nomi-tavus-test",
+        }),
+      });
+    }
+    if (path === "/ai/chat") {
+      const role = (JSON.parse(request.postData() ?? "{}") as { role?: string }).role;
+      const body =
+        role === "drawer"
+          ? frame(DRAWER)
+          : frame('say: Voice only now.\n<done grade="null" finished="false"/>\n');
+      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "text/event-stream" }, body });
+    }
+    if (path === "/tavus/beat") return route.fulfill({ status: beat, headers: cors });
+    return route.fulfill({ status: 204, headers: cors });
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        speak: (u: SpeechSynthesisUtterance) => {
+          setTimeout(() => {
+            u.onend?.(new Event("end") as SpeechSynthesisEvent);
+          }, 30);
+        },
+        cancel: () => undefined,
+        speaking: false,
+      },
+    });
+    window.__beacons = [];
+    if (!location.search.includes("realbeacon"))
+      Object.defineProperty(navigator, "sendBeacon", {
+        value: (url: string, body: Blob) => {
+          void body.text().then((text) => window.__beacons.push({ url, body: text }));
+          return true;
+        },
+      });
+    const room = { sent: [], emit: () => undefined, left: false, drop: () => undefined } as unknown as Room;
+    window.__room = room;
+    (window as unknown as { __tavusDaily: unknown }).__tavusDaily = () =>
+      Promise.resolve({
+        join: () => Promise.resolve(),
+        send: (m: unknown) => {
+          room.sent.push(m as Room["sent"][number]);
+        },
+        leave: () => {
+          room.left = true;
+          return Promise.resolve();
+        },
+        onMessage: (fn: (d: unknown) => void) => {
+          room.emit = fn;
+        },
+        onTrack: () => undefined,
+        onError: () => undefined,
+        onLeft: () => undefined,
+      });
+    const listeners = new Set<(e: unknown) => void>();
+    const feed = {
+      closed: false,
+      emit: (event: unknown) => {
+        for (const fn of listeners) fn(event);
+      },
+      subscribe: (fn: (e: unknown) => void) => {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+      close: () => {
+        feed.closed = true;
+      },
+    };
+    window.__feed = feed;
+    (window as unknown as { __talkerFeed: unknown }).__talkerFeed = feed;
+  });
+  await page.goto(
+    `/lesson.html?gw=${encodeURIComponent(GATEWAY)}&route=a&voice=tavus&video=0&topic=gears${query}#code=test-code-0000000000`,
+  );
+  return calls;
+};
+
+const emit = (page: Page, event: string, properties: Record<string, unknown> = {}) =>
+  page.evaluate(
+    ([e, p]) => {
+      window.__room.emit({
+        message_type: "conversation",
+        event_type: e,
+        conversation_id: "c1",
+        properties: p,
+      });
+    },
+    [event, properties] as const,
+  );
+
+const feed = (page: Page, event: Record<string, unknown>) =>
+  page.evaluate((e) => {
+    window.__feed.emit(e);
+  }, event);
+
+const sent = (page: Page, type: string) =>
+  page.evaluate(
+    (t) => window.__room.sent.filter((m) => m.event_type === t).map((m) => m.properties ?? {}),
+    type,
+  );
+
+const live = async (page: Page) => {
+  await page.getByRole("button", { name: "Start lesson" }).click();
+  await expect.poll(() => page.evaluate(() => window.__app.call?.phase)).toBe("live");
+  await emit(page, "system.pal_present");
+  await expect(page.locator("#app")).toHaveAttribute("data-app", "running");
+};
+
+type RouteApp = {
+  call: { phase: string; endedBy: string | null } | null;
+  controller: { debugState: () => Record<string, unknown> };
+};
+const phase = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __app: RouteApp }).__app.call?.phase);
+const endedBy = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __app: RouteApp }).__app.call?.endedBy);
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+test("route A: the cue starts the talker, the drawer draws the brief, and the question opens", async ({
+  page,
+}) => {
+  const calls = await prepare(page);
+  await live(page);
+  await expect
+    .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
+    .toEqual(["[lesson] Begin the lesson."]);
+  const [context] = await sent(page, "conversation.overwrite_llm_context");
+  expect(String(context?.["context"])).toMatch(/^LESSON NOW\ntopic: gears/);
+  await expect(page.locator("[data-stop-face]")).toBeVisible();
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  for (const seg of TURN) await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect.poll(() => calls.filter((c) => c.path === "/ai/chat").length).toBe(1);
+  const drawer = JSON.parse(calls.find((c) => c.path === "/ai/chat")?.body ?? "{}") as {
+    role: string;
+    messages: { content: string }[];
+  };
+  expect(drawer.role).toBe("drawer");
+  expect(drawer.messages[0]?.content).toContain("You are the pen of Nomi");
+  expect(drawer.messages[0]?.content).not.toContain("{{api}}");
+  expect(drawer.messages[1]?.content).toMatch(/^BRIEF:\n<brief frame="new" title="Two gears">/);
+  await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
+  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  await expect(page.locator("[data-face-seconds]")).toContainText("Face");
+  const marks = await page.evaluate(() => window.__app.marks().map((m) => m.name));
+  expect(marks).toEqual(expect.arrayContaining(["talker:bound", "drawer:first-block", "drawer:done"]));
+});
+
+test("route A: the learner speaks to the face, and the core opens a turn for the talker's reply", async ({
+  page,
+}) => {
+  await prepare(page);
+  await live(page);
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  for (const seg of TURN.filter((s) => s.kind !== "brief"))
+    await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  await feed(page, { event: "turn", seq: "s2", at: 4, user: "the small one", cue: false });
+  await feed(page, {
+    event: "seg",
+    seq: "s2",
+    at: 5,
+    kind: "say",
+    text: "say: Yes, the small gear spins faster.",
+  });
+  await feed(page, {
+    event: "seg",
+    seq: "s2",
+    at: 5,
+    kind: "done",
+    text: '<done grade="right" finished="false"/>',
+  });
+  await feed(page, { event: "end", seq: "s2", at: 6 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __app: RouteApp }).__app.controller.debugState()["transcript"],
+      ),
+    )
+    .toEqual(expect.arrayContaining(["you: the small one", "nomi: Yes, the small gear spins faster."]));
+  await expect
+    .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
+    .toEqual(["[lesson] Begin the lesson.", "[lesson] Next turn: question."]);
+});
+
+test("minutes: Stop face ends the call through the gateway", async ({ page }) => {
+  const calls = await prepare(page);
+  await live(page);
+  await page.locator("[data-stop-face]").click();
+  await expect.poll(() => phase(page)).toBe("ended");
+  expect(await endedBy(page)).toBe("stop");
+  expect(calls.map((c) => c.path)).toContain("/tavus/end");
+});
+
+test("minutes: End lesson ends the call through the gateway", async ({ page }) => {
+  const calls = await prepare(page);
+  await live(page);
+  await page.getByRole("button", { name: "Lesson menu" }).click();
+  await page.getByRole("menuitem", { name: "End lesson" }).click();
+  await page.getByRole("button", { name: "End lesson" }).click();
+  await expect.poll(() => phase(page)).toBe("ended");
+  expect(calls.map((c) => c.path)).toContain("/tavus/end");
+  expect(await page.evaluate(() => window.__room.left)).toBe(true);
+});
+
+test("minutes: closing or reloading the tab sends the end by beacon with the call token", async ({
+  page,
+}) => {
+  await prepare(page);
+  await live(page);
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect
+    .poll(() => page.evaluate(() => window.__beacons))
+    .toEqual([
+      { url: `${GATEWAY}/tavus/end`, body: JSON.stringify({ conversation_id: "c1", call_token: "tok-1" }) },
+    ]);
+  expect(await endedBy(page)).toBe("pagehide");
+});
+
+test("minutes: a reload ends the call by beacon before the page goes", async ({ page }) => {
+  const calls = await prepare(page, "&realbeacon=1");
+  await live(page);
+  await page.reload();
+  await expect
+    .poll(() => calls.filter((c) => c.path === "/tavus/end").map((c) => c.body))
+    .toEqual([JSON.stringify({ conversation_id: "c1", call_token: "tok-1" })]);
+});
+
+test("minutes: a tab hidden past the limit ends the call", async ({ page }) => {
+  await prepare(page, "&hidden=2");
+  await live(page);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => phase(page), { timeout: 10_000 }).toBe("ended");
+  expect(await endedBy(page)).toBe("hidden");
+});
+
+test("minutes: no voice from the learner or the face past the limit ends the call", async ({ page }) => {
+  await prepare(page, "&idle=3");
+  await live(page);
+  await emit(page, "conversation.user.started_speaking");
+  await page.waitForTimeout(3500);
+  expect(await phase(page)).toBe("live");
+  await emit(page, "conversation.user.stopped_speaking");
+  await expect.poll(() => phase(page), { timeout: 10_000 }).toBe("ended");
+  expect(await endedBy(page)).toBe("idle");
+});
+
+test("minutes: the hard cap ends the call", async ({ page }) => {
+  await prepare(page, "&cap=4");
+  await live(page);
+  await expect.poll(() => phase(page), { timeout: 10_000 }).toBe("ended");
+  expect(await endedBy(page)).toBe("cap");
+});
+
+test("minutes: when the gateway no longer knows the call, the page ends it", async ({ page }) => {
+  await prepare(page, "", 404);
+  await live(page);
+  await expect.poll(() => phase(page), { timeout: 15_000 }).toBe("ended");
+  expect(await endedBy(page)).toBe("gone");
+});
