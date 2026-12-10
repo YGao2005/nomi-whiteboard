@@ -73,6 +73,10 @@ export class LessonHost {
     this.enqueue("person", () => this.step(event));
   }
 
+  boardInk(id: string, pts: [number, number][]): void {
+    this.open().board_ink(id, JSON.stringify(pts));
+  }
+
   personDid(diff: PersonDiff): void {
     this.open().person_did(JSON.stringify(diff));
   }

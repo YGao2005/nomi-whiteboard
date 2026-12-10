@@ -12,6 +12,20 @@ export class Lesson {
         wasm.__wbg_lesson_free(ptr, 0);
     }
     /**
+     * @param {string} id
+     * @param {string} pts
+     */
+    board_ink(id, pts) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(pts, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.lesson_board_ink(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
      * @param {string} event
      * @param {number} now
      * @returns {string}

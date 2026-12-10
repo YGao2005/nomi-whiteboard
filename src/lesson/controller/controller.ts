@@ -374,6 +374,13 @@ export class LessonController {
   stroke(slide: string, stroke: Stroke): void {
     if (!this.running) return;
     this.batch(() => {
+      const origin = this.options.board.slideArea([slide]);
+      if (origin) {
+        this.session?.boardInk(
+          stroke.id,
+          stroke.pts.map(([x, y]) => [origin.x + x, origin.y + y]),
+        );
+      }
       this.personEdit({ added: [stroke.id], changed: [], removed: [] });
       const drawing = this.f.drawQuestion;
       if (!drawing && this.circled(slide, stroke)) {

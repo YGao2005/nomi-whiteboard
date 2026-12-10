@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use nomi_board::{agent_view, Board, Rect};
+use nomi_board::{
+    agent_view, Board, Edit, Id, Kind, Owner, Point, Record, Rect, Shape, State as InkState, Style,
+};
 use nomi_lesson::{
     build, step, At, Brief, Effect, Event, FakeLearner, Mark, Millis, ModelRequest, PersonDiff,
     Plan, Plays, Read, Repair, ReplyReader, Report, Session, Source, State, Targets, Tune, TurnId,
@@ -231,6 +233,32 @@ impl Lesson {
         self.streams.remove(&turn);
         self.handle(event, now as Millis, &mut out);
         write(&out)
+    }
+
+    pub fn board_ink(&mut self, id: &str, pts: &str) -> Result<(), JsError> {
+        let points: Vec<[f64; 2]> = parse(pts)?;
+        let mut shape = Shape {
+            id: Id(id.to_string()),
+            kind: Kind::Pen { points: Vec::new() },
+            x: 0.0,
+            y: 0.0,
+            w: 0.0,
+            h: 0.0,
+            rotation: 0.0,
+            style: Style::default(),
+            owner: Owner::Person,
+            state: InkState::Shown,
+            locked: false,
+            touched: false,
+            index: String::new(),
+            frame: None,
+            groups: Vec::new(),
+        };
+        shape.set_points(&points.iter().map(|p| Point::new(p[0], p[1])).collect::<Vec<_>>());
+        self.board
+            .apply([Edit::Put(Record::Shape(shape))], false)
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        Ok(())
     }
 
     pub fn person_did(&mut self, diff: &str) -> Result<(), JsError> {

@@ -266,6 +266,7 @@ export class FakeSession implements LessonSession {
   drawn: SlideDrawn[] = [];
   reports: [string, string][] = [];
   diffs: PersonDiff[] = [];
+  inks: [string, [number, number][]][] = [];
   drawings: string[] = [];
 
   constructor(private readonly log: CallLog) {}
@@ -311,6 +312,10 @@ export class FakeSession implements LessonSession {
       touched: this.touched,
       low: this.low,
     };
+  }
+
+  boardInk(id: string, pts: [number, number][]): void {
+    this.inks.push([id, pts]);
   }
 
   personDid(diff: PersonDiff): void {
