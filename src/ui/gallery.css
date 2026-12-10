@@ -81,3 +81,73 @@ body {
   width: 190px;
   color: var(--nomi-text-primary);
 }
+
+.fx-frame {
+  display: inline-block;
+  padding: var(--nomi-space-m);
+  background: var(--nomi-background);
+}
+
+.fx-size {
+  position: relative;
+}
+
+.fx-drawing {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--nomi-text-secondary);
+}
+
+.fx-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nomi-space-xs);
+  padding: var(--nomi-space-m);
+}
+
+.fx-content p {
+  margin: 0;
+}
+
+.fx-primary {
+  color: var(--nomi-text-primary);
+}
+
+.fx-secondary {
+  color: var(--nomi-text-secondary);
+}
+
+.fx-composer {
+  display: flex;
+  gap: var(--nomi-space-xs);
+  align-items: flex-end;
+  padding: var(--nomi-space-xxs);
+  border-radius: calc(var(--nomi-radius-l) - var(--nomi-space-xs));
+  background: var(--nomi-control-fill);
+}
+
+.fx-text {
+  flex: 1;
+  align-self: center;
+  padding-top: 4px;
+  color: var(--nomi-text-primary);
+  white-space: pre-line;
+}
+
+.fx-card {
+  width: 100%;
+  height: 100%;
+  padding: var(--nomi-space-xs);
+  box-sizing: border-box;
+}
+
+.fx-shell {
+  position: fixed;
+  inset: 0;
+}
+
+.fx-canvas {
+  background-image: radial-gradient(var(--nomi-divider) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
