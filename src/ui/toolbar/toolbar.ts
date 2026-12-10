@@ -25,7 +25,7 @@ const isEditable = (target: EventTarget | null): boolean =>
 
 export const SOON_TIP = "Coming soon";
 
-export const createToolbar = (onTool: (id: string) => void): Toolbar => {
+export const createToolbar = (onTool: (id: string) => void, keys = true): Toolbar => {
   let state: ToolbarState = { tool: "selection", locked: false, unavailable: new Set() };
   let trayOpen = false;
   const tiles = new Map<string, HTMLButtonElement>();
@@ -109,7 +109,7 @@ export const createToolbar = (onTool: (id: string) => void): Toolbar => {
     event.preventDefault();
     onTool(tool.id);
   };
-  window.addEventListener("keydown", keydown);
+  if (keys) window.addEventListener("keydown", keydown);
 
   paint();
   return {

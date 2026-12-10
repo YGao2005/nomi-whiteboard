@@ -141,7 +141,7 @@ test("the toolbar sits at the top centre, the menu top left, the properties unde
   const properties = await page.locator(".nomi-properties").boundingBox();
   if (!bar || !menu || !properties) throw new Error("missing chrome");
   expect(Math.abs(bar.x + bar.width / 2 - 640)).toBeLessThan(2);
-  expect(bar.y).toBe(12);
+  expect(bar.y).toBe(12 + 53);
   expect(menu.x).toBe(16);
   expect(properties.x).toBe(16);
   expect(properties.y).toBeGreaterThan(bar.y + bar.height);

@@ -81,6 +81,7 @@
   --nomi-control-corner: 6px;
   --nomi-control-search-height: 38px;
   --nomi-control-large-height: 44px;
+  --nomi-titlebar-height: 53px;
   --nomi-control-large-corner: 10px;
   --nomi-surface-corner: 10px;
 
@@ -97,6 +98,7 @@
   --nomi-track-h3: -0.08px;
   --nomi-type-body: 400 14px/24px var(--nomi-font-ui);
   --nomi-track-body: 0px;
+  --nomi-type-label-slide: 400 12px/16px var(--nomi-font-ui);
   --nomi-type-secondary-body: 400 12px/20px var(--nomi-font-ui);
   --nomi-track-secondary-body: 0.06px;
   --nomi-type-caption: 500 10px/16px var(--nomi-font-ui);

@@ -33,6 +33,8 @@ interface Camera {
   x: number;
   y: number;
   zoom: number;
+  left: number;
+  top: number;
 }
 
 const open = async (page: Page): Promise<string[]> => {
@@ -62,6 +64,8 @@ const camera = (page: Page): Promise<Camera> =>
     x: Number(el.getAttribute("data-x")),
     y: Number(el.getAttribute("data-y")),
     zoom: Number(el.getAttribute("data-zoom")),
+    left: el.getBoundingClientRect().left,
+    top: el.getBoundingClientRect().top,
   }));
 
 const zoomTo = async (page: Page, zoom: number): Promise<void> => {
@@ -76,8 +80,8 @@ const zoomTo = async (page: Page, zoom: number): Promise<void> => {
 const bringToCentre = async (page: Page, world: Box): Promise<void> => {
   const view = await camera(page);
   const at = {
-    x: (world.x + world.w / 2) * view.zoom + view.x,
-    y: (world.y + world.h / 2) * view.zoom + view.y,
+    x: (world.x + world.w / 2) * view.zoom + view.x + view.left,
+    y: (world.y + world.h / 2) * view.zoom + view.y + view.top,
   };
   await page.mouse.wheel(at.x - 640, at.y - 330);
   await expect
@@ -94,8 +98,8 @@ const penOn = async (page: Page): Promise<void> => {
 
 const loopAround = async (page: Page, world: Box, margin: number): Promise<void> => {
   const view = await camera(page);
-  const cx = (world.x + world.w / 2) * view.zoom + view.x;
-  const cy = (world.y + world.h / 2) * view.zoom + view.y;
+  const cx = (world.x + world.w / 2) * view.zoom + view.x + view.left;
+  const cy = (world.y + world.h / 2) * view.zoom + view.y + view.top;
   const rx = (world.w / 2 + margin) * view.zoom;
   const ry = (world.h / 2 + margin) * view.zoom;
   await penOn(page);

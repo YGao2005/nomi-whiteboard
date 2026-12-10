@@ -197,7 +197,7 @@
 }
 
 .nomi-view-bar .nomi-percent {
-  width: 56px;
+  width: 72px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -237,4 +237,34 @@
 
 .nomi-lesson-confirm[hidden] {
   display: none;
+}
+
+.nomi-step-bar {
+  display: flex;
+  gap: 4px;
+}
+
+.nomi-step-bar[hidden] {
+  display: none;
+}
+
+.nomi-step-segment {
+  box-sizing: border-box;
+  width: 8.5px;
+  height: 3px;
+  border-radius: var(--nomi-radius-xl);
+  background: var(--nomi-divider);
+}
+
+.nomi-step-segment[data-state="done"] {
+  background: var(--nomi-text-secondary);
+}
+
+.nomi-step-segment[data-state="current"] {
+  background: var(--nomi-text-primary);
+}
+
+.nomi-step-segment[data-state="skipped"] {
+  border: var(--nomi-stroke-heavy) dashed var(--nomi-text-secondary);
+  background: transparent;
 }

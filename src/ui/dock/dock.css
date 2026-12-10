@@ -5,7 +5,7 @@
   gap: var(--nomi-space-xs);
   box-sizing: border-box;
   width: min(700px, 100%);
-  padding: var(--nomi-space-s);
+  padding: calc(var(--nomi-space-s) - var(--nomi-stroke-heavy));
   border: var(--nomi-stroke-heavy) solid var(--nomi-divider);
   border-radius: var(--nomi-radius-l);
   background: var(--nomi-surface);
@@ -18,8 +18,8 @@
 }
 
 .nomi-dock[data-question="true"] {
+  padding: calc(var(--nomi-space-s) - var(--nomi-stroke-extra));
   border: var(--nomi-stroke-extra) solid var(--nomi-link);
-  padding: calc(var(--nomi-space-s) - var(--nomi-stroke-extra) + var(--nomi-stroke-heavy));
 }
 
 .nomi-dock > [hidden] {
@@ -135,8 +135,20 @@
   border-color: var(--nomi-text-primary);
 }
 
+.nomi-composer[data-variant="dock"] .nomi-composer-field {
+  min-height: var(--nomi-control-height);
+  border-radius: var(--nomi-control-corner);
+}
+
 .nomi-composer[data-variant="dock"] .nomi-composer-input {
-  padding: 3px var(--nomi-space-s);
+  padding: 5px var(--nomi-space-xs);
+  line-height: 16px;
+}
+
+.nomi-secondary-button.nomi-dock-transcript {
+  padding: 0 var(--nomi-space-m);
+  font: var(--nomi-type-button);
+  letter-spacing: var(--nomi-track-button);
 }
 
 .nomi-composer[data-variant="dock"] .nomi-send-button {

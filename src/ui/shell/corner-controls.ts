@@ -85,7 +85,7 @@ export const createCornerControls = ({
   });
   undo.disabled = true;
   redo.disabled = true;
-  const hasHistory = onUndo !== undefined || onRedo !== undefined;
+  const hasHistory = withMenu || onUndo !== undefined || onRedo !== undefined;
   const zoom = el(
     "div",
     { class: "nomi-bar-panel nomi-view-bar", attrs: { role: "group", "aria-label": "Zoom" } },
