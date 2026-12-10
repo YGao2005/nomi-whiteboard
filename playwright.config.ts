@@ -9,6 +9,25 @@ const checkoutPort = (path: string): number =>
 
 const port = Number(process.env.E2E_PORT ?? checkoutPort(import.meta.dirname));
 
+const moduleSpecs = [
+  "lesson-camera",
+  "lesson-controller",
+  "lesson-facade",
+  "lesson-gateway",
+  "lesson-host",
+  "lesson-input",
+  "lesson-prompt",
+  "lesson-slides",
+  "lesson-speech",
+  "lesson-stream",
+  "lesson-wasm",
+  "runtime",
+  "tavus",
+  "tavus-relay",
+  "tavus-words",
+  "ui-bind",
+].map((name) => `${name}.spec.ts`);
+
 export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
@@ -33,6 +52,10 @@ export default defineConfig({
       ],
     },
   },
+  projects: [
+    { name: "unit", testMatch: moduleSpecs, use: { video: "off" } },
+    { name: "e2e", testIgnore: [...moduleSpecs, "hosted/**"] },
+  ],
   webServer: {
     command: `pnpm exec vite --host 127.0.0.1 --port ${port.toString()} --strictPort`,
     url: `http://127.0.0.1:${port.toString()}`,

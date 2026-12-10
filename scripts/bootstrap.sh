@@ -48,5 +48,6 @@ cat <<'DONE'
 Ready. Next:
   pnpm dev        then open http://localhost:5173/lesson.html?replay=caching-draw&autostart=1
                   (a saved lesson: no key, no network)
+  pnpm check      type check, lint, format and the module tests
   pnpm test:e2e   every Playwright spec (about 25 minutes, no key needed)
 DONE
