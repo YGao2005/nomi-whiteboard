@@ -37,6 +37,11 @@ NOMI_CORE=~/Nomi/core pnpm build:wasm
 
 `packages/lesson-wasm/SOURCE` names the Nomi commit.
 
+## UI
+
+`src/ui/` holds the Nomi Mac look: `tokens.css` (colors, type, spacing, shadows, motion), `icons.ts`, and plain DOM components with props and events (`panel/`, `shell/`).
+`ui.html` is the component gallery: `?fixture=beside|over|closed|card|card4` match the Mac snapshots in `e2e/mac-reference/`, `?shell=transcript|chat` shows the lesson shell, `?theme=dark` switches the palette.
+
 ## Layout
 
 - `src/`: the browser code (TypeScript, strict).
@@ -50,3 +55,11 @@ NOMI_CORE=~/Nomi/core pnpm build:wasm
 ## License
 
 No license has been chosen yet. See `LICENSE`.
+
+## Tavus call (route B)
+
+`tavus.html` runs a lesson with a Tavus face. The page starts the call through the demo gateway (`POST /demo/tavus/start`), and ends it on End, tab close, a dropped room and the cap. Tavus hears the learner and decides the turn; the tutor answers through the gateway and its lines go back to Tavus as `conversation.echo`. If the call cannot start or drops, the lesson goes on with browser voice.
+
+Open `/tavus.html#code=<invite>`. Query: `gw` (gateway URL), `cap` (seconds, default 140), `video=0` (no learner camera). Tests: `pnpm exec playwright test e2e/tavus*.spec.ts` (mock Daily and gateway). The live spec needs `NOMI_DEMO_CODE` and spends Tavus minutes: `LIVE=smoke|full`.
+
+Customer key: `TAVUS_API_KEY=<key> node scripts/tavus-persona.ts` creates the two tools and the persona (full pipeline, Tavus LLM muted by a `hand_to_tutor` tool, Raven-2 with callouts off, Sparrow-2) in that account and prints `{palId, faceId}`. It is idempotent. `--print` shows the request bodies without a key.

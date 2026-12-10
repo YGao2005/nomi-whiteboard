@@ -1,0 +1,317 @@
+import { el } from "./dom";
+import { icon } from "./icons";
+import { createBoardSidePanel, createSidePanelCard } from "./panel/board-side-panel";
+import { PanelModel, type PanelPolicy } from "./panel/model";
+import { IDLE_DOCK, type DockState } from "./dock/lesson-dock";
+import type { TimelineState } from "./dock/timeline";
+import { TIP_ORDER, createTips, memoryStore, TIP_KEY, type TipName } from "./dock/tips";
+import { createShell, type ChromeState } from "./shell/shell";
+
+const POLICY: PanelPolicy = { width: 280, keptWidth: 480 };
+
+const drawing = () => el("div", { class: "fx-drawing nomi-body", text: "Drawing" });
+
+const content = () =>
+  el(
+    "div",
+    { class: "fx-content" },
+    el("p", { class: "nomi-body fx-primary", text: "Draw a binary search tree." }),
+    el("p", { class: "nomi-secondary-body fx-secondary", text: "A sketch with 5 nodes." }),
+  );
+
+const button = (name: Parameters<typeof icon>[0], label: string) =>
+  el(
+    "button",
+    { class: "nomi-icon-button", attrs: { type: "button", "aria-label": label, title: label } },
+    icon(name),
+  );
+
+const composer = (lines: number) =>
+  el(
+    "div",
+    { class: "fx-composer" },
+    button("add", "Add"),
+    el("span", { class: "nomi-secondary-body fx-text", text: Array(lines).fill("Ask or draw").join("\n") }),
+    button("microphone", "Dictate"),
+    button("stop", "Stop"),
+  );
+
+const frame = (width: number, height: number, ...children: Node[]) =>
+  el(
+    "div",
+    { class: "fx-frame" },
+    el(
+      "div",
+      { class: "fx-size", attrs: { style: `width: ${width.toString()}px; height: ${height.toString()}px` } },
+      ...children,
+    ),
+  );
+
+const panel = (width: number, open: boolean, lines: number) => {
+  const model = new PanelModel(open);
+  if (!open) model.close();
+  const built = createBoardSidePanel({
+    policy: POLICY,
+    title: "Whiteboard",
+    label: "Whiteboard",
+    drawing: drawing(),
+    content: content(),
+    composer: composer(lines),
+    model,
+  });
+  return frame(width, 360, built.element);
+};
+
+const card = (lines: number) =>
+  frame(
+    POLICY.width,
+    320,
+    el(
+      "div",
+      { class: "fx-card" },
+      createSidePanelCard({
+        title: "Whiteboard",
+        label: "Whiteboard",
+        onClose: () => undefined,
+        content: content(),
+        composer: composer(lines),
+      }),
+    ),
+  );
+
+export const FIXTURES: Record<string, () => HTMLElement> = {
+  beside: () => panel(800, true, 1),
+  over: () => {
+    const model = new PanelModel();
+    model.open();
+    const built = createBoardSidePanel({
+      policy: POLICY,
+      title: "Whiteboard",
+      label: "Whiteboard",
+      drawing: drawing(),
+      content: content(),
+      composer: composer(1),
+      model,
+    });
+    return frame(600, 360, built.element);
+  },
+  closed: () => panel(600, false, 1),
+  card: () => card(1),
+  card4: () => card(4),
+};
+
+const TURNS = [
+  ["nomi", "A CPU repeats three steps for every instruction: fetch, decode, execute."],
+  ["nomi", "First it fetches the instruction from memory, at the address in the program counter."],
+  ["person", "So the program counter points at the next one?"],
+  ["nomi", "Yes. After each fetch it moves on to the next address."],
+  ["nomi", "Then the control unit decodes the bits into signals."],
+  ["person", "Decode turns the bits into signals for the ALU"],
+  ["nomi", "Right. Now watch the execute step."],
+] as const;
+
+export const shellFixture = (view: "transcript" | "chat"): HTMLElement => {
+  const canvas = el("div", { class: "fx-canvas" });
+  const shell = createShell({
+    canvas,
+    onFollow: () => undefined,
+    onZoom: () => undefined,
+    onBack: () => undefined,
+    onSend: (text) => {
+      const id = `p${(shell.panel.transcript.lines().length + 1).toString()}`;
+      shell.panel.transcript.set([...shell.panel.transcript.lines(), { id, who: "person", text }]);
+      shell.panel.chat.set([...shell.panel.chat.turns(), { id, who: "person", text }]);
+    },
+  });
+  const lines = TURNS.map(([who, text], n) => ({ id: `t${n.toString()}`, who, text }));
+  shell.panel.transcript.set(lines, "t6");
+  shell.panel.chat.set(lines);
+  shell.corner.setPercent(85);
+  shell.panel.open(view);
+  const root = el("div", { class: "fx-shell" }, shell.element);
+  return root;
+};
+
+const CAPTION = "Every instruction starts in memory, at the address the program counter holds.";
+
+export const DOCK_SCENARIOS: Record<string, Partial<DockState>> = {
+  talking: { running: true, caption: CAPTION, said: 34, captionShown: true, status: "talking" },
+  listening: {
+    running: true,
+    caption: CAPTION,
+    said: CAPTION.length,
+    captionShown: true,
+    status: "listening",
+  },
+  muted: { running: true, caption: CAPTION, said: CAPTION.length, captionShown: true, status: "muted" },
+  thinking: { running: true, status: "thinking" },
+  drawing: { running: true, caption: CAPTION, said: CAPTION.length, captionShown: true, status: "drawing" },
+  heard: {
+    running: true,
+    caption: CAPTION,
+    said: CAPTION.length,
+    captionShown: true,
+    status: "listening",
+    heard: "so is it the cdn",
+  },
+  notice: {
+    running: true,
+    caption: CAPTION,
+    said: CAPTION.length,
+    captionShown: true,
+    status: "waiting",
+    notice: { text: "Nomi is quiet. Turn on the voice?", button: "Speak aloud", disabled: false },
+  },
+  question: {
+    running: true,
+    caption: "Where would you put a cache for a busy read API?",
+    said: 49,
+    captionShown: true,
+    status: "listening",
+    questionOpen: true,
+    options: ["In the browser", "At a CDN", "In front of the database", "I don't know"],
+  },
+  draw: {
+    running: true,
+    caption: "Draw how a request travels to the cache.",
+    said: 40,
+    captionShown: true,
+    status: "waiting",
+    questionOpen: true,
+    drawQuestion: true,
+  },
+};
+
+const SENTENCES = [
+  "A CPU repeats three steps for every instruction.",
+  "First it fetches the instruction from memory.",
+  "Then the control unit decodes the bits into signals.",
+  "Decode turns the bits into signals for the ALU.",
+  "Now watch the execute step.",
+  "The result goes back to a register.",
+  "A cache keeps the busy reads close to the CPU.",
+  "It answers in one cycle when it holds the data.",
+  "Otherwise memory answers, and it is slower.",
+];
+
+export const TIMELINE_SCENARIOS: Record<string, Partial<TimelineState>> = {
+  live: {
+    clips: SENTENCES.map((text) => ({ words: text.split(" ").length, ms: 3400, text })),
+    chapters: [
+      { id: 0, start: 0, end: 3, asks: [1] },
+      { id: 1, start: 3, end: 6, asks: [] },
+      { id: 2, start: 6, end: 9, asks: [8] },
+    ],
+    ahead: 2,
+    head: null,
+    caretWord: 4,
+  },
+  behind: {
+    clips: SENTENCES.map((text) => ({ words: text.split(" ").length, ms: 3400, text })),
+    chapters: [
+      { id: 0, start: 0, end: 3, asks: [1] },
+      { id: 1, start: 3, end: 6, asks: [] },
+      { id: 2, start: 6, end: 9, asks: [8] },
+    ],
+    ahead: 0,
+    head: { clip: 4, word: 2 },
+    behind: true,
+    playing: false,
+  },
+};
+
+export const dockFixture = (
+  scenario: string,
+  tip: string | null,
+  timeline: string | null = null,
+  chrome = false,
+): HTMLElement => {
+  const store = memoryStore();
+  const first = TIP_ORDER.indexOf((tip ?? "") as TipName);
+  const seen = tip === "none" || first < 0 ? [...TIP_ORDER] : TIP_ORDER.slice(0, first);
+  store.setItem(TIP_KEY, JSON.stringify(seen));
+  const canvas = el("div", { class: "fx-canvas", attrs: { tabindex: "-1" } });
+  const events: string[] = [];
+  const note = (name: string) => () => {
+    events.push(name);
+  };
+  Object.assign(window, {
+    __dockEvents: events,
+    __setDock: (state: Partial<DockState>) => {
+      shell.setDock(state);
+    },
+    __setChrome: (state: Partial<ChromeState>) => {
+      shell.setChrome(state);
+    },
+  });
+  const shell = createShell({
+    canvas,
+    tips: createTips(store),
+    timeline: {
+      onPlayPause: note("play"),
+      onBack: note("back"),
+      onForward: note("forward"),
+      onScrub: (at) => {
+        events.push(`scrub:${at.clip.toString()}.${at.word.toString()}`);
+      },
+      onRelease: note("release"),
+      onGoLive: note("live"),
+      onSpeed: (speed) => {
+        events.push(`speed:${speed.toString()}`);
+      },
+      onPeek: (at) => {
+        events.push(at ? `peek:${at.clip.toString()}` : "peek:none");
+      },
+    },
+    ...(chrome
+      ? {
+          chrome: {
+            onTool: (id: string) => {
+              events.push(`tool:${id}`);
+            },
+            onBrush: (brush: string) => {
+              events.push(`brush:${brush}`);
+            },
+            onColor: (index: number) => {
+              events.push(`color:${index.toString()}`);
+            },
+            onDashed: (dashed: boolean) => {
+              events.push(`dashed:${String(dashed)}`);
+            },
+            onFill: (index: number | null) => {
+              events.push(`fill:${String(index)}`);
+            },
+          },
+          onUndo: note("undo"),
+          onRedo: note("redo"),
+        }
+      : {}),
+    dock: {
+      onAnswer: (option) => {
+        events.push(`answer:${option}`);
+      },
+      onHint: note("hint"),
+      onMute: (on) => {
+        events.push(`mute:${String(on)}`);
+      },
+      onDropHeard: note("drop"),
+      onDraw: note("draw"),
+      onDone: note("done"),
+      onNotice: note("notice"),
+      onTyping: (on) => {
+        events.push(`typing:${String(on)}`);
+      },
+      onSubmit: (text) => {
+        events.push(`submit:${text}`);
+      },
+      onFocusBoard: note("board"),
+    },
+    onFollow: () => undefined,
+    onZoom: () => undefined,
+    onBack: () => undefined,
+    onSend: () => undefined,
+  });
+  shell.setDock({ ...IDLE_DOCK, ...(DOCK_SCENARIOS[scenario] ?? {}) });
+  if (timeline !== null) shell.dock.timeline.set(TIMELINE_SCENARIOS[timeline] ?? {});
+  return el("div", { class: "fx-shell" }, shell.element);
+};

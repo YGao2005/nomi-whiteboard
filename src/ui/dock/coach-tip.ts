@@ -1,0 +1,57 @@
+import { el } from "../dom";
+import type { TipName, Tips } from "./tips";
+
+const MARGIN = 8;
+
+export interface TipAnchor {
+  name: TipName;
+  target: HTMLElement;
+  dismiss: () => void;
+}
+
+export interface TipLayer {
+  show: (name: TipName | null, text: string) => void;
+}
+
+export const createTipLayer = (anchors: readonly TipAnchor[]): TipLayer => {
+  let shown: HTMLElement | null = null;
+  const clear = () => {
+    shown?.remove();
+    shown = null;
+  };
+  return {
+    show: (name, text) => {
+      clear();
+      const anchor = anchors.find((candidate) => candidate.name === name);
+      if (!anchor) return;
+      const bubble = el(
+        "button",
+        {
+          class: "nomi-coach-tip",
+          attrs: { type: "button", role: "status", "aria-label": `${text} Dismiss tip` },
+          data: { tip: anchor.name },
+          on: { click: anchor.dismiss },
+        },
+        el("span", { class: "nomi-coach-tip-text", text }),
+        el("span", { class: "nomi-coach-tip-caret" }),
+      );
+      anchor.target.append(bubble);
+      shown = bubble;
+      const rect = bubble.getBoundingClientRect();
+      const over = rect.right - (window.innerWidth - MARGIN);
+      const under = MARGIN - rect.left;
+      const shift = over > 0 ? -over : under > 0 ? under : 0;
+      bubble.style.setProperty("--nomi-tip-shift", `${shift.toString()}px`);
+    },
+  };
+};
+
+export const watchTips = (tips: Tips, layer: TipLayer, context: () => Parameters<Tips["current"]>[0]) => {
+  const render = () => {
+    const ctx = context();
+    const name = tips.current(ctx);
+    layer.show(name, name ? tips.text(name, ctx.hears) : "");
+  };
+  render();
+  return { render, stop: tips.subscribe(render) };
+};

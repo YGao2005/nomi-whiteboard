@@ -4,5 +4,8 @@ import { vendorServe } from "./vite/vendor-serve.ts";
 export default defineConfig({
   plugins: [vendorServe()],
   server: { port: 5173, strictPort: false },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    rolldownOptions: { input: { main: "index.html", ui: "ui.html", tavus: "tavus.html" } },
+  },
 });

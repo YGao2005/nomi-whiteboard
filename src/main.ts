@@ -1,8 +1,11 @@
+import "./ui/tokens.css";
+import "./ui/ui.css";
 import "./style.css";
 import { Viewport } from "./canvas/viewport";
 import { BoardHost } from "./host/board-host";
 import { loadDeck } from "./replay/deck";
 import { Replay, type ReplayStatus } from "./replay/replay";
+import { createShell } from "./ui/shell/shell";
 
 const params = new URLSearchParams(location.search);
 const speed = Number(params.get("speed") ?? "1");
@@ -11,23 +14,48 @@ const deckName = params.get("deck") ?? "lesson-replay";
 const app = document.getElementById("app");
 if (!app) throw new Error("the page has no app element");
 
-const bar = document.createElement("header");
-bar.className = "bar";
-const title = document.createElement("span");
-title.className = "bar-title";
-title.textContent = "Nomi whiteboard";
-const state = document.createElement("span");
-state.className = "bar-state";
-state.setAttribute("role", "status");
-const fit = document.createElement("button");
-fit.textContent = "Fit all";
-const follow = document.createElement("button");
-follow.textContent = "Follow";
-follow.setAttribute("aria-pressed", "true");
-bar.append(title, state, fit, follow);
-
 const viewport = new Viewport();
-app.append(bar, viewport.element);
+let replay: Replay | null = null;
+let following = true;
+
+const shell = createShell({
+  canvas: viewport.element,
+  onFollow: (on) => {
+    following = on;
+    if (replay) replay.follow = on;
+    shell.corner.setFollowing(on);
+  },
+  onZoom: (action) => {
+    const rect = viewport.element.getBoundingClientRect();
+    const x = rect.width / 2;
+    const y = rect.height / 2;
+    if (action === "fit") replay?.fitAll();
+    else if (action === "actual") viewport.zoomAt(1 / viewport.view.zoom, x, y);
+    else viewport.zoomAt(action === "in" ? 1.25 : 0.8, x, y);
+    if (action !== "fit") userMoved();
+  },
+  onBack: () => undefined,
+  onSend: (text) => {
+    const id = `person-${(shell.panel.transcript.lines().length + 1).toString()}`;
+    shell.panel.transcript.set([...shell.panel.transcript.lines(), { id, who: "person", text }]);
+    shell.panel.chat.set([...shell.panel.chat.turns(), { id, who: "person", text }]);
+  },
+});
+const notice = document.createElement("span");
+notice.className = "nomi-pill";
+notice.setAttribute("role", "status");
+shell.slots.top.append(notice);
+app.append(shell.element);
+
+const userMoved = () => {
+  following = false;
+  if (replay) replay.follow = false;
+  shell.corner.setFollowing(false);
+};
+
+new MutationObserver(() => {
+  shell.corner.setPercent(viewport.view.zoom * 100);
+}).observe(viewport.element, { attributes: true, attributeFilter: ["data-zoom"] });
 
 const show = (status: ReplayStatus) => {
   app.dataset["replay"] = status.state;
@@ -37,23 +65,14 @@ const show = (status: ReplayStatus) => {
   app.dataset["errors"] = String(status.errors);
   app.dataset["failedChecks"] = String(status.failedChecks);
   app.dataset["problems"] = status.problems.join(" | ");
-  state.textContent = status.message;
+  notice.textContent = status.message;
 };
 
 const start = async () => {
   const deck = await loadDeck(deckName);
-  const replay = new Replay(viewport, new BoardHost(), deck, { speed }, show);
-  viewport.onUserMove = () => {
-    replay.follow = false;
-    follow.setAttribute("aria-pressed", "false");
-  };
-  fit.addEventListener("click", () => {
-    replay.fitAll();
-  });
-  follow.addEventListener("click", () => {
-    replay.follow = !replay.follow;
-    follow.setAttribute("aria-pressed", String(replay.follow));
-  });
+  replay = new Replay(viewport, new BoardHost(), deck, { speed }, show);
+  replay.follow = following;
+  viewport.onUserMove = userMoved;
   await replay.run();
 };
 

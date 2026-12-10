@@ -1,0 +1,20 @@
+.nomi-face {
+  position: absolute;
+  top: 12px;
+  right: calc(12px + var(--nomi-covered, 0px));
+  z-index: 5;
+  width: 176px;
+  height: 176px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #14161c;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+.nomi-face[data-state="idle"] {
+  opacity: 0.4;
+}
+.nomi-face-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
