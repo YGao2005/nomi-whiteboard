@@ -6,6 +6,6 @@ export default defineConfig({
   server: { port: 5173, strictPort: false },
   build: {
     target: "es2022",
-    rolldownOptions: { input: { main: "index.html", ui: "ui.html" } },
+    rolldownOptions: { input: { main: "index.html", ui: "ui.html", start: "start.html" } },
   },
 });
