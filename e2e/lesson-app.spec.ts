@@ -180,15 +180,16 @@ test("after the start screen hands off an invite and a topic, the lesson card sh
   await expect(page.getByRole("button", { name: "Start lesson" })).toBeEnabled();
 });
 
-test("a hand-off with own keys says that this page needs an invite for now", async ({ page }) => {
+test("a hand-off with own keys shows the topic and a lesson you can start", async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem("nomi.start", JSON.stringify({ mode: "keys", topic: "How tides work" }));
     localStorage.setItem("nomi.key.anthropic", "sk-ant-test");
     localStorage.setItem("nomi.key.tavus", "tavus-test");
   });
   await page.goto("/lesson.html?voice=none");
-  await expect(page.locator(".nomi-app-notice")).toContainText("own keys");
-  await expect(page.getByRole("button", { name: "Start lesson" })).toBeDisabled();
+  await expect(page.getByLabel("Topic")).toHaveValue("How tides work");
+  await expect(page.locator(".nomi-app-notice")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Start lesson" })).toBeEnabled();
 });
 
 test("model failures are told in plain words", async () => {

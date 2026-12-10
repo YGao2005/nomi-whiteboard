@@ -47,7 +47,7 @@ export const tapFailures = (
       },
       fail: (error) => {
         onFailure({
-          text: describeModelFailure(error.message, error.limit, error.resetAt),
+          text: error.text ?? describeModelFailure(error.message, error.limit, error.resetAt),
           detail: error.message,
           limit: error.limit,
           ...(error.resetAt === undefined ? {} : { resetAt: error.resetAt }),

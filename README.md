@@ -24,9 +24,9 @@ Open https://ygao2005.github.io/nomi-whiteboard/ in Chrome.
 What to expect: the first mark appears in about 4 to 6 seconds. Each turn adds a slide to the right of the last one. Answer a question with a chip, by typing, by voice, or by drawing. Drag or scroll to pan, pinch or Ctrl+scroll to zoom. M mutes the microphone. The lesson menu ends the lesson. The call has a time cap.
 Topics that need a map or a body diagram (the heart, history maps) are weaker.
 
-Own keys (Anthropic and Tavus) are on the start screen, but a lesson with your own keys is not wired on this page yet: use an invite.
+Own keys: pick "Use your own keys" and paste an Anthropic key and a Tavus key. Both are needed. The browser sends tutor calls to api.anthropic.com (Sonnet 5.5) and face calls to tavusapi.com, and nothing else. The first lesson makes the two tools and the persona in your Tavus account (`src/tavus/persona.ts`), and later lessons reuse them. The face call has a 15 minute cap. Pictures of the web are not on this page yet, with a key or an invite.
 
-Privacy: the page is static. Your invite stays in this browser tab (sessionStorage). Your voice goes to Tavus for the face call only. Tutor words go through our gateway to zero-data-retention model providers. We keep no recording.
+Privacy: the page is static. Your keys stay in this browser (localStorage) until you press Forget keys. Your invite stays in this browser tab (sessionStorage). Your voice goes to Tavus for the face call only. With an invite, tutor words go through our gateway to zero-data-retention model providers; with your own keys, they go straight from your browser to Anthropic. We keep no recording.
 
 Host it yourself: `pnpm deploy:pages` builds with the base path `/nomi-whiteboard/` and force-pushes `dist` to the `gh-pages` branch (nothing else). The root page opens `lesson.html`; the saved-lesson page is `replay.html`. Check a hosted site with `HOSTED_URL=<site> HOSTED_LIVE=1 pnpm exec playwright test -c playwright.hosted.config.ts`: the live part needs an invite (see `e2e/s6/kit.ts`) and costs a few cents.
 
