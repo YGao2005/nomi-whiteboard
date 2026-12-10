@@ -35,6 +35,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   onUserMove: (() => void) | null = null;
   onZoom: ((zoom: number) => void) | null = null;
   insets: () => Insets = () => ({ top: 0, right: 0, bottom: 0, left: 0 });
+  fittedWith: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   private readonly slots = new Map<string, Slot>();
   private readonly frame: HTMLIFrameElement;
   private shown: string | null = null;
@@ -400,6 +401,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   private camera(box: Area, margin: number): Camera {
     const rect = this.viewport.element.getBoundingClientRect();
     const { top, right, bottom, left } = this.insets();
+    this.fittedWith = { top, right, bottom, left };
     const width = Math.max(rect.width - left - right - 2 * margin, 1);
     const height = Math.max(rect.height - top - bottom - 2 * margin, 1);
     const zoom = Math.min(width / box.w, height / box.h, 1);
