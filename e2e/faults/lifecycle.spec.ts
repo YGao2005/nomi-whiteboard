@@ -321,7 +321,7 @@ test("ending the lesson while a stream is open aborts the request and no late wo
     (window as unknown as AppWindow).__app.controller.state.visibleTranscript.map((line) => line.text),
   );
   expect(said.join(" ")).not.toContain("Late words");
-  expect(gw.kinds).toEqual(["question", "summary"]);
+  expect(gw.kinds).toEqual(["question"]);
   await expect(page.locator("#app")).toHaveAttribute("data-app", "ended");
   expect(problems()).toEqual([]);
 });
