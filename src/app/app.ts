@@ -359,19 +359,25 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     );
   };
 
-  let insetBottom = 0;
+  const refitOnInsets = () => {
+    requestAnimationFrame(() => {
+      const now = canvas.insets();
+      const used = canvas.fittedWith;
+      if (Math.abs(now.right - used.right) < 8 && Math.abs(now.bottom - used.bottom) < 24) return;
+      if (canvas.following) canvas.refit();
+    });
+  };
+  const insetWatch = new MutationObserver(refitOnInsets);
+  insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state"] });
+  insetWatch.observe(shell.element, { attributes: true, attributeFilter: ["data-covered"] });
+  new ResizeObserver(refitOnInsets).observe(viewport.element);
   const syncPanel = () => {
     if (!controller) return;
     if (canvas.pen && !controller.state.drawQuestion) {
       canvas.setPen(false);
       shell.setDock({ penOn: false });
     }
-    requestAnimationFrame(() => {
-      const bottom = canvas.insets().bottom;
-      if (Math.abs(bottom - insetBottom) < 24) return;
-      insetBottom = bottom;
-      if (canvas.following) canvas.refit();
-    });
+    refitOnInsets();
     const ui = controller.state;
     const lines = ui.visibleTranscript.map(lineOf);
     const current = ui.caption !== null && ui.caption !== "";
