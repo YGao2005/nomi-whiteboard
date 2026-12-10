@@ -13,6 +13,8 @@ export interface ReplayStatus {
   step: number;
   things: number;
   errors: number;
+  failedChecks: number;
+  problems: string[];
   message: string;
 }
 
@@ -24,7 +26,7 @@ const slotBox = (index: number) => ({ x: index * SLOT_W, y: 0, w: BOARD_SIZE.w, 
 
 export class Replay {
   follow = true;
-  private errors = 0;
+  private readonly lastReports: Report[] = [];
 
   constructor(
     private readonly viewport: Viewport,
@@ -61,10 +63,10 @@ export class Replay {
       frame.style.left = `${(index * SLOT_W).toString()}px`;
       if (this.follow) this.viewport.flyTo(this.viewport.fitBox(slotBox(index)));
       this.status("loading", index, 0, null, `loading ${entry.title}`);
-      this.note(await this.host.load(entry.slide));
+      this.note(index, await this.host.load(entry.slide));
       for (let step = 0; step < entry.slide.parts.length; step++) {
         const { report } = await this.host.play(step, { speed: this.options.speed });
-        this.note(report);
+        this.note(index, report);
         this.status("playing", index, step, report, `${entry.title}, step ${(step + 1).toString()}`);
       }
       const picture = document.createElement("img");
@@ -82,8 +84,8 @@ export class Replay {
     if (this.follow) this.fitAll();
   }
 
-  private note(report: Report): void {
-    this.errors += report.errors.length;
+  private note(index: number, report: Report): void {
+    this.lastReports[index] = report;
   }
 
   private status(
@@ -93,6 +95,27 @@ export class Replay {
     report: Report | null,
     message: string,
   ): void {
-    this.onStatus({ state, slide, step, things: report?.things.length ?? 0, errors: this.errors, message });
+    const reports = this.lastReports;
+    const errors = reports.reduce((total, last) => total + last.errors.length, 0);
+    const failedChecks = reports.reduce(
+      (total, last) => total + last.checks.filter((check) => !check.ok).length,
+      0,
+    );
+    const problems = reports.flatMap((last, index) => [
+      ...last.errors.map((error) => `slide ${(index + 1).toString()} ${error.kind}: ${error.message}`),
+      ...last.checks
+        .filter((check) => !check.ok)
+        .map((check) => `slide ${(index + 1).toString()} ${check.id}: ${check.detail ?? ""}`),
+    ]);
+    this.onStatus({
+      state,
+      slide,
+      step,
+      things: report?.things.length ?? 0,
+      errors,
+      failedChecks,
+      problems,
+      message,
+    });
   }
 }

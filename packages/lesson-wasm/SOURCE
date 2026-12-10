@@ -1,0 +1,7 @@
+The Rust code is the Nomi crates nomi-lesson, nomi-board and nomi-learn.
+Built from the Nomi branch nomi-2694-lesson-wasm at commit 904da95f0 (pull request 2698), which removes the nomi-hack dependency from these three crates.
+
+pkg/                      the built output (wasm-bindgen 0.2.129, target web)
+test/fixtures/scripts/    copied from core/crates/nomi-lesson/tests/fixtures/scripts/
+test/fixtures/decks/      copied from core/crates/nomi-lesson/tests/fixtures/decks/
+test/fixtures/golden/     the logs of the native Rust run of the three scripts, written by a temporary test with the same helpers as tests/scripts.rs

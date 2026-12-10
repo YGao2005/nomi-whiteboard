@@ -35,6 +35,8 @@ const show = (status: ReplayStatus) => {
   app.dataset["step"] = String(status.step);
   app.dataset["things"] = String(status.things);
   app.dataset["errors"] = String(status.errors);
+  app.dataset["failedChecks"] = String(status.failedChecks);
+  app.dataset["problems"] = status.problems.join(" | ");
   state.textContent = status.message;
 };
 
@@ -62,6 +64,8 @@ start().catch((error: unknown) => {
     step: 0,
     things: 0,
     errors: 0,
+    failedChecks: 0,
+    problems: [],
     message: error instanceof Error ? error.message : String(error),
   });
 });

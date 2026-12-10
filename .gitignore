@@ -3,7 +3,8 @@ dist
 test-results
 playwright-report
 target
-packages/*/pkg
 .DS_Store
 .env
 .env.*
+.tools
+packages/lesson-wasm/nomi-core

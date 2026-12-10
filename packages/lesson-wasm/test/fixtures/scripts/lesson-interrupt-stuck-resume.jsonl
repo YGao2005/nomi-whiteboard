@@ -1,0 +1,18 @@
+{"setup": {"fixtures": "../decks/caching", "pace": "quiet", "learner": {}}}
+{"at": 0, "event": {"type": "start", "kind": "lesson", "concept": "caching", "conceptual": true}}
+{"at": 1000, "event": {"type": "next"}}
+{"at": 20000, "event": {"type": "no_idea"}}
+{"at": 40000, "event": {"type": "no_idea"}}
+{"at": 60000, "event": {"type": "next"}}
+{"at": 63000, "event": {"type": "ask", "text": "What is a CDN?"}}
+{"at": 80000, "event": {"type": "continue"}}
+{"at": 95000, "event": {"type": "answer_record", "item": "teach-miss", "record": "ans-teach-miss"}}
+{"at": 100000, "event": {"type": "submit", "answer": "It writes the cache", "grade": "wrong"}}
+{"at": 110000, "event": {"type": "submit", "answer": "It deletes the cache", "grade": "wrong"}}
+{"at": 120000, "event": {"type": "submit", "answer": "I am not sure", "grade": "wrong"}}
+{"at": 140000, "event": {"type": "close"}}
+{"at": 150000, "event": {"type": "reopen", "away_ms": 3600000}}
+{"at": 170000, "event": {"type": "submit", "answer": "It expires the entry", "grade": "right"}}
+{"at": 175000, "event": {"type": "continue"}}
+{"at": 190000, "event": {"type": "submit", "answer": "It returns the cached copy", "grade": "right"}}
+{"at": 200000, "event": {"type": "end"}}
