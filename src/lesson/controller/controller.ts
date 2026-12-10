@@ -3,6 +3,7 @@ import { LessonHost, type LessonHostDeps } from "../host";
 import { defaultMode, speeds } from "../rules";
 import type { ModelTransport } from "../transport";
 import type { Action, Effect, Event, FakeLearner, LessonStartWeb, Plan, PromptAssets } from "../types";
+import type { Slide } from "../../host/messages";
 import type { Ears, LessonBoard, LessonSession, SlideStage, Speaker } from "./ports";
 import {
   chipItem,
@@ -33,6 +34,7 @@ import {
   isHelp,
   type Words,
 } from "./rules";
+import { LessonSlides, playOf, slideOf, type PlayOp } from "./slides";
 import { LessonTimers } from "./timers";
 import { wordIndex, words as wordCount } from "./text";
 
@@ -111,6 +113,8 @@ export interface LessonControllerOptions {
   prompt?: PromptAssets;
   board: LessonBoard;
   stage: SlideStage;
+  webgl?: boolean;
+  reduceMotion?: () => boolean;
   speaker?: Speaker;
   ears?: Ears;
   store?: KeyValue;
@@ -186,6 +190,15 @@ const same = (a: unknown, b: unknown): boolean =>
     a.length === b.length &&
     a.every((item, at) => Object.is(item, b[at])));
 
+const opName = (json: string): string => {
+  try {
+    const op = (JSON.parse(json) as { op?: unknown }).op;
+    return typeof op === "string" ? op : "unknown";
+  } catch {
+    return "unknown";
+  }
+};
+
 const key = (turn: number, part: number | string): string => `${String(turn)}/${String(part)}`;
 
 const lineId = (turn: number, index: number): string => `t${String(turn)}-${String(index)}`;
@@ -201,7 +214,9 @@ export class LessonController {
   private readonly units = new Map<string, string>();
   private readonly actions = new Map<string, string>();
   private current: { turn: number; unit: number } | null = null;
-  private readonly pens = new Set<string>();
+  private slides: LessonSlides | null = null;
+  private readonly canvasMarks = new Map<string, { slide: string; step: number }>();
+  private notes: string[] = [];
   private spoken = 0;
   private holding: { unit: number; total: number } | null = null;
   private chipCount = 0;
@@ -254,9 +269,10 @@ export class LessonController {
         pace: this.pace,
         learner: options.learner ?? {},
         session_id: options.sessionId ?? crypto.randomUUID(),
-        webgl: this.options.stage.webgl,
+        webgl: this.options.webgl ?? true,
         ...(options.plan ? { plan: options.plan } : {}),
       };
+      this.slides = this.openSlides();
       const session = (this.options.open ?? ((deps) => new LessonHost(deps)))(this.hostDeps());
       this.session = session;
       try {
@@ -276,7 +292,9 @@ export class LessonController {
     this.batch(() => {
       const { speaker, ears } = this.options;
       if (speaker) speaker.speed = 1;
-      this.pens.clear();
+      this.slides?.reset();
+      this.slides = null;
+      this.canvasMarks.clear();
       this.timers.stopAll();
       this.hush();
       if (this.f.listening) ears?.stop();
@@ -288,6 +306,7 @@ export class LessonController {
       this.current = null;
       this.outcome = null;
       this.attempts = 0;
+      this.notes = [];
       this.sent = [];
       this.unhandled = {};
       this.f = blank(this.f.words, this.f.captions, this.f.speed);
@@ -384,14 +403,16 @@ export class LessonController {
     });
   }
 
-  penStarted(slide: string): void {
-    this.pens.add(slide);
+  show(slide: string): void {
+    this.batch(() => {
+      this.slides?.pick(slide);
+    });
   }
 
-  penEnded(slide: string): void {
-    if (!this.pens.delete(slide) || this.pens.size > 0) return;
+  setFollowing(on: boolean): void {
     this.batch(() => {
-      this.letGo();
+      this.options.board.following = on;
+      if (on) this.slides?.follow();
     });
   }
 
@@ -510,6 +531,8 @@ export class LessonController {
       attempts: this.attempts,
       cue: f.cue,
       unhandled: this.unhandled,
+      onCanvas: this.slides?.intended ?? null,
+      notes: this.notes,
     };
   }
 
@@ -601,6 +624,36 @@ export class LessonController {
       case "spoke":
         this.personSaid(effect["text"] as string);
         break;
+      case "apply": {
+        const turn = effect["turn"] as number;
+        const mark = effect["mark"] as string;
+        const slide = effect["slide"] as string;
+        const afterMs = effect["after_ms"] as number;
+        if (afterMs <= 0) {
+          this.draw(turn, mark, slide);
+          break;
+        }
+        this.timers.start(`mark/${String(turn)}/${mark}`, afterMs, () => {
+          this.batch(() => {
+            this.draw(turn, mark, slide);
+          });
+        });
+        break;
+      }
+      case "finish_mark": {
+        const turn = effect["turn"] as number;
+        const mark = effect["mark"] as string;
+        this.timers.stop(`mark/${String(turn)}/${mark}`);
+        const pen = this.canvasMarks.get(key(turn, mark));
+        if (pen) this.slides?.finish(pen.slide, pen.step);
+        break;
+      }
+      case "remove_mark":
+        this.timers.stop(`mark/${String(effect["turn"])}/${String(effect["mark"])}`);
+        break;
+      case "revert_turn":
+        this.revert(effect["turn"] as number);
+        break;
       case "emit_attempt":
         this.attempts++;
         break;
@@ -629,6 +682,91 @@ export class LessonController {
       default:
         if (!IGNORED.has(effect.type)) this.unhandled[effect.type] = (this.unhandled[effect.type] ?? 0) + 1;
     }
+  }
+
+  private openSlides(): LessonSlides {
+    const reduced = () =>
+      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return new LessonSlides(this.options.stage, {
+      reduceMotion: this.options.reduceMotion ?? reduced,
+      speed: () => this.f.speed,
+      onFault: (note) => {
+        this.notes = [...this.notes, note];
+      },
+      onReport: (slide, json) => {
+        this.session?.slideReport(slide, json);
+      },
+      onPenEnded: () => {
+        this.batch(() => {
+          this.letGo();
+        });
+      },
+    });
+  }
+
+  private draw(turn: number, mark: string, slide: string): void {
+    const json = this.actions.get(key(turn, mark)) ?? "{}";
+    const op = playOf(json);
+    if (op) {
+      this.canvasDraw(op, turn, mark);
+      return;
+    }
+    this.notes = [...this.notes, `${mark}: the ${opName(json)} op for ${slide} is not drawn`];
+  }
+
+  private canvasDraw(op: PlayOp, turn: number, mark: string): void {
+    const at = this.f.frames.findIndex((frame) => frame.id === op.slide);
+    const known = this.f.frames[at];
+    const frame: LessonFrame = known
+      ? { ...known, title: op.title || known.title }
+      : { id: op.slide, n: this.f.frames.length + 1, title: op.title, stopped: false };
+    this.set({
+      frames: known
+        ? this.f.frames.map((item) => (item === known ? frame : item))
+        : [...this.f.frames, frame],
+      activeSlide: op.slide,
+    });
+    if (!known || frame.title !== known.title) this.options.board.placeSlide(frame.id, frame.n, frame.title);
+    this.canvasMarks.set(key(turn, mark), { slide: op.slide, step: op.step });
+    this.slides?.play(op);
+  }
+
+  private revert(turn: number): void {
+    this.timers.stopWhere((name) => name.startsWith(`mark/${String(turn)}/`));
+    const gone = new Set(
+      this.f.frames.filter((frame) => frame.id.startsWith(`t${String(turn)}s`)).map((frame) => frame.id),
+    );
+    if (gone.size === 0) return;
+    const frames = this.f.frames
+      .filter((frame) => !gone.has(frame.id))
+      .map((frame, at) => ({ ...frame, n: at + 1 }));
+    for (const [name] of this.canvasMarks)
+      if (name.startsWith(`${String(turn)}/`)) this.canvasMarks.delete(name);
+    const active = this.f.activeSlide;
+    const hidden = this.current?.turn === turn;
+    if (hidden) this.current = null;
+    this.set({
+      frames,
+      transcript: this.f.transcript.filter((line) => !line.id.startsWith(`t${String(turn)}-`)),
+      caption: hidden ? null : this.f.caption,
+      activeSlide: active !== null && gone.has(active) ? (frames.at(-1)?.id ?? null) : active,
+    });
+    this.dirty = true;
+    this.options.board.removeSlides([...gone]);
+    this.restoreSlides();
+  }
+
+  private restoreSlides(): void {
+    const { slides, session } = this;
+    if (!slides || !session) return;
+    const kept = new Map<string, Slide>();
+    for (const drawn of session.slides()) {
+      const slide = slideOf(drawn["slide"]);
+      if (slide) kept.set(drawn.id, slide);
+    }
+    slides.replace(kept);
+    const last = this.f.frames.at(-1);
+    if (slides.intended === null && last) slides.display(last.id);
   }
 
   private ended(effect: Effect): void {
@@ -684,7 +822,7 @@ export class LessonController {
   }
 
   private endSpeech(unit: number, total: number): void {
-    if (this.pens.size === 0) {
+    if (!this.slides?.penOpen) {
       this.send({ type: "pacer_reached", unit, word: total });
       return;
     }
