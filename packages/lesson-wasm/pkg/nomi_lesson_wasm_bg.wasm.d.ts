@@ -15,6 +15,7 @@ export const lesson_has_ink: (a: number) => number;
 export const lesson_new: (a: number, b: number) => [number, number, number];
 export const lesson_person_did: (a: number, b: number, c: number) => [number, number];
 export const lesson_push: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const lesson_set_prompt: (a: number, b: number, c: number) => [number, number];
 export const lesson_set_view: (a: number, b: number, c: number) => [number, number];
 export const lesson_slide_report: (a: number, b: number, c: number, d: number, e: number) => number;
 export const lesson_slides: (a: number) => [number, number, number, number];

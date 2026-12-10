@@ -12,6 +12,7 @@ import type {
   ModelCall,
   Out,
   PersonDiff,
+  PromptAssets,
   Pushed,
   SlideDrawn,
   Snapshot,
@@ -23,6 +24,7 @@ import type {
 export interface LessonHostDeps {
   clock: Clock;
   transport: ModelTransport;
+  prompt?: PromptAssets;
   view(): LessonView;
   onEffect(effect: Effect): void;
   onAction(action: Action): void;
@@ -49,6 +51,7 @@ export class LessonHost {
   start(start: LessonStartWeb): void {
     if (this.lesson) throw new Error("the lesson has started");
     this.lesson = new (facade().Lesson)(JSON.stringify(start));
+    if (this.deps.prompt) this.lesson.set_prompt(JSON.stringify(this.deps.prompt));
     const event = {
       type: "start",
       kind: start.kind,

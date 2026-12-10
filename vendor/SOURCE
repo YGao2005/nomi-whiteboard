@@ -4,3 +4,4 @@ Last commit that touched the copied paths: 3a85a605ca1fa50a40d599ca2b85cd195bedb
 vendor/board-runtime/  from apps/board-runtime/ (without test/)
 vendor/packs/          from packs/ (anatomy@2, health-icons@3, tabler@2)
 vendor/schemas/        from schemas/board-canvas/ (the contract files)
+vendor/prompts/board-lesson/v12.md  from prompts/board-lesson/v12.md, Nomi main at 876945ca4 (last change 3a85a605c, the same commit as the copies above). The web lesson uses v12: v13 needs web pictures.
