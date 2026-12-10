@@ -180,8 +180,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   canvas.onStroke = () => {
     controller?.boardChanged();
   };
-  canvas.onInk = (slide, report) => {
+  canvas.onInk = (slide, report, stroke) => {
     controller?.inkReported(slide, report);
+    controller?.drew([stroke]);
   };
   canvas.onZoom = (zoom) => {
     shell.corner.setPercent(zoom * 100);
@@ -480,6 +481,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         learner: { background: [input.value.trim() || topic] },
       });
       if (!speaker) wired.choose("quiet");
+      if (call || ears) wired.alwaysListen(true);
       syncPanel();
     } catch (error) {
       begun = false;
