@@ -480,3 +480,43 @@ test("a face call that cannot start leaves no empty face box", async ({ page }) 
   await expect(page.locator(".nomi-face")).toHaveCount(0);
   await expect(page.locator("[data-stop-face]")).toBeHidden();
 });
+
+test("route A walk: the talker walks the ready things, and each part's pen starts about 1 s before its line", async ({
+  page,
+}) => {
+  const calls = await prepare(page);
+  await live(page);
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  for (const seg of [TURN[0], TURN[1], TURN[2], { kind: "walk", text: "<walk/>" }])
+    await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect
+    .poll(async () => (await sent(page, "conversation.respond")).map((p) => String(p["text"])).at(-1) ?? "")
+    .toContain("[board] Ready to draw, in order:");
+  const board = (await sent(page, "conversation.respond")).map((p) => String(p["text"])).at(-1) ?? "";
+  expect(board).toContain('- big | tags: "big gear"');
+  expect(board).toContain('- small | tags: "small gear"');
+  expect(calls.filter((c) => c.path === "/ai/chat").length).toBe(1);
+  await emit(page, "conversation.replica.started_speaking");
+  await feed(page, { event: "turn", seq: "w1", at: 4, user: board, cue: true });
+  const walk = [
+    { kind: "say", text: "say[big]: The big gear has forty teeth and turns once per pedal." },
+    { kind: "say", text: "say[small]: The small gear has ten teeth." },
+    TURN[4],
+    TURN[5],
+  ];
+  for (const seg of walk) await feed(page, { event: "seg", seq: "w1", at: 5, ...seg });
+  await feed(page, { event: "end", seq: "w1", at: 6 });
+  await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
+  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  const marks = await page.evaluate(() =>
+    (window.__app.marks() as { name: string; at: number; detail?: string }[]).filter((m) =>
+      ["walk:anchor", "walk:pen"].includes(m.name),
+    ),
+  );
+  const anchor = marks.find((m) => m.name === "walk:anchor")?.at ?? 0;
+  const pens = marks.filter((m) => m.name === "walk:pen").map((m) => m.at - anchor);
+  expect(pens.length).toBe(2);
+  expect(pens[0]).toBeLessThan(500);
+  expect(Math.abs((pens[1] ?? 0) - (11 * 400 - 1000))).toBeLessThan(700);
+});

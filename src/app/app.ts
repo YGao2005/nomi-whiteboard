@@ -531,12 +531,14 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     let palSpeaking = false;
     let palSpoke = false;
     const quiet: (() => void)[] = [];
+    const starts: (() => void)[] = [];
     live.subscribe((event) => {
       if (event.kind === "utterance") mark(`said:${event.role}`, event.text.slice(0, 120));
       if (event.kind === "user_speaking") mark(event.on ? "user:start" : "user:stop");
       if (event.kind !== "pal_speaking") return;
       mark(event.on ? "pal:start" : "pal:stop", event.interrupted ? "interrupted" : "");
       palSpeaking = event.on;
+      if (palSpeaking) for (const fn of starts.splice(0)) fn();
       palSpoke = true;
       if (!palSpeaking) for (const fn of quiet.splice(0)) fn();
     });
@@ -550,6 +552,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       draw: gatewayDraw(gateway, code),
       topic: input.value.trim() || topic,
       live: () => live.phase === "live",
+      onFaceStart: (fn) => {
+        starts.push(fn);
+      },
       whenQuiet: (fn) => {
         const go = () => {
           if (palSpeaking) quiet.push(fn);
