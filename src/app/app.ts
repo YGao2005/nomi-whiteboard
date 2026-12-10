@@ -504,7 +504,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     let palSpoke = false;
     const quiet: (() => void)[] = [];
     live.subscribe((event) => {
+      if (event.kind === "utterance") mark(`said:${event.role}`, event.text.slice(0, 120));
+      if (event.kind === "user_speaking") mark(event.on ? "user:start" : "user:stop");
       if (event.kind !== "pal_speaking") return;
+      mark(event.on ? "pal:start" : "pal:stop", event.interrupted ? "interrupted" : "");
       palSpeaking = event.on;
       palSpoke = true;
       if (!palSpeaking) for (const fn of quiet.splice(0)) fn();
