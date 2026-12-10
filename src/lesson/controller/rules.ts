@@ -370,7 +370,7 @@ export class LessonPrefs {
   }
 }
 
-export type LessonKey = "escape" | "stop" | "playPause";
+export type LessonKey = "escape" | "stop" | "playPause" | "talk";
 
 export type EndHow = "wrap" | "ended_early";
 
