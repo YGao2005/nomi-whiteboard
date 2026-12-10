@@ -29,6 +29,7 @@ export interface LessonHostDeps {
   onEffect(effect: Effect): void;
   onAction(action: Action): void;
   onStep?(step: Step): void;
+  onBatch?(): void;
   onFatal?(error: Error): void;
 }
 
@@ -170,6 +171,7 @@ export class LessonHost {
       else if ("call" in item) this.call(item.call);
       else this.effect(item.effect);
     }
+    if (!this.dead) this.deps.onBatch?.();
   }
 
   private call({ turn, ...rest }: ModelCall): void {
