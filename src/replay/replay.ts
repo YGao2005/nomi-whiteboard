@@ -1,10 +1,9 @@
+import { framesExtent, SlideFrames } from "../canvas/frames";
 import type { Viewport } from "../canvas/viewport";
-import { BOARD_SIZE, type BoardHost } from "../host/board-host";
+import type { BoardHost } from "../host/board-host";
 import type { Report } from "../host/messages";
 import type { Deck } from "./deck";
 
-const SLOT_GAP = 240;
-const SLOT_W = BOARD_SIZE.w + SLOT_GAP;
 const LABEL_H = 56;
 
 export interface ReplayStatus {
@@ -22,64 +21,58 @@ export interface ReplayOptions {
   speed: number;
 }
 
-const slotBox = (index: number) => ({ x: index * SLOT_W, y: 0, w: BOARD_SIZE.w, h: BOARD_SIZE.h });
-
 export class Replay {
-  follow = true;
   private readonly lastReports: Report[] = [];
+  readonly frames: SlideFrames;
 
   constructor(
     private readonly viewport: Viewport,
-    private readonly host: BoardHost,
+    host: BoardHost,
     private readonly deck: Deck,
     private readonly options: ReplayOptions,
     private readonly onStatus: (status: ReplayStatus) => void,
-  ) {}
+  ) {
+    this.host = host;
+    this.frames = new SlideFrames(viewport, host);
+  }
+
+  private readonly host: BoardHost;
+
+  get follow(): boolean {
+    return this.frames.following;
+  }
+
+  set follow(on: boolean) {
+    this.frames.following = on;
+  }
 
   fitAll(): void {
-    const last = this.deck.slides.length - 1;
-    const box = { x: 0, y: -LABEL_H, w: last * SLOT_W + BOARD_SIZE.w, h: BOARD_SIZE.h + LABEL_H };
-    this.viewport.flyTo(this.viewport.fitBox(box));
+    const all = framesExtent(this.frames.boxes());
+    if (all) this.viewport.flyTo(this.viewport.fitBox({ ...all, y: all.y - LABEL_H, h: all.h + LABEL_H }));
   }
 
   async run(): Promise<void> {
     const { world } = this.viewport;
-    const frame = this.host.element;
-    Object.assign(frame.style, { position: "absolute", top: "0", pointerEvents: "none" });
-    world.append(frame);
     this.deck.slides.forEach((entry, index) => {
+      const box = this.frames.place(`slide-${index.toString()}`);
       const label = document.createElement("div");
       label.className = "slot-label";
       label.textContent = `${(index + 1).toString()}. ${entry.title}`;
-      Object.assign(label.style, {
-        left: `${(index * SLOT_W).toString()}px`,
-        top: `${(-LABEL_H).toString()}px`,
-      });
+      Object.assign(label.style, { left: `${box.x.toString()}px`, top: `${(-LABEL_H).toString()}px` });
       world.append(label);
     });
     this.status("loading", 0, 0, null, "starting the board");
     await this.host.ready();
     for (const [index, entry] of this.deck.slides.entries()) {
-      frame.style.left = `${(index * SLOT_W).toString()}px`;
-      if (this.follow) this.viewport.flyTo(this.viewport.fitBox(slotBox(index)));
       this.status("loading", index, 0, null, `loading ${entry.title}`);
-      this.note(index, await this.host.load(entry.slide));
+      this.note(index, await this.frames.load(entry.slide, { id: `slide-${index.toString()}` }));
       for (let step = 0; step < entry.slide.parts.length; step++) {
-        const { report } = await this.host.play(step, { speed: this.options.speed });
+        const { report } = await this.frames.play(step, { speed: this.options.speed });
         this.note(index, report);
         this.status("playing", index, step, report, `${entry.title}, step ${(step + 1).toString()}`);
       }
-      const picture = document.createElement("img");
-      picture.src = await this.host.snapshot();
-      picture.alt = entry.title;
-      picture.className = "slot-picture";
-      Object.assign(picture.style, {
-        left: `${(index * SLOT_W).toString()}px`,
-        width: `${BOARD_SIZE.w.toString()}px`,
-        height: `${BOARD_SIZE.h.toString()}px`,
-      });
-      world.insertBefore(picture, frame);
     }
+    await this.frames.snapshotLive();
     this.status("done", this.deck.slides.length - 1, 0, null, "done");
     if (this.follow) this.fitAll();
   }
