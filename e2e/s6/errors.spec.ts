@@ -31,7 +31,7 @@ for (const c of cases) {
     );
     const learner = new Learner(page);
     await learner.start(
-      "/lesson.html?voice=none&topic=how%20a%20lever%20works&gw=https://gateway.invalid/demo",
+      "lesson.html?voice=none&topic=how%20a%20lever%20works&gw=https://gateway.invalid/demo",
     );
     await expect(page.locator("body")).toContainText(c.shows, { timeout: 20_000 });
     await rec.shot("error-shown");

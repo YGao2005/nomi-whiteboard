@@ -4,7 +4,7 @@ import { record } from "./kit";
 
 test.use({ viewport: { width: 1280, height: 800 }, launchOptions: { args: browserArgs } });
 
-const url = "/lesson.html?replay=caching-draw&voice=none&topic=caching";
+const url = "lesson.html?replay=caching-draw&voice=none&topic=caching";
 
 test("a learner starts, takes a hint, answers by typing, pans, zooms, reads the transcript, mutes and ends", async ({
   page,
