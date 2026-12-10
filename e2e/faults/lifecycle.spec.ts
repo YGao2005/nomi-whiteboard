@@ -70,25 +70,129 @@ const fakeSpeech = async (page: Page): Promise<void> => {
   });
 };
 
+interface Tab {
+  hide: () => void;
+  show: () => void;
+  ticks: number;
+}
+
+type TabWindow = Window & { __tab: Tab };
+
+const freezable = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    const real = {
+      setTimeout: window.setTimeout.bind(window),
+      setInterval: window.setInterval.bind(window),
+      requestAnimationFrame: window.requestAnimationFrame.bind(window),
+      clearTimeout: window.clearTimeout.bind(window),
+      clearInterval: window.clearInterval.bind(window),
+      cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    };
+    let hidden = false;
+    const held = new Map<number, () => void>();
+    const gate = (id: () => number, run: () => void) => () => {
+      if (hidden) held.set(id(), run);
+      else run();
+    };
+    window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+      const call = () => {
+        if (typeof fn === "function") (fn as (...rest: unknown[]) => void)(...args);
+      };
+      const id: number = real.setTimeout(
+        gate(() => id, call),
+        ms,
+      );
+      return id;
+    }) as typeof setTimeout;
+    window.setInterval = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+      const call = () => {
+        if (typeof fn === "function") (fn as (...rest: unknown[]) => void)(...args);
+      };
+      const id: number = real.setInterval(
+        gate(() => id, call),
+        ms,
+      );
+      return id;
+    }) as typeof setInterval;
+    window.requestAnimationFrame = (fn) => {
+      const id: number = real.requestAnimationFrame((at) => {
+        gate(
+          () => -id,
+          () => {
+            fn(at);
+          },
+        )();
+      });
+      return id;
+    };
+    const drop = (id: unknown) => {
+      if (typeof id === "number") {
+        held.delete(id);
+        held.delete(-id);
+      }
+    };
+    window.clearTimeout = (id) => {
+      drop(id);
+      real.clearTimeout(id);
+    };
+    window.clearInterval = (id) => {
+      drop(id);
+      real.clearInterval(id);
+    };
+    window.cancelAnimationFrame = (id) => {
+      drop(id);
+      real.cancelAnimationFrame(id);
+    };
+    const visibility = (hide: boolean) => {
+      hidden = hide;
+      Object.defineProperty(document, "visibilityState", {
+        value: hide ? "hidden" : "visible",
+        configurable: true,
+      });
+      Object.defineProperty(document, "hidden", { value: hide, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    const tab: Tab = {
+      ticks: 0,
+      hide: () => {
+        visibility(true);
+      },
+      show: () => {
+        visibility(false);
+        const due = [...held.values()];
+        held.clear();
+        for (const run of due) real.setTimeout(run, 0);
+      },
+    };
+    (window as unknown as TabWindow).__tab = tab;
+    window.setInterval(() => {
+      tab.ticks += 1;
+    }, 100);
+  });
+};
+
+const everyFrame = async (page: Page, op: "hide" | "show"): Promise<void> => {
+  for (const frame of page.frames()) {
+    await frame
+      .evaluate((name) => {
+        (window as unknown as { __tab?: Tab }).__tab?.[name]();
+      }, op)
+      .catch(() => undefined);
+  }
+};
+
 const hideTab = async (page: Page, ms: number): Promise<void> => {
-  const session = await page.context().newCDPSession(page);
-  await page.evaluate(() => {
-    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
-    Object.defineProperty(document, "hidden", { value: true, configurable: true });
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
-  await session.send("Page.setWebLifecycleState", { state: "frozen" });
-  await new Promise((resolve) => setTimeout(resolve, ms));
-  await session.send("Page.setWebLifecycleState", { state: "active" });
-  await page.evaluate(() => {
-    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
-    Object.defineProperty(document, "hidden", { value: false, configurable: true });
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+  const probe = () => page.evaluate(() => (window as unknown as TabWindow).__tab.ticks);
+  const before = await probe();
+  await everyFrame(page, "hide");
+  await page.waitForTimeout(ms);
+  await everyFrame(page, "show");
+  expect((await probe()) - before).toBeLessThan(ms / 100 / 2);
 };
 
 test("a tab hidden while Nomi speaks is not stuck when it is visible again", async ({ page }) => {
   const problems = watch(page);
+  await freezable(page);
   await fakeSpeech(page);
   await gateway(page, [ok(), ok()]);
   await page.goto(`/lesson.html?voice=browser&gw=${encodeURIComponent(GATEWAY)}`);
@@ -110,6 +214,7 @@ test("a tab hidden while Nomi speaks is not stuck when it is visible again", asy
 
 test("a tab hidden while the board draws is not stuck when it is visible again", async ({ page }) => {
   const problems = watch(page);
+  await freezable(page);
   await gateway(page, [ok(), ok()]);
   await begin(page);
   await expect(page.locator(".slot-label")).toHaveCount(1, { timeout: 30_000 });
@@ -229,6 +334,7 @@ test("ending the lesson while a stream is open aborts the request and no late wo
 test("a host that is disposed with a stream open ignores every late delta, end and failure", async ({
   page,
 }) => {
+  const problems = watch(page);
   await page.goto("/");
   const got = await page.evaluate(async () => {
     const get = async (path: string) => (await import(path)) as unknown;
@@ -287,4 +393,5 @@ test("a host that is disposed with a stream open ignores every late delta, end a
     return { aborted, late, grew: heard.length - before, fatal: heard.filter((x) => x.startsWith("fatal")) };
   });
   expect(got).toEqual({ aborted: true, late: [], grew: 0, fatal: [] });
+  expect(problems()).toEqual([]);
 });
