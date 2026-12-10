@@ -25,6 +25,7 @@
     "vite.config.ts",
     "playwright.config.ts",
     "playwright.hosted.config.ts",
+    "playwright.s6-hosted.config.ts",
     "eslint.config.js"
   ],
   "exclude": ["vendor", "packages/*/pkg", "node_modules"]

@@ -2,15 +2,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { Learner, browserArgs } from "./learner";
-import { addSpend, gatewayUrl, inviteCode, liveAllowed, record } from "./kit";
+import { addSpend, inviteCode, liveAllowed, record } from "./kit";
 
 const live = process.env["S6_LIVE"] === "1";
 const topic = process.env["S6_TOPIC"] ?? "How do supply and demand set a price?";
 const estimateUsd = 0.6;
+const hostedBase = process.env["S6_BASE"] ?? "";
 
 test.use({
   viewport: { width: 1280, height: 800 },
-  launchOptions: { args: [...browserArgs, "--disable-web-security"] },
+  launchOptions: { args: hostedBase ? browserArgs : [...browserArgs, "--disable-web-security"] },
 });
 
 test.skip(!live, "set S6_LIVE=1 to run a live lesson through the demo gateway");
@@ -29,7 +30,8 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
   const learner = new Learner(page);
   const t0 = Date.now();
   const marks: Record<string, number> = {};
-  const url = `/lesson.html?voice=none&topic=${encodeURIComponent(topic)}&gw=${encodeURIComponent(gatewayUrl)}`;
+  const query = `voice=none&topic=${encodeURIComponent(topic)}`;
+  const url = hostedBase ? `${hostedBase}/lesson.html?${query}` : `lesson.html?${query}`;
   await learner.start(url);
   await page.waitForFunction(() => document.querySelectorAll(".slot-label").length > 0, null, {
     timeout: 90_000,
