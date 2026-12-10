@@ -19,7 +19,7 @@ import { describeStartError } from "../tavus/errors";
 import { createFace } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
-import { TavusRelay, watchPen } from "../tavus/relay";
+import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import { el } from "../ui/dom";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
@@ -177,7 +177,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   };
   root.append(shell.element);
   if (options.voice === "tavus") shell.slots.top.append(face.element);
-  watchPen(viewport.element, { floor: (hold, on) => relay?.floor(hold, on) });
 
   const notice = el("p", { class: "nomi-app-notice nomi-secondary-body", attrs: { role: "status" } });
   notice.hidden = true;
@@ -396,6 +395,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         },
         speaking: () =>
           tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),
+        karaoke: options.voice !== "tavus",
         listening: () => call?.phase === "live" && tavusSpeaker?.speaking !== true,
         onMute: () => undefined,
         onTranscript: () => {

@@ -86,3 +86,18 @@ body {
 .lesson-ring-muted {
   border-color: #9aa1b2;
 }
+
+.viewport[data-drag="pan"] {
+  cursor: grab;
+}
+
+.viewport[data-drag="pan"][data-pan="drag"] {
+  cursor: grabbing;
+}
+
+.viewport.nomi-grid {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--nomi-text-tertiary) 50%, transparent) 1.5px,
+    transparent 1.5px
+  );
+}

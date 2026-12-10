@@ -125,6 +125,23 @@ test("the board draws in step, the slide clears the dock, and the next slide pil
   expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);
 });
 
+test("a plain mouse drag pans the board and drops Following, and the board has a dot grid", async ({
+  page,
+}) => {
+  await page.goto(`${REPLAY}&autostart=1`);
+  await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
+  await expect(page.locator(".viewport")).toHaveClass(/nomi-grid/);
+  await page.waitForTimeout(800);
+  const before = await page.locator(".viewport").getAttribute("data-x");
+  await page.mouse.move(600, 250);
+  await page.mouse.down();
+  await page.mouse.move(500, 220, { steps: 5 });
+  await page.mouse.up();
+  const after = await page.locator(".viewport").getAttribute("data-x");
+  expect(Number(after)).toBeLessThan(Number(before) - 50);
+  await expect(page.getByRole("button", { name: "Free" })).toBeVisible();
+});
+
 declare global {
   interface Window {
     __app: {

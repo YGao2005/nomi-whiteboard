@@ -7,6 +7,8 @@ import type { Area, Move } from "../lesson/types";
 export const SLOT_GAP = 240;
 export const SLOT_W = BOARD_SIZE.w + SLOT_GAP;
 export const LABEL_H = 56;
+const GRID = 20;
+const GRID_SMALLEST = 12;
 
 interface Slot {
   id: string;
@@ -43,13 +45,28 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   ) {
     this.frame = host.element;
     Object.assign(this.frame.style, { position: "absolute", top: "0", left: "0", pointerEvents: "none" });
+    viewport.panOnDrag = true;
+    viewport.element.dataset["drag"] = "pan";
+    viewport.element.classList.add("nomi-grid");
+    this.paintGrid();
     viewport.onUserMove = () => {
       this.following = false;
       this.onUserMove?.();
     };
     new MutationObserver(() => {
       this.onZoom?.(viewport.view.zoom);
-    }).observe(viewport.element, { attributes: true, attributeFilter: ["data-zoom"] });
+      this.paintGrid();
+    }).observe(viewport.element, { attributes: true, attributeFilter: ["data-zoom", "data-x", "data-y"] });
+  }
+
+  private paintGrid(): void {
+    const { x, y, zoom } = this.viewport.view;
+    let gap = GRID;
+    while (gap * zoom < GRID_SMALLEST) gap *= 2;
+    const size = gap * zoom;
+    const style = this.viewport.element.style;
+    style.backgroundSize = `${size.toString()}px ${size.toString()}px`;
+    style.backgroundPosition = `${(x % size).toString()}px ${(y % size).toString()}px`;
   }
 
   async ready(): Promise<void> {
