@@ -1,0 +1,175 @@
+import type { DailyFactory, DailyPort } from "./daily";
+import { interaction, parseEvent, type TavusEvent } from "./events";
+import type { TavusGateway } from "./gateway";
+
+export type EndReason = "leave" | "pagehide" | "cap" | "error" | "gone";
+
+export interface CallOptions {
+  gateway: TavusGateway;
+  daily: DailyFactory;
+  audioSource?: MediaStreamTrack | boolean;
+  video?: boolean;
+  capSeconds?: number;
+  onTrack?: (kind: "video" | "audio", track: MediaStreamTrack) => void;
+  now?: () => number;
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (id: unknown) => void;
+  page?: Pick<Window, "addEventListener" | "removeEventListener">;
+}
+
+export type CallPhase = "idle" | "starting" | "live" | "ended";
+
+type Listener = (event: TavusEvent) => void;
+
+export class TavusCall {
+  phase: CallPhase = "idle";
+  conversationId: string | null = null;
+  endedBy: EndReason | null = null;
+  readonly marks: { name: string; at: number; detail?: string }[] = [];
+  private port: DailyPort | null = null;
+  private readonly listeners = new Set<Listener>();
+  private capTimer: unknown = null;
+  private ending: Promise<void> | null = null;
+  private palOn = false;
+  private userOn = false;
+  private present = false;
+  private readonly unload = () => {
+    void this.end("pagehide");
+  };
+
+  constructor(private readonly options: CallOptions) {}
+
+  private mark(name: string, detail?: string): void {
+    const now = this.options.now ?? (() => performance.now());
+    this.marks.push({ name, at: now(), ...(detail === undefined ? {} : { detail }) });
+  }
+
+  private over(): boolean {
+    return this.phase === "ended";
+  }
+
+  subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  }
+
+  async start(): Promise<void> {
+    if (this.phase !== "idle") return;
+    this.phase = "starting";
+    const page = this.options.page ?? window;
+    page.addEventListener("pagehide", this.unload);
+    this.mark("start");
+    try {
+      const started = await this.options.gateway.start();
+      this.conversationId = started.conversationId;
+      this.mark("created");
+      if (this.over()) {
+        await this.options.gateway.end(started.conversationId);
+        return;
+      }
+      const port = await this.options.daily({
+        audioSource: this.options.audioSource ?? true,
+        video: this.options.video ?? true,
+      });
+      this.port = port;
+      port.onMessage((data) => {
+        this.receive(data);
+      });
+      port.onTrack((kind, track) => {
+        this.mark(`track:${kind}`);
+        this.options.onTrack?.(kind, track);
+      });
+      port.onError((message) => {
+        this.mark("daily-error", message);
+        void this.end("error");
+      });
+      if (this.over()) {
+        await port.leave();
+        return;
+      }
+      await port.join(started.url);
+      this.mark("joined");
+      if (this.over()) return;
+      this.phase = "live";
+      const cap = Math.min(started.maxSeconds, this.options.capSeconds ?? started.maxSeconds);
+      const set = this.options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+      this.capTimer = set(() => {
+        void this.end("cap");
+      }, cap * 1000);
+    } catch (error) {
+      await this.end("error");
+      throw error;
+    }
+  }
+
+  private receive(data: unknown): void {
+    const event = parseEvent(data);
+    if (!event) return;
+    if (event.kind === "present") {
+      if (this.present) return;
+      this.present = true;
+      this.mark("pal-present");
+    }
+    if (event.kind === "left") this.mark("pal-left");
+    if (event.kind === "pal_speaking") {
+      if (event.on === this.palOn) return;
+      this.palOn = event.on;
+    }
+    if (event.kind === "user_speaking") {
+      if (event.on === this.userOn) return;
+      this.userOn = event.on;
+    }
+    for (const fn of [...this.listeners]) fn(event);
+  }
+
+  send(type: string, properties?: Record<string, unknown>): boolean {
+    if (this.phase !== "live" || !this.port || !this.conversationId) return false;
+    this.port.send(interaction(this.conversationId, type, properties));
+    return true;
+  }
+
+  echo(text: string): boolean {
+    const sent = this.send("conversation.echo", { modality: "text", text, done: true });
+    if (sent) this.mark("echo", text.slice(0, 40));
+    return sent;
+  }
+
+  interrupt(): boolean {
+    const sent = this.send("conversation.interrupt");
+    if (sent) this.mark("interrupt");
+    return sent;
+  }
+
+  end(reason: EndReason): Promise<void> {
+    if (this.ending) return this.ending;
+    if (this.phase === "idle") {
+      this.phase = "ended";
+      this.endedBy = reason;
+      return Promise.resolve();
+    }
+    this.endedBy = reason;
+    this.ending = this.finish();
+    return this.ending;
+  }
+
+  private async finish(): Promise<void> {
+    const clear =
+      this.options.clearTimer ??
+      ((id) => {
+        clearTimeout(id as ReturnType<typeof setTimeout>);
+      });
+    if (this.capTimer !== null) clear(this.capTimer);
+    this.capTimer = null;
+    (this.options.page ?? window).removeEventListener("pagehide", this.unload);
+    const id = this.conversationId;
+    this.phase = "ended";
+    this.mark("ending", this.endedBy ?? "");
+    await Promise.allSettled([
+      id === null ? Promise.resolve() : this.options.gateway.end(id),
+      this.port ? this.port.leave() : Promise.resolve(),
+    ]);
+    this.mark("ended");
+  }
+}
