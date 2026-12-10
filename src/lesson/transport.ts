@@ -1,6 +1,6 @@
 import { facade } from "./brain";
 import type { Clock } from "./clock";
-import type { Fixtures, ModelCall } from "./types";
+import type { Chat, Fixtures, ModelCall } from "./types";
 
 export interface ModelSink {
   budget(low: boolean): void;
@@ -11,6 +11,7 @@ export interface ModelSink {
 
 export interface ModelTransport {
   open(call: ModelCall, sink: ModelSink): () => void;
+  complete?(chat: Chat, signal: AbortSignal): Promise<string>;
 }
 
 export const HANG = '{"t":"hang"}';

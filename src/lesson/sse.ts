@@ -8,7 +8,12 @@ const truncate = (text: string, most: number): string => Array.from(text).slice(
 
 const parseData = (data: string): SseEvent | null => {
   if (data === "[DONE]") return { kind: "done" };
-  let event: { type?: string; delta?: { type?: string; text?: string }; error?: { message?: string } };
+  let event: {
+    type?: string;
+    delta?: { type?: string; text?: string };
+    error?: { message?: string };
+    choices?: { delta?: { content?: string | null } }[];
+  };
   try {
     event = JSON.parse(data) as typeof event;
   } catch {
@@ -17,6 +22,8 @@ const parseData = (data: string): SseEvent | null => {
   if (event.type === "content_block_delta" && event.delta?.type === "text_delta" && event.delta.text) {
     return { kind: "delta", text: event.delta.text };
   }
+  const chunk = event.choices?.[0]?.delta?.content;
+  if (chunk) return { kind: "delta", text: chunk };
   if (event.type === "message_stop") return { kind: "done" };
   if (event.type === "error") {
     throw new SseError(event.error?.message ?? JSON.stringify(event.error));
