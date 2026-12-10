@@ -528,6 +528,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   window.addEventListener("pagehide", () => {
     void call?.end("pagehide");
   });
+  window.addEventListener("offline", () => {
+    controller?.network(false);
+  });
+  window.addEventListener("online", () => {
+    controller?.network(true);
+  });
 
   return {
     shell,

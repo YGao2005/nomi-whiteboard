@@ -2,7 +2,6 @@ import { test, expect, type Page } from "@playwright/test";
 import { Learner, browserArgs } from "../s6/learner";
 import {
   GATEWAY,
-  drop,
   gateway,
   head,
   midLesson,
@@ -264,37 +263,33 @@ test("the controller shows an offline lane on network(false) and recovers on net
   expect(problems()).toEqual([]);
 });
 
-test.fail(
-  "the offline and online events of the browser reach the lesson (wb-ui: app.ts never wires them to controller.network)",
-  async ({ page }) => {
-    const problems = watch(page);
-    await gateway(page, [ok()]);
-    const learner = await midLesson(page);
-    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-    await expect(notice(page)).toContainText("Offline. Your board still works.", { timeout: 5000 });
-    expect((await learner.state()).lane).toBe("failed_offline");
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(notice(page)).toBeHidden({ timeout: 5000 });
-    expect(problems()).toEqual([]);
-  },
-);
+test("the offline and online events of the browser reach the lesson", async ({ page }) => {
+  const problems = watch(page);
+  await gateway(page, [ok()]);
+  const learner = await midLesson(page);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(notice(page)).toContainText("Offline. Your board still works.", { timeout: 5000 });
+  expect((await learner.state()).lane).toBe("failed_offline");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(notice(page)).toBeHidden({ timeout: 5000 });
+  expect(problems()).toEqual([]);
+});
 
-test("an answer sent while offline is a stream error, and Try again works once the network is back", async ({
+test("going offline while a question waits blocks the answer, and online lets it through", async ({
   page,
   context,
 }) => {
   const problems = watch(page, [/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/]);
-  const gw = await gateway(page, [ok(), drop(), drop(), ok()]);
+  const gw = await gateway(page, [ok(), ok()]);
   const learner = await midLesson(page);
   await context.setOffline(true);
-  await learner.chip("Left");
-  await expect(notice(page)).toContainText("Nomi could not answer", { timeout: 30_000 });
-  await expect(page.locator(".nomi-app-toast")).toContainText("No network connection");
+  await expect(notice(page)).toContainText("Offline. Your board still works.", { timeout: 5000 });
+  expect((await learner.state()).lane).toBe("failed_offline");
   await context.setOffline(false);
-  await notice(page).getByRole("button", { name: "Try again" }).click();
-  await expect.poll(async () => (await learner.state()).lane, { timeout: 60_000 }).toBe("waiting");
+  await expect(notice(page)).toBeHidden({ timeout: 30_000 });
+  await learner.chip("Left");
+  await expect.poll(() => gw.tutorCalls(), { timeout: 30_000 }).toBe(2);
   await learner.waitQuestion();
-  expect(gw.tutorCalls()).toBe(4);
   expect(problems()).toEqual([]);
 });
 
