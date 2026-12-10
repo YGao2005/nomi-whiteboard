@@ -42,7 +42,6 @@ test("a replayed lesson runs warm-up to wrap: 6+ slides, typed answers, ends by 
 });
 
 test("a pen answer to a drawing question is sent as a lesson turn", async ({ page }, info) => {
-  test.fail(true, "B12: pen input is not wired on the web board yet (Done stays disabled)");
   const rec = record(page, info);
   const learner = new Learner(page);
   await learner.start("/lesson.html?replay=caching-draw&voice=none&topic=caching");
@@ -54,7 +53,6 @@ test("a pen answer to a drawing question is sent as a lesson turn", async ({ pag
     await learner.type("a cache");
   }
   await rec.shot("draw-question");
-  await page.getByRole("button", { name: "Draw your answer" }).click();
   await learner.pen();
   await rec.shot("pen-sent");
   await expect(page.locator('.nomi-transcript [data-who="person"]').last()).toBeVisible();
