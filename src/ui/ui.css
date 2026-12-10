@@ -482,9 +482,38 @@
   display: none;
 }
 
+.nomi-shell-menu {
+  position: absolute;
+  top: var(--nomi-space-s);
+  left: var(--nomi-space-m);
+}
+
+.nomi-shell-toolbar {
+  position: absolute;
+  top: var(--nomi-space-s);
+  left: calc((100% - var(--nomi-covered)) / 2);
+  transform: translateX(-50%);
+}
+
+.nomi-shell-properties {
+  position: absolute;
+  top: calc(
+    var(--nomi-space-s) + var(--nomi-control-large-height) + 2 * var(--nomi-space-xxs) + var(--nomi-space-xs)
+  );
+  left: var(--nomi-space-m);
+}
+
+.nomi-shell-menu > *,
+.nomi-shell-toolbar > *,
+.nomi-shell-properties > * {
+  pointer-events: auto;
+}
+
 .nomi-shell-top {
   position: absolute;
-  top: var(--nomi-space-xs);
+  top: calc(
+    var(--nomi-space-s) + var(--nomi-control-large-height) + 2 * var(--nomi-space-xxs) + var(--nomi-space-xs)
+  );
   right: 0;
   left: 0;
   display: flex;

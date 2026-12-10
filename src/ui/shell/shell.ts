@@ -1,10 +1,27 @@
 import { el } from "../dom";
 import { icon } from "../icons";
+import { createToolbar, type Toolbar, type ToolbarState } from "../toolbar/toolbar";
+import {
+  createProperties,
+  type Properties,
+  type PropertiesEvents,
+  type PropertiesState,
+} from "../toolbar/properties";
+import { createBoardMenu, type BoardMenu } from "./board-menu";
 import { createCornerControls, type CornerControls, type CornerProps } from "./corner-controls";
 import { createLessonDock, type DockEvents, type DockState, type LessonDock } from "../dock/lesson-dock";
 import type { TimelineEvents } from "../dock/timeline";
 import { createTips, memoryStore, type TipStore, type Tips } from "../dock/tips";
 import { createLessonPanel, type LessonPanel, type PanelView } from "./lesson-panel";
+
+export interface ChromeEvents extends PropertiesEvents {
+  onTool: (id: string) => void;
+}
+
+export interface ChromeState extends ToolbarState, PropertiesState {
+  canUndo: boolean;
+  canRedo: boolean;
+}
 
 export interface ShellProps extends CornerProps {
   canvas: HTMLElement;
@@ -13,6 +30,7 @@ export interface ShellProps extends CornerProps {
   dock?: Partial<DockEvents>;
   timeline?: Partial<TimelineEvents>;
   tips?: Tips;
+  chrome?: ChromeEvents;
 }
 
 export interface Shell {
@@ -22,6 +40,9 @@ export interface Shell {
   dock: LessonDock;
   tips: Tips;
   setDock: (state: Partial<DockState>) => void;
+  setChrome: (state: Partial<ChromeState>) => void;
+  toolbar: Toolbar | null;
+  properties: Properties | null;
   slots: { top: HTMLElement; dock: HTMLElement; center: HTMLElement; right: HTMLElement };
   destroy: () => void;
 }
@@ -44,8 +65,21 @@ export const createShell = ({
   dock: dockEvents = {},
   timeline = {},
   tips = createTips(browserStore()),
+  chrome,
+  onUndo,
+  onRedo,
 }: ShellProps): Shell => {
-  const corner = createCornerControls({ onFollow, onZoom, onBack });
+  const corner = createCornerControls({
+    onFollow,
+    onZoom,
+    onBack,
+    ...(onUndo ? { onUndo } : {}),
+    ...(onRedo ? { onRedo } : {}),
+    withMenu: chrome !== undefined,
+  });
+  const menu: BoardMenu | null = chrome ? createBoardMenu(onZoom) : null;
+  const toolbar: Toolbar | null = chrome ? createToolbar(chrome.onTool) : null;
+  const properties: Properties | null = chrome ? createProperties(chrome) : null;
   const top = el("div", { class: "nomi-shell-top" });
   const dockSlot = el("div", { class: "nomi-shell-dock" });
   const center = el("div", { class: "nomi-shell-center" });
@@ -76,7 +110,16 @@ export const createShell = ({
       right,
     ),
   );
-  const controls = el("div", { class: "nomi-shell-controls" }, top, toggle, bottom);
+  const controls = el(
+    "div",
+    { class: "nomi-shell-controls" },
+    top,
+    menu ? el("div", { class: "nomi-shell-menu" }, menu.element) : null,
+    toolbar ? el("div", { class: "nomi-shell-toolbar" }, toolbar.element) : null,
+    properties ? el("div", { class: "nomi-shell-properties" }, properties.element) : null,
+    toggle,
+    bottom,
+  );
   const stage = el("div", { class: "nomi-shell-stage" }, canvas, controls);
 
   const root = el("div", { class: "nomi-shell" });
@@ -132,10 +175,32 @@ export const createShell = ({
       dock.set(state);
       syncToggle();
     },
+    setChrome: (state) => {
+      toolbar?.set({
+        ...(state.tool === undefined ? {} : { tool: state.tool }),
+        ...(state.locked === undefined ? {} : { locked: state.locked }),
+        ...(state.unavailable === undefined ? {} : { unavailable: state.unavailable }),
+      });
+      properties?.set({
+        ...(state.tool === undefined ? {} : { tool: state.tool }),
+        ...(state.selected === undefined ? {} : { selected: state.selected }),
+        ...(state.brush === undefined ? {} : { brush: state.brush }),
+        ...(state.color === undefined ? {} : { color: state.color }),
+        ...(state.dashed === undefined ? {} : { dashed: state.dashed }),
+        ...(state.fill === undefined ? {} : { fill: state.fill }),
+      });
+      if (state.canUndo !== undefined || state.canRedo !== undefined) {
+        corner.setUndo(state.canUndo ?? false, state.canRedo ?? false);
+      }
+    },
+    toolbar,
+    properties,
     slots: { top, dock: dockSlot, center, right },
     destroy: () => {
       panel.destroy();
       dock.destroy();
+      toolbar?.destroy();
+      menu?.destroy();
     },
   };
 };

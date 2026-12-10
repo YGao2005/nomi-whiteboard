@@ -39,14 +39,14 @@ test("live tape: three chapters, two asks, no live button, slide counter", async
   expect(problems).toEqual([]);
 });
 
-test("behind the live edge: red dot, Back to live, Play", async ({ page }) => {
+test("behind the live edge: red dot, Back to live (B), Play", async ({ page }) => {
   await open(page, "dock=listening&tip=none&timeline=behind");
   await expect(page.locator(".nomi-track-live")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Back to live" })).toBeVisible();
   await expect(page.locator(".nomi-timeline-where")).toBeHidden();
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
   await page.getByRole("button", { name: "Back to live" }).click();
-  await page.keyboard.press("l");
+  await page.keyboard.press("b");
   expect(await events(page)).toEqual(["live", "live"]);
 });
 

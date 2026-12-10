@@ -1,0 +1,202 @@
+.nomi-toolbar-wrap {
+  position: relative;
+}
+
+.nomi-toolbar {
+  align-items: center;
+}
+
+.nomi-toolbar-tray {
+  position: absolute;
+  top: calc(100% + var(--nomi-space-xs));
+  right: 0;
+}
+
+.nomi-toolbar-tray[hidden],
+.nomi-properties[hidden] {
+  display: none;
+}
+
+.nomi-bar-divider {
+  width: var(--nomi-stroke-heavy);
+  height: var(--nomi-icon-l);
+  margin: 0 var(--nomi-space-xxs);
+  background: var(--nomi-divider);
+}
+
+.nomi-tool {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--nomi-control-large-height);
+  height: var(--nomi-control-large-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nomi-text-secondary);
+  cursor: pointer;
+}
+
+.nomi-tool-glyph {
+  display: grid;
+  place-items: center;
+  width: var(--nomi-icon-xl);
+  height: var(--nomi-icon-xl);
+  border-radius: var(--nomi-radius-s);
+  transition:
+    background var(--nomi-duration-fade) ease-out,
+    color var(--nomi-duration-fade) ease-out,
+    transform var(--nomi-duration-fade) ease-out;
+}
+
+.nomi-tool:hover:not(:disabled) .nomi-tool-glyph {
+  background: var(--nomi-control-fill);
+  color: var(--nomi-text-primary);
+}
+
+.nomi-tool[data-on="true"] {
+  color: var(--nomi-text-primary);
+}
+
+.nomi-tool[data-on="true"] .nomi-tool-glyph {
+  background: var(--nomi-control-fill);
+}
+
+.nomi-tool:active:not(:disabled) .nomi-tool-glyph {
+  transform: scale(var(--nomi-pop-scale));
+}
+
+.nomi-tool:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.nomi-tool:focus-visible,
+.nomi-pick:focus-visible,
+.nomi-menu-button:focus-visible {
+  outline: var(--nomi-stroke-extra) solid var(--nomi-link);
+  outline-offset: -2px;
+  border-radius: var(--nomi-radius-s);
+}
+
+.nomi-tool-number {
+  position: absolute;
+  right: var(--nomi-space-xxs);
+  bottom: var(--nomi-space-xxs);
+  color: var(--nomi-text-tertiary);
+  font: 500 7px/10px var(--nomi-font-ui);
+  letter-spacing: var(--nomi-track-caption);
+  pointer-events: none;
+}
+
+.nomi-properties {
+  flex-direction: column;
+  gap: var(--nomi-space-s);
+  width: 168px;
+  padding: var(--nomi-space-xs);
+}
+
+.nomi-property-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nomi-space-xxs);
+}
+
+.nomi-property-title {
+  color: var(--nomi-text-secondary);
+}
+
+.nomi-property-row {
+  display: flex;
+}
+
+.nomi-pick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--nomi-control-height);
+  height: var(--nomi-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--nomi-radius-xs);
+  background: transparent;
+  color: var(--nomi-text-secondary);
+  cursor: pointer;
+}
+
+.nomi-pick:hover,
+.nomi-pick[data-on="true"] {
+  background: var(--nomi-control-fill);
+  color: var(--nomi-text-primary);
+}
+
+.nomi-swatch {
+  box-sizing: border-box;
+  width: var(--nomi-icon-m);
+  height: var(--nomi-icon-m);
+  border-radius: 50%;
+}
+
+.nomi-swatch-none {
+  border: var(--nomi-stroke-heavy) dashed var(--nomi-text-secondary);
+}
+
+.nomi-line-sample {
+  width: var(--nomi-icon-m);
+  height: 0;
+  border-top: var(--nomi-stroke-extra) solid currentcolor;
+  border-radius: 1px;
+}
+
+.nomi-line-dashed {
+  border-top-style: dashed;
+}
+
+.nomi-menu-wrap {
+  position: relative;
+}
+
+.nomi-menu-button {
+  display: grid;
+  place-items: center;
+  width: var(--nomi-control-large-height);
+  height: var(--nomi-control-large-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nomi-text-secondary);
+  cursor: pointer;
+}
+
+.nomi-menu-button:hover {
+  color: var(--nomi-text-primary);
+}
+
+.nomi-menu-list {
+  position: absolute;
+  top: calc(100% + var(--nomi-space-xs));
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: var(--nomi-space-xxs);
+  border: var(--nomi-stroke-heavy) solid var(--nomi-divider);
+  border-radius: var(--nomi-radius-s);
+  background: var(--nomi-surface);
+  box-shadow: var(--nomi-shadow-menu);
+}
+
+.nomi-menu-list[hidden] {
+  display: none;
+}
+
+.nomi-view-bar {
+  align-items: center;
+}
+
+.nomi-view-bar .nomi-percent {
+  width: 56px;
+  font-variant-numeric: tabular-nums;
+}
