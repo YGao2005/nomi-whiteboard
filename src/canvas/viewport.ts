@@ -194,6 +194,7 @@ export class Viewport {
   private apply(): void {
     const { x, y, zoom } = this.camera;
     this.world.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${zoom.toFixed(4)})`;
+    this.world.style.setProperty("--nomi-zoom", zoom.toFixed(4));
     this.element.dataset["x"] = x.toFixed(1);
     this.element.dataset["y"] = y.toFixed(1);
     this.element.dataset["zoom"] = zoom.toFixed(3);

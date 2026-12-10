@@ -14,8 +14,9 @@ import type { TimelineEvents } from "../dock/timeline";
 import { createTips, memoryStore, type TipStore, type Tips } from "../dock/tips";
 import { createLessonPanel, type LessonPanel, type PanelView } from "./lesson-panel";
 
-export interface ChromeEvents extends PropertiesEvents {
+export interface ChromeEvents extends Partial<PropertiesEvents> {
   onTool: (id: string) => void;
+  keys?: boolean;
 }
 
 export interface ChromeState extends ToolbarState, PropertiesState {
@@ -41,6 +42,7 @@ export interface Shell {
   tips: Tips;
   setDock: (state: Partial<DockState>) => void;
   setChrome: (state: Partial<ChromeState>) => void;
+  setTitle: (text: string) => void;
   toolbar: Toolbar | null;
   properties: Properties | null;
   slots: {
@@ -84,10 +86,20 @@ export const createShell = ({
     withMenu: chrome !== undefined,
   });
   const menu: BoardMenu | null = chrome ? createBoardMenu(onZoom) : null;
-  const toolbar: Toolbar | null = chrome ? createToolbar(chrome.onTool) : null;
-  const properties: Properties | null = chrome ? createProperties(chrome) : null;
+  const toolbar: Toolbar | null = chrome ? createToolbar(chrome.onTool, chrome.keys ?? true) : null;
+  const properties: Properties | null =
+    chrome?.onBrush && chrome.onColor && chrome.onDashed && chrome.onFill
+      ? createProperties({
+          onBrush: chrome.onBrush,
+          onColor: chrome.onColor,
+          onDashed: chrome.onDashed,
+          onFill: chrome.onFill,
+        })
+      : null;
   const top = el("div", { class: "nomi-shell-top" });
   const topRight = el("div", { class: "nomi-shell-top-right" });
+  const title = el("span", { class: "nomi-shell-title" });
+  const titlebar = chrome ? el("div", { class: "nomi-shell-titlebar" }, title, topRight) : null;
   const dockSlot = el("div", { class: "nomi-shell-dock" });
   const center = el("div", { class: "nomi-shell-center" });
   const right = el("div", { class: "nomi-shell-right" });
@@ -121,16 +133,17 @@ export const createShell = ({
     "div",
     { class: "nomi-shell-controls" },
     top,
-    topRight,
+    titlebar ? null : topRight,
     menu ? el("div", { class: "nomi-shell-menu" }, menu.element) : null,
     toolbar ? el("div", { class: "nomi-shell-toolbar" }, toolbar.element) : null,
     properties ? el("div", { class: "nomi-shell-properties" }, properties.element) : null,
     toggle,
     bottom,
   );
-  const stage = el("div", { class: "nomi-shell-stage" }, canvas, controls);
+  const stage = el("div", { class: "nomi-shell-stage" }, canvas, controls, titlebar);
 
   const root = el("div", { class: "nomi-shell" });
+  if (chrome) root.dataset["chrome"] = "true";
   const panel = createLessonPanel({
     drawing: stage,
     onSend,
@@ -207,6 +220,9 @@ export const createShell = ({
       if (state.canUndo !== undefined || state.canRedo !== undefined) {
         corner.setUndo(state.canUndo ?? false, state.canRedo ?? false);
       }
+    },
+    setTitle: (text) => {
+      title.textContent = text;
     },
     toolbar,
     properties,

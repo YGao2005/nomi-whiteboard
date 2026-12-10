@@ -30,6 +30,7 @@ import { el } from "../ui/dom";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
 import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
 import { createShell, type Shell } from "../ui/shell/shell";
+import { BOARD_TOOLS } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
 import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
 import { LessonCanvas } from "./lesson-canvas";
@@ -69,6 +70,10 @@ export interface LessonApp {
 }
 
 const STEP_TITLES: Record<string, string> = {
+  warmup: "Warmup",
+  learn: "Learn",
+  check: "Check",
+  wrap: "Wrap",
   teach: "Teach",
   prime: "Prime",
   guess: "Guess",
@@ -117,13 +122,32 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let tavusSpeaker: TavusSpeaker | null = null;
   let ears: BrowserEars | undefined;
   let menu: LessonMenu | null = null;
+  let idleTool = "selection";
   let begun = false;
   let ended = false;
   let stopped: ModelFailure | null = null;
 
   const dockEvents = () => binding?.events;
 
+  const setPen = (on: boolean) => {
+    canvas.setPen(on);
+    shell.setDock({ penOn: on });
+    shell.setChrome({ tool: on ? "draw" : idleTool });
+  };
+
   const shell = createShell({
+    chrome: {
+      keys: false,
+      onTool: (id) => {
+        if (id === "draw") {
+          mark("pen");
+          setPen(true);
+          return;
+        }
+        idleTool = id;
+        setPen(false);
+      },
+    },
     canvas: viewport.element,
     onFollow: (on) => {
       canvas.follow(on);
@@ -169,14 +193,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onDraw: () => {
         mark("pen");
-        canvas.setPen(!canvas.pen);
-        shell.setDock({ penOn: canvas.pen });
+        setPen(!canvas.pen);
       },
       onDone: () => {
         mark("done-drawing");
         controller?.finishDrawing();
-        canvas.setPen(false);
-        shell.setDock({ penOn: false });
+        setPen(false);
       },
       onNotice: () => {
         dockEvents()?.onNotice();
@@ -187,6 +209,11 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         if (on) controller?.composing();
       },
     },
+  });
+  const LIVE_TOOLS = new Set(["selection", "hand", "draw"]);
+  shell.setChrome({
+    tool: "selection",
+    unavailable: new Set(BOARD_TOOLS.filter((tool) => !LIVE_TOOLS.has(tool.id)).map((tool) => tool.id)),
   });
   canvas.onUserMove = () => {
     controller?.setFollowing(false);
@@ -203,8 +230,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     (event) => {
       if (event.key !== "Escape" || !canvas.pen) return;
       event.stopImmediatePropagation();
-      canvas.setPen(false);
-      shell.setDock({ penOn: false });
+      setPen(false);
     },
     true,
   );
@@ -224,9 +250,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const covered =
       Number.parseFloat(getComputedStyle(shell.element).getPropertyValue("--nomi-covered")) || 0;
     return {
-      top: 40,
+      top: 72,
       right: covered + (face.element.isConnected && face.element.dataset["state"] === "live" ? 192 : 0),
-      bottom: dock ? Math.max(stage.bottom - dock.top + 8, 0) : 0,
+      bottom: dock ? Math.max(stage.bottom - dock.top, 0) : 0,
       left: 0,
     };
   };
@@ -422,7 +448,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       captions: ui.captions,
       canUndoTurn: ui.canUndoTurn,
       step: ui.step === null ? null : (STEP_TITLES[ui.step] ?? ui.step),
+      stepKey: ui.step,
+      skipped: ui.skippedSteps,
     });
+    viewport.element.dataset["asked"] = String(ui.questionOpen && ui.lane === "waiting");
     root.dataset["lane"] = ui.lane;
     root.dataset["lines"] = String(lines.length);
     root.dataset["frames"] = String(ui.frames.length);
@@ -517,6 +546,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       root.dataset["app"] = "running";
       mark("lesson:start", input.value.trim() || topic);
       canvas.showTitle(input.value.trim() || topic);
+      shell.setTitle(input.value.trim() || topic);
       wired.start({
         kind: "lesson",
         concept: input.value.trim() || topic,

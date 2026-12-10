@@ -8,6 +8,8 @@ export interface LessonMenuState {
   captions: boolean;
   canUndoTurn: boolean;
   step: string | null;
+  stepKey: string | null;
+  skipped: readonly string[];
 }
 
 export interface LessonMenuEvents {
@@ -26,9 +28,24 @@ export interface LessonMenu {
   destroy: () => void;
 }
 
+export const STEP_ORDER = ["warmup", "prime", "learn", "teach", "practice", "check", "wrap"] as const;
+
 export const createLessonMenu = (events: LessonMenuEvents): LessonMenu => {
-  let state: LessonMenuState = { paused: false, voice: true, captions: true, canUndoTurn: false, step: null };
+  let state: LessonMenuState = {
+    paused: false,
+    voice: true,
+    captions: true,
+    canUndoTurn: false,
+    step: null,
+    stepKey: null,
+    skipped: [],
+  };
   const step = el("span", { class: "nomi-meta nomi-lesson-step" });
+  const bar = el(
+    "span",
+    { class: "nomi-step-bar", attrs: { role: "img" } },
+    ...STEP_ORDER.map((name) => el("span", { class: "nomi-step-segment", data: { step: name } })),
+  );
   const button = el(
     "button",
     {
@@ -73,6 +90,7 @@ export const createLessonMenu = (events: LessonMenuEvents): LessonMenu => {
   const wrap = el(
     "div",
     { class: "nomi-lesson-menu" },
+    bar,
     step,
     el("div", { class: "nomi-menu-wrap" }, button, list),
     confirm,
@@ -98,6 +116,21 @@ export const createLessonMenu = (events: LessonMenuEvents): LessonMenu => {
   const paint = () => {
     confirm.hidden = true;
     button.parentElement?.removeAttribute("hidden");
+    const at = state.stepKey === null ? -1 : STEP_ORDER.indexOf(state.stepKey as (typeof STEP_ORDER)[number]);
+    bar.hidden = at < 0;
+    bar.setAttribute("aria-label", state.step ?? "");
+    STEP_ORDER.forEach((name, index) => {
+      const segment = bar.children[index];
+      if (segment instanceof HTMLElement) {
+        segment.dataset["state"] = state.skipped.includes(name)
+          ? "skipped"
+          : index < at
+            ? "done"
+            : index === at
+              ? "current"
+              : "ahead";
+      }
+    });
     step.hidden = state.step === null;
     step.textContent = state.step ?? "";
     list.replaceChildren(

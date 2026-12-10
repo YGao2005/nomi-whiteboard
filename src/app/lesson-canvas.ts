@@ -8,7 +8,7 @@ export const SLOT_GAP = 240;
 export const SLOT_W = BOARD_SIZE.w + SLOT_GAP;
 export const LABEL_H = 56;
 const CUE_MARGIN = 12;
-const FIT_MARGIN = 12;
+const FIT_SHARE = 5 / 6;
 const GRID = 20;
 const GRID_SMALLEST = 12;
 
@@ -18,6 +18,7 @@ interface Slot {
   title: string;
   index: number;
   label: HTMLElement;
+  frame: HTMLElement;
   picture: HTMLImageElement | null;
   strokes: Stroke[];
   sent: number;
@@ -175,16 +176,20 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     const label = document.createElement("div");
     label.className = "slot-label";
     label.textContent = `${n.toString()}. ${title}`;
-    Object.assign(label.style, {
+    label.style.left = `${(index * SLOT_W).toString()}px`;
+    const frame = document.createElement("div");
+    frame.className = "slot-frame";
+    Object.assign(frame.style, {
       left: `${(index * SLOT_W).toString()}px`,
-      top: `${(-LABEL_H).toString()}px`,
+      width: `${BOARD_SIZE.w.toString()}px`,
+      height: `${BOARD_SIZE.h.toString()}px`,
     });
-    this.viewport.world.append(label);
-    this.slots.set(id, { id, n, title, index, label, picture: null, strokes: [], sent: 0 });
+    this.viewport.world.append(label, frame);
+    this.slots.set(id, { id, n, title, index, label, frame, picture: null, strokes: [], sent: 0 });
   }
 
   run(move: Move): Promise<void> {
-    const goal = this.camera(move.target, FIT_MARGIN);
+    const goal = this.camera(move.target);
     const now = this.viewport.view;
     if (Math.hypot(goal.x - now.x, goal.y - now.y) < 1 && Math.abs(goal.zoom - now.zoom) < 0.001) {
       return Promise.resolve();
@@ -272,6 +277,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       const slot = this.slots.get(id);
       if (!slot) continue;
       slot.label.remove();
+      slot.frame.remove();
       slot.picture?.remove();
       this.slots.delete(id);
       if (this.shown === id) this.shown = null;
@@ -405,6 +411,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     }
     this.holding = this.shown === id;
     this.shown = id;
+    for (const other of this.slots.values()) other.frame.dataset["current"] = String(other.id === id);
     return this.host.load(slide, options.motion === undefined ? {} : { motion: options.motion });
   }
 
@@ -453,7 +460,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     const x = rect.width / 2;
     const y = rect.height / 2;
     if (move === "fit" || move === "selection") {
-      this.viewport.flyTo(this.camera(this.everything(move === "selection"), FIT_MARGIN));
+      this.viewport.flyTo(this.camera(this.everything(move === "selection")));
     } else if (move === "actual") {
       this.viewport.zoomAt(1 / this.viewport.view.zoom, x, y);
     } else {
@@ -489,20 +496,20 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   private flyTo(box: Area): void {
-    this.viewport.flyTo(this.camera(box, FIT_MARGIN));
+    this.viewport.flyTo(this.camera(box));
   }
 
-  private camera(box: Area, margin: number): Camera {
+  private camera(box: Area): Camera {
     const rect = this.viewport.element.getBoundingClientRect();
     const { top, right, bottom, left } = this.insets();
     this.fittedWith = { top, right, bottom, left };
-    const width = Math.max(rect.width - left - right - 2 * margin, 1);
-    const height = Math.max(rect.height - top - bottom - 2 * margin, 1);
-    const zoom = Math.min(width / box.w, height / box.h, 1);
+    const width = Math.max(rect.width - left - right, 1);
+    const height = Math.max(rect.height - top - bottom, 1);
+    const zoom = Math.min((width * FIT_SHARE) / box.w, (height * FIT_SHARE) / box.h, 1);
     return {
       zoom,
-      x: left + margin + (width - box.w * zoom) / 2 - box.x * zoom,
-      y: top + margin + (height - box.h * zoom) / 2 - box.y * zoom,
+      x: left + (width - box.w * zoom) / 2 - box.x * zoom,
+      y: top + (height - box.h * zoom) / 2 - box.y * zoom,
     };
   }
 

@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 const SIZES = [
-  { width: 1024, height: 640, zoom: 0.42 },
-  { width: 1280, height: 800, zoom: 0.64 },
+  { width: 1024, height: 640, zoom: 0.33 },
+  { width: 1280, height: 800, zoom: 0.5 },
 ];
 
 for (const size of SIZES) {
