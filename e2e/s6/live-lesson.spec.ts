@@ -6,7 +6,7 @@ import { addSpend, gatewayUrl, inviteCode, liveAllowed, record } from "./kit";
 
 const live = process.env["S6_LIVE"] === "1";
 const topic = process.env["S6_TOPIC"] ?? "How do supply and demand set a price?";
-const estimateUsd = 0.8;
+const estimateUsd = 0.6;
 
 test.use({
   viewport: { width: 1280, height: 800 },
@@ -31,7 +31,6 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
   const marks: Record<string, number> = {};
   const url = `/lesson.html?voice=none&topic=${encodeURIComponent(topic)}&gw=${encodeURIComponent(gatewayUrl)}`;
   await learner.start(url);
-  addSpend("live-start", estimateUsd);
   await page.waitForFunction(() => document.querySelectorAll(".slot-label").length > 0, null, {
     timeout: 90_000,
   });
@@ -92,6 +91,7 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
     join(info.outputDir, "live-metrics.json"),
     JSON.stringify({ topic, slides, answers, kinds, marks, errors: rec.errors }, null, 2),
   );
+  addSpend("live-lesson", 0.04 * (answers + 1));
   await rec.shot("end");
   console.log(JSON.stringify({ slides, answers, kinds, marks, errors: rec.errors.length }));
   expect(slides).toBeGreaterThanOrEqual(1);
