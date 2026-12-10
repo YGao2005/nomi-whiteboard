@@ -4,7 +4,7 @@ import type { Page, TestInfo } from "@playwright/test";
 
 const invitesFile = "/Users/yang/Nomi/local/design/demo/overnight/invites.txt";
 const ledgerFile = `${process.env["HOME"] ?? ""}/.cache/nomi-eval/spend/browser-e2e-1210.ledger`;
-const capUsd = 3;
+const capUsd = Number(process.env["S6_CAP_USD"] ?? 3);
 
 export const gatewayUrl =
   process.env["NOMI_GATEWAY_URL"] ?? "https://asyacbakrmlfqchykyki.supabase.co/functions/v1/demo";

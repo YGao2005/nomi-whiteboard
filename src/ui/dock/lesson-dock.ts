@@ -147,6 +147,7 @@ export const createLessonDock = ({
     maxLines: 3,
     onSend: (text) => {
       setTyping(false);
+      watcher.dismiss();
       events.onSubmit(text);
     },
     onEscape: () => {
@@ -331,6 +332,7 @@ export const createLessonDock = ({
           attrs: { type: "button" },
           on: {
             click: () => {
+              watcher.dismiss();
               events.onAnswer(option);
             },
           },

@@ -501,6 +501,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       cover.hidden = true;
       root.dataset["app"] = "running";
       mark("lesson:start", input.value.trim() || topic);
+      canvas.showTitle(input.value.trim() || topic);
       wired.start({
         kind: "lesson",
         concept: input.value.trim() || topic,

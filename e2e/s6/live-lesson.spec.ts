@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { Learner, browserArgs } from "./learner";
@@ -7,6 +7,8 @@ import { addSpend, inviteCode, liveAllowed, record } from "./kit";
 const live = process.env["S6_LIVE"] === "1";
 const topic = process.env["S6_TOPIC"] ?? "How do supply and demand set a price?";
 const estimateUsd = 0.6;
+const maxAnswers = Number(process.env["S6_ANSWERS"] ?? 6);
+const typed = process.env["S6_TYPED"] ?? "I think it depends on how many buyers and sellers there are";
 const hostedBase = process.env["S6_BASE"] ?? "";
 
 test.use({
@@ -32,29 +34,57 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
   const rec = record(page, info, round);
   mkdirSync(roundDir, { recursive: true });
   const repliesFile = join(roundDir, "live-replies.jsonl");
-  page.on("response", (response) => {
-    if (!response.url().includes("/ai/chat")) return;
-    void response
-      .text()
-      .then((body) => {
-        const text = body
-          .split("\n")
-          .filter((line) => line.startsWith("data:"))
-          .map((line) => {
-            try {
-              const event = JSON.parse(line.slice(5)) as { delta?: { text?: string } };
-              return event.delta?.text ?? "";
-            } catch {
-              return "";
-            }
-          })
-          .join("");
-        appendFileSync(repliesFile, `${JSON.stringify({ status: response.status(), text })}\n`);
-      })
-      .catch(() => undefined);
+  const t0 = Date.now();
+  await page.addInitScript(() => {
+    const times: Record<string, number> = {};
+    (window as unknown as { __times: typeof times }).__times = times;
+    const note = (name: string) => {
+      times[name] ??= Date.now();
+    };
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (event.target instanceof Element && event.target.closest("button")) note("click");
+      },
+      true,
+    );
+    new MutationObserver(() => {
+      if (document.querySelector(".slot-title")) note("card");
+      if (document.querySelector(".nomi-dock-caption")?.textContent) note("caption");
+      if (document.querySelector(".slot-label")) note("slide");
+      if (document.querySelector(".nomi-coach-tip[data-tip=listening]")) note("tipShown");
+      else if (times["tipShown"] !== undefined) note("tipGone");
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+    const tape: { at: number; sent: string; text: string; done: boolean }[] = [];
+    (window as unknown as { __tape: typeof tape }).__tape = tape;
+    const original = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await original(input, init);
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (!url.includes("/ai/chat")) return response;
+      const row = {
+        at: Date.now(),
+        sent: typeof init?.body === "string" ? init.body : "",
+        text: "",
+        done: false,
+      };
+      tape.push(row);
+      const reader = response.clone().body?.getReader();
+      void (async () => {
+        const decoder = new TextDecoder();
+        try {
+          for (let chunk = await reader?.read(); chunk && !chunk.done; chunk = await reader?.read()) {
+            row.text += decoder.decode(chunk.value, { stream: true });
+          }
+          row.done = true;
+        } catch {
+          row.done = false;
+        }
+      })();
+      return response;
+    };
   });
   const learner = new Learner(page);
-  const t0 = Date.now();
   const marks: Record<string, number> = {};
   const query = `voice=none&topic=${encodeURIComponent(topic)}`;
   const url = hostedBase ? `${hostedBase}/lesson.html?${query}` : `lesson.html?${query}`;
@@ -75,9 +105,12 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
   let answers = 0;
   let lastShot = 0;
   const kinds: string[] = [];
+  const slideAt: number[] = [];
   const deadline = Date.now() + 480_000;
   while (Date.now() < deadline) {
     if ((await page.locator("#app").getAttribute("data-app")) === "ended") break;
+    const count = await page.locator(".slot-label").count();
+    while (slideAt.length < count) slideAt.push(Date.now() - t0);
     const state = await learner.state();
     if (state.lane === "failed_model") {
       await rec.shot("failed-model");
@@ -91,7 +124,7 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
         kinds.push("chip");
       } else {
         await rec.shot(`question-${String(answers + 1)}`);
-        await learner.type("I think it depends on how many buyers and sellers there are");
+        await learner.type(typed);
         kinds.push("typed");
       }
       answers += 1;
@@ -109,7 +142,7 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
           .catch(() => undefined);
       }
       const slides = await page.locator(".slot-label").count();
-      if ((answers >= 3 && slides >= 6) || answers >= 6) break;
+      if ((answers >= 3 && slides >= 6) || answers >= maxAnswers) break;
       await page.waitForTimeout(1500);
     } else {
       await page.waitForTimeout(700);
@@ -120,15 +153,25 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
     }
   }
   const slides = await page.locator(".slot-label").count();
+  const tape = await page.evaluate(() => (window as unknown as { __tape: unknown[] }).__tape);
+  const times = await page.evaluate(() => (window as unknown as { __times: Record<string, number> }).__times);
+  const since = (name: string): number | null =>
+    times[name] === undefined || times["click"] === undefined ? null : times[name] - times["click"];
+  marks["cardMs"] = since("card") ?? -1;
+  marks["captionMs"] = since("caption") ?? -1;
+  marks["slideMs"] = since("slide") ?? -1;
+  marks["tipShownMs"] = since("tipShown") ?? -1;
+  marks["tipGoneMs"] = since("tipGone") ?? -1;
+  writeFileSync(repliesFile, tape.map((row) => JSON.stringify(row)).join("\n"));
   marks["totalMs"] = Date.now() - t0;
   mkdirSync(info.outputDir, { recursive: true });
   writeFileSync(
     join(info.outputDir, "live-metrics.json"),
-    JSON.stringify({ topic, slides, answers, kinds, marks, errors: rec.errors }, null, 2),
+    JSON.stringify({ topic, slides, slideAt, answers, kinds, marks, errors: rec.errors }, null, 2),
   );
   addSpend("live-lesson", 0.04 * (answers + 1));
   await rec.shot("end");
-  console.log(JSON.stringify({ slides, answers, kinds, marks, errors: rec.errors.length }));
+  console.log(JSON.stringify({ slides, slideAt, answers, kinds, marks, errors: rec.errors.length }));
   expect(slides).toBeGreaterThanOrEqual(1);
   expect(answers).toBeGreaterThanOrEqual(2);
 });

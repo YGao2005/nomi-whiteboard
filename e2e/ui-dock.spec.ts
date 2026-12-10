@@ -157,6 +157,34 @@ test("first-run tips show one at a time and go away on a click or on use", async
   await expect(tip).toHaveCount(0);
 });
 
+test("a tip goes away by itself after 6 seconds, and the next tip then gets its own 6 seconds", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await open(page, "dock=talking&tip=listening");
+  const tip = page.locator(".nomi-coach-tip");
+  await expect(tip).toContainText("I'm listening");
+  await page.clock.runFor(5900);
+  await expect(tip).toContainText("I'm listening");
+  await page.clock.runFor(200);
+  await expect(tip).toContainText("Type here instead of talking");
+  await page.clock.runFor(6100);
+  await expect(tip).toContainText("Your transcript is here.");
+});
+
+test("an answer by chip or by typing takes the shown tip away", async ({ page }) => {
+  await open(page, "dock=question&tip=listening");
+  await page.evaluate(() => {
+    (window as unknown as { __setDock: (s: object) => void }).__setDock({
+      questionOpen: true,
+      options: ["a", "b"],
+    });
+  });
+  await expect(page.locator(".nomi-coach-tip")).toContainText("I'm listening");
+  await page.getByRole("button", { name: "a", exact: true }).click();
+  await expect(page.locator(".nomi-coach-tip")).not.toContainText("I'm listening");
+});
+
 test("the hint tip waits for a question and the mute key counts as using the listening control", async ({
   page,
 }) => {

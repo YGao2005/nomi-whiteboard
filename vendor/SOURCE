@@ -1,6 +1,6 @@
-Synced from the Nomi repository, main at 750a6369b, by scripts/sync-core.sh.
+Synced from the Nomi repository, main at 0985cf77d plus the branch nomi-hackathon-b31-new-slides (d02210434), by scripts/sync-core.sh.
 
 vendor/board-runtime/  from apps/board-runtime/ (without test/)
 vendor/packs/          from packs/ (anatomy@2, health-icons@3, tabler@2), not changed by this sync
 vendor/schemas/        from schemas/board-canvas/ (the contract files)
-vendor/prompts/board-lesson/v16.md  from prompts/board-lesson/v16.md. The web lesson uses v16 (it has K.picture; the gateway serves pictures at /demo/ai/picture).
+vendor/prompts/board-lesson/v17.md  from prompts/board-lesson/v17.md. The web lesson uses v17 (v16 plus a new slide for every KIND when PREVIOUS SLIDE cannot go on; K.picture; the gateway serves pictures at /demo/ai/picture).

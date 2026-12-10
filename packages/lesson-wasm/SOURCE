@@ -1,5 +1,5 @@
 The Rust code is the Nomi crates nomi-lesson, nomi-board and nomi-learn.
-Built from the Nomi main commit 750a6369b (it has the floor, barge-in and ink events of pull request 2714, the repair pass of 2718, no cap on slides of 2710 and prompt v16). The facade in src/ follows nomi-api/src/lesson.rs of that commit: prompt version 16, the help block, Targets.last and plays.begin.
+Built from the Nomi branch nomi-hackathon-b31-new-slides, commit d02210434 on main 0985cf77d (a slide is full at 4 parts and a new lesson step seals it; it has the floor, barge-in and ink events of pull request 2714, the repair pass of 2718, no cap on slides of 2710 and prompt v17). The facade in src/ follows nomi-api/src/lesson.rs of that commit: prompt version 17, the help block, Targets.last and plays.begin.
 
 pkg/                      the built output (wasm-bindgen 0.2.129, target web)
 test/fixtures/scripts/    copied from core/crates/nomi-lesson/tests/fixtures/scripts/
@@ -7,4 +7,4 @@ test/fixtures/decks/      copied from core/crates/nomi-lesson/tests/fixtures/dec
 test/fixtures/tags/levers/   copied from core/crates/nomi-lesson/tests/fixtures/tags/levers/
 test/fixtures/report-heart-moon.json  copied from schemas/board-canvas/fixtures/
 test/fixtures/golden/    the logs of the native Rust run of the three scripts at 68fc7fc52, written by a temporary integration test with the same helpers as tests/scripts.rs (it calls simulate and writes serde_json::to_string of the log)
-test/fixtures/prompt-native.json  the prompt text that the native Rust code fills for four starts (caching and heart, 3D on and off). Written by a throwaway test in a scratch copy of the Nomi repo at 68fc7fc52 (outside the repo), run with the v16 template, the api.d.ts from vendor/schemas and the three vendored packs (read through an index.json that names them). The test calls the native Canvas::for_lesson and chat_request and the nomi-lesson build function.
+test/fixtures/prompt-native.json  the prompt text that the native Rust code fills for four starts (caching and heart, 3D on and off). Written by a throwaway test in a scratch copy of the Nomi repo at 68fc7fc52 (outside the repo), run with the v16 template, then the v17 rule line inserted by hand (the file was not regenerated natively), the api.d.ts from vendor/schemas and the three vendored packs (read through an index.json that names them). The test calls the native Canvas::for_lesson and chat_request and the nomi-lesson build function.

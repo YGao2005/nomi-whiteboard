@@ -50,6 +50,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   private revealTimer: ReturnType<typeof setTimeout> | undefined;
   private lastStep = -1;
   private holding = false;
+  private title: HTMLElement | null = null;
   private ink: {
     svg: SVGSVGElement;
     line: SVGPolylineElement;
@@ -146,6 +147,20 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       return slot ? [this.box(slot.index)] : [];
     });
     return boxes.reduce<Area | null>((all, box) => (all ? union(all, box) : box), null);
+  }
+
+  showTitle(text: string): void {
+    if (this.title || this.slots.size > 0 || text === "") return;
+    const card = document.createElement("div");
+    card.className = "slot-title";
+    card.textContent = text;
+    Object.assign(card.style, {
+      width: `${BOARD_SIZE.w.toString()}px`,
+      height: `${BOARD_SIZE.h.toString()}px`,
+    });
+    this.viewport.world.append(card);
+    this.title = card;
+    this.flyTo(this.box(0));
   }
 
   placeSlide(id: string, n: number, title: string): void {
@@ -402,6 +417,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   private reveal(): void {
+    this.title?.remove();
+    this.title = null;
     this.holding = false;
     clearTimeout(this.revealTimer);
     this.frame.style.visibility = "visible";
