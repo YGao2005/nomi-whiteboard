@@ -1,7 +1,7 @@
 import { ManualClock } from "../clock";
 import type { LessonHostDeps } from "../host";
 import type { ModelTransport } from "../transport";
-import type { Action, Area, Effect, Event, LessonStartWeb, Plan, SlideDrawn, Snapshot } from "../types";
+import type { Action, Area, Effect, Event, LessonStartWeb, Move, Plan, SlideDrawn, Snapshot } from "../types";
 import { LessonController, type LessonOutcome } from "./controller";
 import type { Played } from "../../host/board-host";
 import type { Report, Slide } from "../../host/messages";
@@ -35,6 +35,10 @@ export class FakeBoard implements LessonBoard {
   scale = 1;
   areas = new Map<string, Area>();
   drawn: Area | null = null;
+  moves: Move[] = [];
+  cues: (Cue | null)[] = [];
+  holdRun = false;
+  private runs: (() => void)[] = [];
 
   constructor(private readonly log: CallLog) {}
 
@@ -58,12 +62,19 @@ export class FakeBoard implements LessonBoard {
     this.log.add(`board.placeSlide ${id} ${String(n)} ${title}`);
   }
 
-  run(): Promise<void> {
+  run(move: Move): Promise<void> {
     this.log.add("board.run");
-    return Promise.resolve();
+    this.moves.push(move);
+    if (!this.holdRun) return Promise.resolve();
+    return new Promise<void>((resolve) => this.runs.push(resolve));
+  }
+
+  landed(): void {
+    for (const resolve of this.runs.splice(0)) resolve();
   }
 
   showCue(cue: Cue | null): void {
+    this.cues.push(cue);
     this.log.add(`board.showCue ${cue?.label ?? "none"}`);
   }
 

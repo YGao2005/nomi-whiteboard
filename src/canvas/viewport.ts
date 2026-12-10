@@ -8,6 +8,13 @@ export const ZOOM_MIN = 0.05;
 export const ZOOM_MAX = 4;
 const ZOOM_SPEED = 0.01;
 const FLY_MS = 500;
+const GESTURE_IDLE_MS = 150;
+
+interface Gesture {
+  x: number;
+  y: number;
+  zoom: number;
+}
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -19,7 +26,10 @@ export class Viewport {
   private drag: { pointer: number; x: number; y: number } | null = null;
   private flight = 0;
   private landed: (() => void) | null = null;
+  private gesture: Gesture | null = null;
+  private gestureEnd: ReturnType<typeof setTimeout> | undefined;
   onUserMove: (() => void) | null = null;
+  onDrift: ((pan: number, zoomRatio: number) => void) | null = null;
   panOnDrag = false;
 
   constructor() {
@@ -129,18 +139,38 @@ export class Viewport {
   private wheel(event: WheelEvent): void {
     event.preventDefault();
     this.onUserMove?.();
+    this.beginGesture();
     if (event.ctrlKey || event.metaKey) {
       const rect = this.element.getBoundingClientRect();
       this.zoomAt(Math.exp(-event.deltaY * ZOOM_SPEED), event.clientX - rect.left, event.clientY - rect.top);
     } else {
       this.panBy(-event.deltaX, -event.deltaY);
     }
+    this.drifted();
+    clearTimeout(this.gestureEnd);
+    this.gestureEnd = setTimeout(() => {
+      this.gesture = null;
+    }, GESTURE_IDLE_MS);
+  }
+
+  private beginGesture(): void {
+    this.gesture ??= { ...this.camera };
+  }
+
+  private drifted(): void {
+    const start = this.gesture;
+    if (!start) return;
+    this.onDrift?.(
+      Math.hypot(this.camera.x - start.x, this.camera.y - start.y),
+      this.camera.zoom / start.zoom,
+    );
   }
 
   private pointerDown(event: PointerEvent): void {
     if (!this.spaceHeld && event.button !== 1 && !(this.panOnDrag && event.button === 0)) return;
     event.preventDefault();
     this.onUserMove?.();
+    this.gesture = { ...this.camera };
     this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
     this.element.setPointerCapture(event.pointerId);
     this.element.dataset["pan"] = "drag";
@@ -150,11 +180,13 @@ export class Viewport {
     if (this.drag?.pointer !== event.pointerId) return;
     this.panBy(event.clientX - this.drag.x, event.clientY - this.drag.y);
     this.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+    this.drifted();
   }
 
   private pointerUp(event: PointerEvent): void {
     if (this.drag?.pointer !== event.pointerId) return;
     this.drag = null;
+    this.gesture = null;
     this.element.dataset["pan"] = this.spaceHeld ? "ready" : "";
     if (!this.spaceHeld) delete this.element.dataset["pan"];
   }

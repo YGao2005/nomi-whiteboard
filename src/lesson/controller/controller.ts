@@ -35,6 +35,7 @@ import {
   isHelp,
   type Words,
 } from "./rules";
+import { LessonCamera } from "./camera";
 import { LessonSlides, playOf, slideOf, type PlayOp } from "./slides";
 import { LessonTimers } from "./timers";
 import { wordIndex, words as wordCount } from "./text";
@@ -209,6 +210,7 @@ export class LessonController {
 
   private readonly prefs: LessonPrefs;
   private readonly timers: LessonTimers;
+  private readonly camera: LessonCamera;
   private f: Base;
   private session: LessonSession | null = null;
   private outcome: { skipped: string[] } | null = null;
@@ -232,6 +234,22 @@ export class LessonController {
   constructor(private readonly options: LessonControllerOptions) {
     this.prefs = new LessonPrefs(options.store ?? memoryStore());
     this.timers = new LessonTimers(options.clock);
+    this.camera = new LessonCamera({
+      board: options.board,
+      words: () => this.f.words,
+      reduceMotion: () => this.reduced(),
+      slideNumber: (slide) => this.f.frames.find((frame) => frame.id === slide)?.n ?? null,
+      ready: (unit) => {
+        this.batch(() => {
+          this.send({ type: "camera_ready", unit });
+        });
+      },
+      cued: (label) => {
+        this.batch(() => {
+          this.set({ cue: label });
+        });
+      },
+    });
     this.f = blank(this.prefs.words, this.prefs.captions, this.prefs.speed);
     this.state = this.build();
   }
@@ -295,6 +313,7 @@ export class LessonController {
       if (speaker) speaker.speed = 1;
       this.slides?.reset();
       this.slides = null;
+      this.camera.reset();
       this.canvasMarks.clear();
       this.timers.stopAll();
       this.hush();
@@ -431,6 +450,8 @@ export class LessonController {
   show(slide: string): void {
     this.batch(() => {
       this.slides?.pick(slide);
+      const target = this.options.board.slideArea([slide]);
+      if (target) this.camera.personMove(target, null);
     });
   }
 
@@ -439,6 +460,25 @@ export class LessonController {
       this.options.board.following = on;
       if (on) this.slides?.follow();
     });
+  }
+
+  personMoved(pan: number, zoomRatio: number): void {
+    if (!this.running || !this.options.board.following) return;
+    if (this.camera.drops(pan, zoomRatio)) this.setFollowing(false);
+  }
+
+  cueClicked(): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.setFollowing(true);
+      this.camera.cueClicked();
+    });
+  }
+
+  refit(): void {
+    const slide = this.f.activeSlide;
+    if (!this.running || !this.options.board.following || slide === null) return;
+    this.camera.refit(slide);
   }
 
   talk(): void {
@@ -551,7 +591,8 @@ export class LessonController {
 
   showMe(): void {
     this.batch(() => {
-      this.options.board.following = true;
+      this.setFollowing(true);
+      this.camera.showMe(this.f.activeSlide);
     });
   }
 
@@ -591,6 +632,7 @@ export class LessonController {
       events: this.sent,
       attempts: this.attempts,
       cue: f.cue,
+      held: this.camera.holding,
       unhandled: this.unhandled,
       onCanvas: this.slides?.intended ?? null,
       notes: this.notes,
@@ -600,6 +642,11 @@ export class LessonController {
   private get canListen(): boolean {
     const { ears, speaker } = this.options;
     return ears !== undefined || speaker?.kind === "tavus";
+  }
+
+  private reduced(): boolean {
+    if (this.options.reduceMotion) return this.options.reduceMotion();
+    return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
   private get pace(): "speech" | "quiet" {
@@ -660,7 +707,10 @@ export class LessonController {
         this.narrate(effect["turn"] as number, effect["unit"] as number, effect["text"] as string);
         break;
       case "frame":
-        this.send({ type: "camera_ready", unit: effect["unit"] });
+        this.camera.frame(effect["unit"] as number, effect["slides"] as string[]);
+        break;
+      case "camera":
+        this.camera.cueFor(effect["slide"] as string);
         break;
       case "caption":
         this.set({
@@ -746,10 +796,8 @@ export class LessonController {
   }
 
   private openSlides(): LessonSlides {
-    const reduced = () =>
-      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     return new LessonSlides(this.options.stage, {
-      reduceMotion: this.options.reduceMotion ?? reduced,
+      reduceMotion: () => this.reduced(),
       speed: () => this.f.speed,
       onFault: (note) => {
         this.notes = [...this.notes, note];
@@ -790,6 +838,7 @@ export class LessonController {
     if (!known || frame.title !== known.title) this.options.board.placeSlide(frame.id, frame.n, frame.title);
     this.canvasMarks.set(key(turn, mark), { slide: op.slide, step: op.step });
     this.slides?.play(op);
+    if (!known && this.camera.follow(op.slide)) this.setFollowing(true);
   }
 
   private revert(turn: number): void {

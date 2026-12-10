@@ -110,7 +110,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     canvas: viewport.element,
     onFollow: (on) => {
       canvas.follow(on);
-      controller?.setFollowing(on);
+      if (on) controller?.showMe();
+      else controller?.setFollowing(false);
       shell.corner.setFollowing(on);
     },
     onZoom: (action) => {
@@ -174,6 +175,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   canvas.onUserMove = () => {
     controller?.setFollowing(false);
     shell.corner.setFollowing(false);
+  };
+  canvas.onDrift = (pan, zoomRatio) => {
+    controller?.personMoved(pan, zoomRatio);
+  };
+  canvas.onCue = () => {
+    controller?.cueClicked();
   };
   canvas.onPen = (down) => {
     relay?.floor("pen", down);
@@ -373,7 +380,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       const now = canvas.insets();
       const used = canvas.fittedWith;
       if (Math.abs(now.right - used.right) < 8 && Math.abs(now.bottom - used.bottom) < 24) return;
-      if (canvas.following) canvas.refit();
+      controller?.refit();
     });
   };
   const insetWatch = new MutationObserver(refitOnInsets);
@@ -388,6 +395,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     }
     refitOnInsets();
     const ui = controller.state;
+    shell.corner.setFollowing(ui.following);
     const lines = ui.visibleTranscript.map(lineOf);
     const current = ui.caption !== null && ui.caption !== "";
     const all = current ? [...lines, { id: "now", who: "nomi" as const, text: ui.caption ?? "" }] : lines;
