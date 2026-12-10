@@ -32,6 +32,7 @@ export const tapFailures = (
   transport: ModelTransport,
   onFailure: (failure: ModelFailure) => void,
 ): ModelTransport => ({
+  ...(transport.complete ? { complete: transport.complete.bind(transport) } : {}),
   open: (call: ModelCall, sink: ModelSink) =>
     transport.open(call, {
       ...sink,
