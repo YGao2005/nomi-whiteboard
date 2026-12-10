@@ -3,7 +3,7 @@ import { LessonHost, type LessonHostDeps } from "../host";
 import { defaultMode, speeds } from "../rules";
 import type { ModelTransport } from "../transport";
 import type { Action, Effect, Event, FakeLearner, LessonStartWeb, Plan, PromptAssets } from "../types";
-import type { LessonBoard, LessonSession, SlideStage } from "./ports";
+import type { Ears, LessonBoard, LessonSession, SlideStage, Speaker } from "./ports";
 import {
   chipItem,
   controlEvent,
@@ -34,10 +34,11 @@ import {
   type Words,
 } from "./rules";
 import { LessonTimers } from "./timers";
-import { words as wordCount } from "./text";
+import { wordIndex, words as wordCount } from "./text";
 
 export const CHIP_FADE_MS = 3000;
 export const NOTE_FADE_MS = 5000;
+export const PEN_WAIT_MS = 2000;
 
 export interface LessonLine {
   id: string;
@@ -98,6 +99,7 @@ export interface LessonUi extends Base {
   playing: boolean;
   captionShown: boolean;
   notice: Notice | null;
+  canListen: boolean;
   composerPrompt: string;
   following: boolean;
   visibleTranscript: LessonLine[];
@@ -109,6 +111,8 @@ export interface LessonControllerOptions {
   prompt?: PromptAssets;
   board: LessonBoard;
   stage: SlideStage;
+  speaker?: Speaker;
+  ears?: Ears;
   store?: KeyValue;
   onEnded?: (outcome: LessonOutcome) => void;
   onUpgrade?: () => void;
@@ -197,6 +201,9 @@ export class LessonController {
   private readonly units = new Map<string, string>();
   private readonly actions = new Map<string, string>();
   private current: { turn: number; unit: number } | null = null;
+  private readonly pens = new Set<string>();
+  private spoken = 0;
+  private holding: { unit: number; total: number } | null = null;
   private chipCount = 0;
   private personCount = 0;
   private attempts = 0;
@@ -267,7 +274,12 @@ export class LessonController {
 
   quit(): void {
     this.batch(() => {
+      const { speaker, ears } = this.options;
+      if (speaker) speaker.speed = 1;
+      this.pens.clear();
       this.timers.stopAll();
+      this.hush();
+      if (this.f.listening) ears?.stop();
       const session = this.session;
       this.session = null;
       session?.dispose();
@@ -353,6 +365,7 @@ export class LessonController {
       this.prefs.words = next;
       if (next === this.f.words) return;
       this.set({ words: next });
+      if (next === "quiet") this.hush();
       this.send({ type: "set_words", pace: this.pace });
     });
   }
@@ -365,8 +378,48 @@ export class LessonController {
       );
       const speed = nearest ?? 1;
       this.prefs.speed = speed;
+      if (this.options.speaker) this.options.speaker.speed = speed;
       this.set({ speed });
       this.send({ type: "speed", speed });
+    });
+  }
+
+  penStarted(slide: string): void {
+    this.pens.add(slide);
+  }
+
+  penEnded(slide: string): void {
+    if (!this.pens.delete(slide) || this.pens.size > 0) return;
+    this.batch(() => {
+      this.letGo();
+    });
+  }
+
+  talk(): void {
+    if (!this.running || !this.canListen) return;
+    this.batch(() => {
+      this.send({ type: this.f.listening ? "send_heard" : "interrupt" });
+    });
+  }
+
+  hear(settled: string, pending: string): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.send({ type: "heard", settled, pending });
+    });
+  }
+
+  dropHeard(): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.send({ type: "drop_heard" });
+    });
+  }
+
+  composing(): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.send({ type: "composing" });
     });
   }
 
@@ -390,6 +443,11 @@ export class LessonController {
           if (editing) return false;
           if (laneHeld(this.f.lane)) this.lane("continue");
           else this.run("pause");
+          return true;
+        case "talk":
+          if (!this.canListen || laneHeld(this.f.lane)) return this.key("playPause", editing);
+          if (editing) return false;
+          this.talk();
           return true;
       }
     });
@@ -453,6 +511,11 @@ export class LessonController {
       cue: f.cue,
       unhandled: this.unhandled,
     };
+  }
+
+  private get canListen(): boolean {
+    const { ears, speaker } = this.options;
+    return ears !== undefined || speaker?.kind === "tavus";
   }
 
   private get pace(): "speech" | "quiet" {
@@ -528,6 +591,16 @@ export class LessonController {
         if (chip.chip !== "quiet_because") this.chip({ type: "engine", chip: effect["chip"] as Chip });
         break;
       }
+      case "hush":
+        this.hush();
+        break;
+      case "mic":
+        this.set({ heard: effect["heard"] as string });
+        this.setMic(effect["on"] as boolean);
+        break;
+      case "spoke":
+        this.personSaid(effect["text"] as string);
+        break;
       case "emit_attempt":
         this.attempts++;
         break;
@@ -582,7 +655,85 @@ export class LessonController {
     this.dirty = true;
     this.set({ caption: text, said: 0 });
     if (this.f.words !== "voice") return;
-    this.send({ type: "pacer_reached", unit, word: wordCount(text) });
+    const { speaker } = this.options;
+    if (!speaker) {
+      this.send({ type: "pacer_reached", unit, word: wordCount(text) });
+      return;
+    }
+    const token = ++this.spoken;
+    speaker.say(text, {
+      word: (at, length) => {
+        this.batch(() => {
+          if (this.spoken !== token) return;
+          this.set({ said: at + length });
+          this.send({ type: "pacer_reached", unit, word: wordIndex(text, at) });
+        });
+      },
+      done: () => {
+        this.batch(() => {
+          if (this.spoken !== token) return;
+          this.spoken++;
+          this.set({ said: text.length });
+          this.endSpeech(unit, wordCount(text));
+        });
+      },
+      cut: () => {
+        if (this.spoken === token) this.spoken++;
+      },
+    });
+  }
+
+  private endSpeech(unit: number, total: number): void {
+    if (this.pens.size === 0) {
+      this.send({ type: "pacer_reached", unit, word: total });
+      return;
+    }
+    this.holding = { unit, total };
+    this.timers.start("pen", PEN_WAIT_MS, () => {
+      this.batch(() => {
+        this.letGo();
+      });
+    });
+  }
+
+  private letGo(): void {
+    this.timers.stop("pen");
+    const held = this.holding;
+    if (!held) return;
+    this.holding = null;
+    this.send({ type: "pacer_reached", unit: held.unit, word: held.total });
+  }
+
+  private hush(): void {
+    this.spoken++;
+    this.options.speaker?.stop();
+    this.timers.stop("pen");
+    this.holding = null;
+  }
+
+  private setMic(on: boolean): void {
+    if (on === this.f.listening) return;
+    this.set({ listening: on });
+    const { ears, speaker } = this.options;
+    if (!on) {
+      ears?.stop();
+      return;
+    }
+    if (!ears) {
+      if (speaker?.kind !== "tavus") this.send({ type: "send_heard" });
+      return;
+    }
+    const started = ears.start({
+      words: (settled, pending) => {
+        this.hear(settled, pending);
+      },
+      ended: () => {
+        this.batch(() => {
+          if (this.f.listening) this.send({ type: "send_heard" });
+        });
+      },
+    });
+    if (!started) this.send({ type: "send_heard" });
   }
 
   private endUnit(unit: { turn: number; unit: number }): void {
@@ -695,6 +846,7 @@ export class LessonController {
       playing: lanePlaying(f.lane),
       captionShown: f.caption !== null && (f.words === "quiet" || f.captions),
       notice: notice(f.lane, f.chips, null, f.low),
+      canListen: this.canListen,
       composerPrompt: f.listening ? "Listening… or type" : "Answer, or ask anything",
       following: this.options.board.following,
       visibleTranscript: this.visibleTranscript(),

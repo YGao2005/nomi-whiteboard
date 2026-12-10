@@ -1,9 +1,19 @@
-import { ManualClock } from "../clock";
+import { ManualClock, type Clock } from "../clock";
 import type { LessonHostDeps } from "../host";
 import type { ModelTransport } from "../transport";
 import type { Area, Effect, Event, LessonStartWeb, Plan, Snapshot } from "../types";
 import { LessonController, type LessonOutcome } from "./controller";
-import type { Cue, LessonBoard, LessonSession, SlideStage, SlideStep } from "./ports";
+import type {
+  Cue,
+  Ears,
+  EarsHandlers,
+  LessonBoard,
+  LessonSession,
+  SlideStage,
+  SlideStep,
+  Speaker,
+  SpeechHandlers,
+} from "./ports";
 import { memoryStore, type KeyValue, type Words } from "./rules";
 
 export class CallLog {
@@ -98,6 +108,100 @@ export class FakeStage implements SlideStage {
 
   show(step: SlideStep): void {
     this.log.add(`stage.show ${step.slide} ${String(step.step)}`);
+  }
+}
+
+export class FakeSpeaker implements Speaker {
+  speed = 1;
+  said: string[] = [];
+  stops = 0;
+  handlers: SpeechHandlers | null = null;
+
+  constructor(
+    readonly kind: "system" | "tavus",
+    private readonly log: CallLog,
+  ) {}
+
+  say(text: string, on: SpeechHandlers): void {
+    this.said.push(text);
+    this.handlers = on;
+    this.log.add(`speaker.say ${text}`);
+  }
+
+  stop(): void {
+    this.stops++;
+    this.log.add("speaker.stop");
+  }
+
+  word(at: number, length: number): void {
+    this.handlers?.word?.(at, length);
+  }
+
+  finish(): void {
+    this.handlers?.done();
+  }
+
+  cut(): void {
+    this.handlers?.cut?.();
+  }
+}
+
+export class ClockSpeaker implements Speaker {
+  readonly kind = "system";
+  speed = 1;
+  said: string[] = [];
+  private cancels: (() => void)[] = [];
+
+  constructor(
+    private readonly clock: Clock,
+    private readonly wordMs: number,
+  ) {}
+
+  say(text: string, on: SpeechHandlers): void {
+    this.said.push(text);
+    const spans = [...text.matchAll(/\P{White_Space}+/gu)];
+    spans.forEach((span, at) => {
+      this.cancels.push(
+        this.clock.after(this.wordMs * (at + 1), () => {
+          on.word?.(span.index, span[0].length);
+        }),
+      );
+    });
+    this.cancels.push(this.clock.after(this.wordMs * (spans.length + 1), on.done));
+  }
+
+  stop(): void {
+    for (const cancel of this.cancels) cancel();
+    this.cancels = [];
+  }
+}
+
+export class FakeEars implements Ears {
+  starts = 0;
+  stops = 0;
+  accepts = true;
+  handlers: EarsHandlers | null = null;
+
+  constructor(private readonly log: CallLog) {}
+
+  start(on: EarsHandlers): boolean {
+    this.starts++;
+    this.handlers = on;
+    this.log.add("ears.start");
+    return this.accepts;
+  }
+
+  stop(): void {
+    this.stops++;
+    this.log.add("ears.stop");
+  }
+
+  hear(settled: string, pending: string): void {
+    this.handlers?.words(settled, pending);
+  }
+
+  end(): void {
+    this.handlers?.ended();
   }
 }
 
@@ -197,6 +301,8 @@ export interface Scene {
   log: CallLog;
   board: FakeBoard;
   stage: FakeStage;
+  speaker: FakeSpeaker | null;
+  ears: FakeEars | null;
   session: FakeSession;
   store: KeyValue;
   controller: LessonController;
@@ -206,6 +312,8 @@ export interface Scene {
 
 export interface SceneOptions {
   asked?: Words;
+  speaker?: "system" | "tavus";
+  ears?: boolean;
   plan?: Plan;
   sessionId?: string;
   store?: KeyValue;
@@ -218,6 +326,8 @@ export const scene = (options: SceneOptions = {}): Scene => {
   const board = new FakeBoard(log);
   const stage = new FakeStage(log);
   const session = new FakeSession(log);
+  const speaker = options.speaker ? new FakeSpeaker(options.speaker, log) : null;
+  const ears = options.ears ? new FakeEars(log) : null;
   const store = options.store ?? memoryStore();
   if (options.asked) store.setItem("lessonWords.shared", options.asked);
   const ended: LessonOutcome[] = [];
@@ -227,6 +337,8 @@ export const scene = (options: SceneOptions = {}): Scene => {
     transport: idleTransport,
     board,
     stage,
+    ...(speaker ? { speaker } : {}),
+    ...(ears ? { ears } : {}),
     store,
     onEnded: (outcome) => ended.push(outcome),
     onUpgrade: () => upgrades.count++,
@@ -235,7 +347,19 @@ export const scene = (options: SceneOptions = {}): Scene => {
       return session;
     },
   });
-  const made: Scene = { clock, log, board, stage, session, store, controller, ended, upgrades };
+  const made: Scene = {
+    clock,
+    log,
+    board,
+    stage,
+    speaker,
+    ears,
+    session,
+    store,
+    controller,
+    ended,
+    upgrades,
+  };
   if (options.begin !== false) {
     controller.start({
       kind: "lesson",

@@ -42,6 +42,29 @@ export interface SlideStep {
   step: number;
 }
 
+export interface SpeechHandlers {
+  word?: (at: number, length: number) => void;
+  done: () => void;
+  cut?: () => void;
+}
+
+export interface Speaker {
+  readonly kind: "system" | "tavus";
+  speed: number;
+  say(text: string, on: SpeechHandlers): void;
+  stop(): void;
+}
+
+export interface EarsHandlers {
+  words: (settled: string, pending: string) => void;
+  ended: () => void;
+}
+
+export interface Ears {
+  start(on: EarsHandlers): boolean;
+  stop(): void;
+}
+
 export interface SlideStage {
   readonly webgl: boolean;
   load(slide: unknown, motion: "full" | "reduced"): void;
