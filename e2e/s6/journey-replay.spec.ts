@@ -4,7 +4,7 @@ import { record } from "./kit";
 
 test.use({ viewport: { width: 1280, height: 800 }, launchOptions: { args: browserArgs } });
 
-const url = "/lesson.html?replay=caching-draw&voice=none&topic=caching";
+const url = "lesson.html?replay=caching-draw&voice=none&topic=caching";
 
 test("a learner starts, takes a hint, answers by typing, pans, zooms, reads the transcript, mutes and ends", async ({
   page,
@@ -48,5 +48,41 @@ test("a learner starts, takes a hint, answers by typing, pans, zooms, reads the 
   await learner.endLesson();
   await expect(page.getByRole("heading", { name: "Lesson ended" })).toBeVisible();
   await rec.shot("ended");
+  expect(rec.errors.filter((e) => !/three\.js|deprecated/i.test(e))).toEqual([]);
+});
+
+test("dragging the board with the mouse pans it and drops follow", async ({ page }, info) => {
+  const rec = record(page, info);
+  const learner = new Learner(page);
+  await learner.start(url);
+  await learner.waitQuestion();
+  const before = await learner.view();
+  await page.mouse.move(1000, 200);
+  await page.mouse.down();
+  await page.mouse.move(800, 260, { steps: 8 });
+  await page.mouse.up();
+  await rec.shot("dragged");
+  const after = await learner.view();
+  expect(after.x).not.toBe(before.x);
+  await expect(page.getByText("Free")).toBeVisible();
+});
+
+test("typing a question while the tutor is still writing interrupts it and gets an answer", async ({
+  page,
+}, info) => {
+  const rec = record(page, info);
+  const learner = new Learner(page);
+  await learner.start(url.replace("voice=none", "voice=browser"));
+  await expect.poll(async () => (await learner.state()).lane, { timeout: 30_000 }).toBe("writing");
+  await rec.shot("tutor-writing");
+  await learner.type("wait, what is a cache?");
+  await rec.shot("interrupted");
+  await learner.transcript();
+  await expect(
+    page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]').last(),
+  ).toContainText("what is a cache");
+  await expect.poll(async () => (await learner.state()).lane, { timeout: 60_000 }).toBe("waiting");
+  const lines = await page.locator('.nomi-transcript[data-thread="transcript"] [data-who="nomi"]').count();
+  expect(lines).toBeGreaterThanOrEqual(2);
   expect(rec.errors.filter((e) => !/three\.js|deprecated/i.test(e))).toEqual([]);
 });
