@@ -55,5 +55,8 @@ test("a pen answer to a drawing question is sent as a lesson turn", async ({ pag
   await rec.shot("draw-question");
   await learner.pen();
   await rec.shot("pen-sent");
-  await expect(page.locator('.nomi-transcript [data-who="person"]').last()).toBeVisible();
+  await learner.transcript();
+  await expect(
+    page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]').last(),
+  ).toContainText("Drew");
 });
