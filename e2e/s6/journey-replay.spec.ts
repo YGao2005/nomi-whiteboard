@@ -87,6 +87,27 @@ test("typing a question while the tutor is still writing interrupts it and gets 
   expect(rec.errors.filter((e) => !/three\.js|deprecated/i.test(e))).toEqual([]);
 });
 
+test("resizing the window refits the slide while following", async ({ page }) => {
+  const learner = new Learner(page);
+  await learner.start(url);
+  await learner.waitQuestion();
+  await page.waitForTimeout(1500);
+  const before = await learner.view();
+  await page.setViewportSize({ width: 900, height: 600 });
+  await expect.poll(async () => (await learner.view()).zoom).toBeLessThan(before.zoom);
+  await expect
+    .poll(
+      async () => {
+        const slide = await page.locator(".viewport iframe").boundingBox();
+        const dock = await page.locator(".nomi-dock").boundingBox();
+        if (!slide || !dock) return false;
+        return slide.y + slide.height <= dock.y + 2 && slide.x >= 0 && slide.x + slide.width <= 900;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+});
+
 test("M twice while the tutor is busy leaves the mic as it was", async ({ page }) => {
   const learner = new Learner(page);
   await learner.start(url.replace("voice=none", "voice=browser"));
