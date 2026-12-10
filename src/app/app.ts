@@ -58,6 +58,7 @@ export interface LessonApp {
   end: () => Promise<void>;
   call: TavusCall | null;
   marks: () => { name: string; at: number; detail?: string }[];
+  note: (name: string, detail?: string) => void;
 }
 
 const STEP_TITLES: Record<string, string> = {
@@ -473,6 +474,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     get call() {
       return call;
     },
+    note: mark,
     marks: () =>
       [...marks, ...(call?.marks ?? []).map((m) => ({ ...m, name: `call:${m.name}` }))].sort(
         (a, b) => a.at - b.at,
