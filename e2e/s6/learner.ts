@@ -72,6 +72,7 @@ export class Learner {
     await this.page
       .getByRole("group", { name: "Answers to pick" })
       .getByRole("button", { name: label })
+      .first()
       .click();
   }
 
