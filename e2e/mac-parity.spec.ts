@@ -1,6 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BOARD_SIZE, SLOT_W } from "../src/canvas/slots";
-import { compare, inset, referenceSlides, report, type Compared, type Rect } from "./support/parity";
+import {
+  compare,
+  hasReference,
+  keepWeb,
+  inset,
+  referenceSlides,
+  report,
+  type Compared,
+  type Rect,
+} from "./support/parity";
 
 test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
 test.setTimeout(600_000);
@@ -137,6 +146,29 @@ const scenes: Scene[] = [
     },
   },
   {
+    name: "dock-question-with-chips",
+    drive: async (page) => {
+      await page.goto("/lesson.html?replay=choices&voice=none&topic=caching&autostart=1");
+      await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
+      await expect(page.locator(".nomi-chip")).toHaveCount(3);
+      await settled(page);
+      return true;
+    },
+  },
+  {
+    name: "status-pill-thinking",
+    drive: async (page) => {
+      await page.addInitScript(() => {
+        sessionStorage.setItem("nomi.invite", "mock-invite");
+      });
+      await page.route("**/demo/ai/chat", () => new Promise<void>(() => undefined));
+      await page.goto("/lesson.html?voice=none&topic=caching&gw=https://gateway.invalid/demo&autostart=1");
+      await expect(page.locator(".nomi-status-pill")).toContainText("thinking", { timeout: 60_000 });
+      await settled(page);
+      return true;
+    },
+  },
+  {
     name: "lesson-ended",
     drive: async (page) => {
       await firstQuestion(page);
@@ -156,6 +188,7 @@ test("the lesson page against the Mac reference pictures", async ({ page }) => {
   });
   const rows: Compared[] = [];
   const missing: string[] = [];
+  const unreferenced: string[] = [];
   const only = process.env["PARITY_ONLY"]?.split(",");
   for (const scene of scenes.filter((scene) => !only || only.includes(scene.name))) {
     const built = await scene.drive(page);
@@ -164,11 +197,16 @@ test("the lesson page against the Mac reference pictures", async ({ page }) => {
       continue;
     }
     await waitFonts(page);
+    if (!hasReference(scene.name)) {
+      keepWeb(scene.name, await page.screenshot());
+      unreferenced.push(scene.name);
+      continue;
+    }
     const masks: Rect[] = [
       ...referenceSlides(scene.name).map((rect) => inset(rect, SLIDE_INSET)),
       ...(await slideBoxes(page)).map((rect) => inset(rect, SLIDE_INSET)),
     ];
     rows.push(compare(scene.name, await page.screenshot(), masks));
   }
-  report(rows, missing);
+  report(rows, missing, unreferenced);
 });
