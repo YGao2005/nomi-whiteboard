@@ -1,5 +1,18 @@
-use nomi_lesson::{ReplayModel, Script, run};
+mod json;
+mod lesson;
+mod out;
+
+use nomi_board::Point;
+use nomi_lesson::{
+    camera_policy, default_mode, run, Camera, CameraMode, CameraTune, PersonState, ReplayModel,
+    Report, Script, SessionKind, Signals,
+};
+use serde_json::json;
 use wasm_bindgen::prelude::*;
+
+use json::{named, parse, write};
+
+pub use lesson::Lesson;
 
 #[wasm_bindgen]
 extern "C" {
@@ -12,11 +25,70 @@ fn start() {
     std::panic::set_hook(Box::new(|info| error(&info.to_string())));
 }
 
+fn model(fixtures: &str) -> Result<ReplayModel, JsError> {
+    let files: Vec<(String, String)> = parse(fixtures)?;
+    Ok(ReplayModel::new(
+        files
+            .iter()
+            .map(|(kind, text)| (kind.as_str(), text.as_str())),
+    ))
+}
+
 #[wasm_bindgen]
 pub fn run_script(script: &str, fixtures_json: &str) -> Result<String, JsError> {
     let script = Script::parse(script).map_err(|e| JsError::new(&e.to_string()))?;
-    let files: Vec<(String, String)> =
-        serde_json::from_str(fixtures_json).map_err(|e| JsError::new(&e.to_string()))?;
-    let model = ReplayModel::new(files.iter().map(|(kind, text)| (kind.as_str(), text.as_str())));
-    serde_json::to_string(&run(&script, model)).map_err(|e| JsError::new(&e.to_string()))
+    write(&run(&script, model(fixtures_json)?))
+}
+
+#[wasm_bindgen]
+pub struct Replay(ReplayModel);
+
+#[wasm_bindgen]
+impl Replay {
+    #[wasm_bindgen(constructor)]
+    pub fn new(fixtures: &str) -> Result<Replay, JsError> {
+        Ok(Replay(model(fixtures)?))
+    }
+
+    pub fn reply(&mut self, brief: &str) -> Result<String, JsError> {
+        write(&self.0.reply(&parse(brief)?))
+    }
+}
+
+#[wasm_bindgen]
+pub fn camera(signals: &str, person: &str, mode: &str) -> Result<String, JsError> {
+    let signals: Signals = parse(signals)?;
+    let person: PersonState = named(person)?;
+    let mode: CameraMode = named(mode)?;
+    let camera: Camera = camera_policy(&signals, person, mode, &CameraTune::default());
+    write(&camera)
+}
+
+#[wasm_bindgen]
+pub fn hit(circle: &str, report: &str) -> Result<String, JsError> {
+    let circle: Vec<[f64; 2]> = parse(circle)?;
+    let circle: Vec<Point> = circle.into_iter().map(|[x, y]| Point::new(x, y)).collect();
+    let found = Report::parse(report)
+        .ok()
+        .and_then(|report| nomi_lesson::hit(&circle, &report));
+    write(
+        &found
+            .map(|h| json!({ "thing": h.thing, "part": h.part, "label": h.label, "area": h.area })),
+    )
+}
+
+#[wasm_bindgen]
+pub fn camera_tune() -> Result<String, JsError> {
+    write(&CameraTune::default())
+}
+
+#[wasm_bindgen]
+pub fn speeds() -> Result<String, JsError> {
+    write(&nomi_lesson::LESSON_SPEEDS)
+}
+
+#[wasm_bindgen(js_name = default_mode)]
+pub fn default_mode_for(session: &str, stage: &str) -> Result<String, JsError> {
+    let session: SessionKind = named(session)?;
+    write(&default_mode(session, stage))
 }

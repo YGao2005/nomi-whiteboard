@@ -302,7 +302,9 @@ name = "nomi-lesson-wasm"
 version = "0.0.0"
 dependencies = [
  "getrandom",
+ "nomi-board",
  "nomi-lesson",
+ "serde",
  "serde_json",
  "wasm-bindgen",
 ]
