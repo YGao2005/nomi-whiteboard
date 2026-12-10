@@ -4,7 +4,7 @@ import type { TalkerFeed } from "../tavus/talker";
 import { DirectTransport } from "../direct/anthropic";
 import { DirectTavus, OWN_KEYS_MAX_SECONDS } from "../direct/tavus";
 import { GATEWAY_URL } from "../keys/providers";
-import { recall, remember, type Chosen } from "../start/handoff";
+import { CODE_KEY, recall, remember, type Chosen } from "../start/handoff";
 import "../start/start.css";
 import { mountStart } from "../start/screen";
 import { installPictureServer } from "../pictures/shelf";
@@ -17,7 +17,7 @@ const hash = new URLSearchParams(location.hash.slice(1));
 const chosen = recall();
 const hashCode = hash.get("code");
 if (hashCode) {
-  sessionStorage.setItem("nomi.invite", hashCode);
+  sessionStorage.setItem(CODE_KEY, hashCode);
   history.replaceState(null, "", location.pathname + location.search);
 }
 const code =
@@ -26,7 +26,7 @@ const code =
     ? chosen.code
     : chosen?.mode === "keys"
       ? ""
-      : (sessionStorage.getItem("nomi.invite") ?? ""));
+      : (sessionStorage.getItem(CODE_KEY) ?? ""));
 
 const voiceOf = (value: string | null): VoiceMode =>
   value === "browser" || value === "none" || value === "tavus" ? value : "tavus";
@@ -100,9 +100,14 @@ const launch = async (choice: Chosen | null, inviteCode: string, startNow: boole
   if (startNow || params.get("autostart") === "1") void app.start();
 };
 
-if (!replayName && code === "" && chosen?.mode !== "keys") {
+const direct = replayName !== null || params.get("autostart") === "1" || params.has("topic");
+
+if (direct) {
+  await launch(chosen, code, false);
+} else {
   document.body.classList.add("start-page");
   mountStart(root, {
+    code: hashCode ?? undefined,
     probes: { gateway },
     onReady: (choice) => {
       remember(choice);
@@ -111,6 +116,4 @@ if (!replayName && code === "" && chosen?.mode !== "keys") {
       void launch(choice, choice.mode === "invite" ? choice.code : "", true);
     },
   });
-} else {
-  await launch(chosen, code, false);
 }

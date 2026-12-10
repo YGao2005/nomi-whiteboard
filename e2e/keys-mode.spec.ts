@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { enterOwnKeys, pickFirst } from "./support/entry";
 import { Learner, browserArgs } from "./s6/learner";
 import { slideReply, TURN, watch, type AppWindow } from "./faults/kit";
 import { CORS } from "./support/mock-api";
@@ -116,13 +117,8 @@ const rig = async (page: Page, setup: Setup = {}): Promise<Rig> => {
 };
 
 const begin = async (page: Page, query = "video=0"): Promise<Learner> => {
-  await page.goto(`/lesson.html?${query}`);
-  await page.getByRole("tab", { name: "Use your own keys" }).click();
-  await page.getByLabel(/Anthropic API key/).fill(KEY_A);
-  await page.getByLabel(/Tavus API key/).fill(KEY_T);
-  await page.locator(".start-chip").first().click();
-  await page.getByRole("button", { name: "Start the lesson" }).click();
-  await expect(page.locator("#app")).toHaveAttribute("data-app", "running", { timeout: 60_000 });
+  await enterOwnKeys(page, query, { anthropic: KEY_A, tavus: KEY_T });
+  await pickFirst(page);
   return new Learner(page);
 };
 
@@ -298,12 +294,12 @@ test("own keys: the repair call goes to Anthropic with the same key and returns 
   expect(state.haiku).toBe(1);
 });
 
-test("own keys: a reload keeps the keys mode, and Start lesson uses the same keys", async ({ page }) => {
+test("own keys: a reload keeps the keys mode, and a chip starts with the same keys", async ({ page }) => {
   const state = await rig(page);
   await begin(page);
   await page.reload();
-  await expect(page.getByRole("region", { name: "Start a lesson" })).toBeVisible();
-  await page.getByRole("button", { name: "Start lesson" }).click();
+  await expect(page.getByRole("heading", { name: "What do you want to work on?" })).toBeVisible();
+  await page.locator(".start-chip").first().click();
   await expect.poll(() => state.tutor.length, { timeout: 60_000 }).toBe(2);
   expect(state.tutor.every((call) => call.key === KEY_A)).toBe(true);
 });

@@ -94,15 +94,14 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
       if (tipSeen && !tip && seen["tipGone"] === null) seen["tipGone"] = now;
     }, 100);
   });
-  await page.goto(`${base}lesson.html?fakemic=1&cap=${String(capSeconds)}${process.env["S6_QUERY"] ?? ""}`);
+  await page.goto(
+    `${base}lesson.html?fakemic=1&cap=${String(capSeconds)}${process.env["S6_QUERY"] ?? ""}#code=${code}`,
+  );
   await rec.shot("start-screen");
-  await page.getByText("Use an invite code").click();
-  await page.getByPlaceholder("Paste your invite code").fill(code);
-  await page.getByRole("button", { name: prompt }).click();
-  await expect(page.locator("textarea")).toHaveValue(prompt);
+  await page.getByLabel("What do you want to work on?").fill(prompt);
   await rec.shot("start-filled");
   t0 = Date.now();
-  await page.getByRole("button", { name: /Start/ }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.waitForFunction(() => "__app" in window, null, { timeout: 30_000 });
 
   const firstSlide = await page

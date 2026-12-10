@@ -1,7 +1,8 @@
-import { expect, type Page, type Route } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { CORS } from "../support/mock-api";
 import { frame } from "../support/sse";
 import { Learner } from "../s6/learner";
+import { openInvite, pickFirst } from "../support/entry";
 
 export const GATEWAY = "https://gw.test/demo";
 const ASK = '<ask format="choice">Which side goes down?<option>Left</option><option>Right</option></ask>';
@@ -162,12 +163,8 @@ export const watch = (page: Page, allowed: RegExp[] = []): (() => string[]) => {
 export const STATUS_FAILURE = /Failed to load resource: the server responded with a status of (429|500)/;
 
 export const begin = async (page: Page, query = "voice=none"): Promise<Learner> => {
-  await page.goto(`/lesson.html?${query}&gw=${encodeURIComponent(GATEWAY)}`);
-  await page.getByRole("tab", { name: "Use an invite code" }).click();
-  await page.getByLabel("Invite code").fill("test-code-0000000000");
-  await page.locator(".start-chip").first().click();
-  await page.getByRole("button", { name: "Start the lesson" }).click();
-  await expect(page.locator("#app")).toHaveAttribute("data-app", "running", { timeout: 60_000 });
+  await openInvite(page, `${query}&gw=${encodeURIComponent(GATEWAY)}`);
+  await pickFirst(page);
   return new Learner(page);
 };
 
