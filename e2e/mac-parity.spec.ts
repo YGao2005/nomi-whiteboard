@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { BOARD_SIZE, SLOT_W } from "../src/canvas/slots";
 import { compare, inset, referenceSlides, report, type Compared, type Rect } from "./support/parity";
 
 test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
@@ -53,21 +54,23 @@ const firstQuestion = async (page: Page) => {
 };
 
 const slideBoxes = async (page: Page): Promise<Rect[]> =>
-  page.evaluate(() => {
-    const view = document.querySelector<HTMLElement>(".viewport");
-    if (!view) return [];
-    const x = Number(view.dataset["x"]);
-    const y = Number(view.dataset["y"]);
-    const zoom = Number(view.dataset["zoom"]);
-    const count = document.querySelectorAll(".slot-label").length;
-    const pitch = 1280 + 240;
-    return Array.from({ length: count }, (_, index): [number, number, number, number] => [
-      x + index * pitch * zoom,
-      y,
-      1280 * zoom,
-      720 * zoom,
-    ]);
-  });
+  page.evaluate(
+    ([pitch, width, height]) => {
+      const view = document.querySelector<HTMLElement>(".viewport");
+      if (!view) return [];
+      const x = Number(view.dataset["x"]);
+      const y = Number(view.dataset["y"]);
+      const zoom = Number(view.dataset["zoom"]);
+      const count = document.querySelectorAll(".slot-label").length;
+      return Array.from({ length: count }, (_, index): [number, number, number, number] => [
+        x + index * (pitch ?? 0) * zoom,
+        y,
+        (width ?? 0) * zoom,
+        (height ?? 0) * zoom,
+      ]);
+    },
+    [SLOT_W, BOARD_SIZE.w, BOARD_SIZE.h],
+  );
 
 const untilSlides = async (page: Page, count: number) => {
   const answers = ["It expires the entry", "It expires the entry", "It expires the entry"];

@@ -158,7 +158,7 @@ test.describe("the lesson camera follows the engine's frames and new slides, and
       const { scene, op, settle, playLoad } = window.kit.testkit;
       const s = scene();
       s.board.areas.set("t1s1", { x: 0, y: 0, w: 1280, h: 720 });
-      s.board.areas.set("t1s2", { x: 1520, y: 0, w: 1280, h: 720 });
+      s.board.areas.set("t1s2", { x: window.kit.slots.SLOT_W, y: 0, w: 1280, h: 720 });
       s.board.areas.set("t3s1", { x: 3040, y: 0, w: 1280, h: 720 });
       op(s, "m1", playLoad(0));
       op(s, "m2", playLoad(0, { slide: "t1s2" }));
@@ -290,7 +290,7 @@ test.describe("the lesson camera follows the engine's frames and new slides, and
       const { scene, op, settle, playLoad } = window.kit.testkit;
       const s = scene();
       s.board.areas.set("t1s1", { x: 0, y: 0, w: 1280, h: 720 });
-      s.board.areas.set("t1s2", { x: 1520, y: 0, w: 1280, h: 720 });
+      s.board.areas.set("t1s2", { x: window.kit.slots.SLOT_W, y: 0, w: 1280, h: 720 });
       op(s, "m1", playLoad(0));
       op(s, "m2", playLoad(0, { slide: "t1s2" }));
       await settle();

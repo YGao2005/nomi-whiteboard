@@ -31,6 +31,7 @@ export interface Kit {
   timers: typeof import("../../src/lesson/controller/timers");
   clock: typeof import("../../src/lesson/clock");
   transport: typeof import("../../src/lesson/transport");
+  slots: typeof import("../../src/canvas/slots");
 }
 
 declare global {
@@ -52,6 +53,7 @@ export const loadKit = async (page: Page): Promise<void> => {
       timers: await get("/src/lesson/controller/timers.ts"),
       clock: await get("/src/lesson/clock.ts"),
       transport: await get("/src/lesson/transport.ts"),
+      slots: await get("/src/canvas/slots.ts"),
     } as Kit;
     await kit.brain.load();
     window.kit = kit;

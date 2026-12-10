@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { SLOT_W } from "../src/canvas/slots";
 
 const REPLAY = "/lesson.html?replay=caching-draw&voice=none&topic=caching&autostart=1";
 
@@ -34,14 +35,14 @@ test("a small wheel keeps Following, a big one drops it, and the cue brings the 
   await expect(page.getByRole("button", { name: "Following Nomi" })).toBeVisible();
   await page.mouse.wheel(0, 120);
   await expect(page.getByRole("button", { name: "Free" })).toBeVisible();
-  await page.evaluate(() => {
+  await page.evaluate((x) => {
     (window as unknown as Probe).__app.canvas.showCue({
-      target: { x: 1520, y: 0, w: 1280, h: 720 },
+      target: { x, y: 0, w: 1280, h: 720 },
       label: "slide 2",
       pulseAfterMs: 0,
       hold: false,
     });
-  });
+  }, SLOT_W);
   const cue = page.locator(".nomi-cue");
   await expect(cue).toHaveText("slide 2");
   const stage = await page.locator(".viewport").boundingBox();
