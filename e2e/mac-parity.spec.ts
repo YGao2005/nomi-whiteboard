@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BOARD_SIZE, SLOT_W } from "../src/canvas/slots";
+import thresholds from "./mac-reference/lesson/thresholds.json" with { type: "json" };
 import {
   compare,
   hasReference,
@@ -182,7 +183,9 @@ const scenes: Scene[] = [
   },
 ];
 
-test("the lesson page against the Mac reference pictures", async ({ page }) => {
+test("the lesson page stays within its mismatch limit against the Mac reference pictures", async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     localStorage.removeItem("nomi.lesson.tips");
   });
@@ -209,4 +212,10 @@ test("the lesson page against the Mac reference pictures", async ({ page }) => {
     rows.push(compare(scene.name, await page.screenshot(), masks));
   }
   report(rows, missing, unreferenced);
+  for (const row of rows) {
+    const limit = (thresholds as Record<string, number>)[row.state];
+    if (limit !== undefined) {
+      expect(row.mismatch, `${row.state} mismatch against the Mac picture`).toBeLessThanOrEqual(limit);
+    }
+  }
 });
