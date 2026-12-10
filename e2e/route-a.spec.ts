@@ -106,6 +106,15 @@ const prepare = async (page: Page, query = "", beat = 204, realtime = false, dra
       },
     });
     window.__beacons = [];
+    const micDenied = location.search.includes("mic=denied");
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: {
+        getUserMedia: () =>
+          micDenied
+            ? Promise.reject(new DOMException("denied", "NotAllowedError"))
+            : Promise.resolve({ getTracks: () => [{ stop: () => undefined }] }),
+      },
+    });
     if (!location.search.includes("realbeacon"))
       Object.defineProperty(navigator, "sendBeacon", {
         value: (url: string, body: Blob) => {
@@ -424,4 +433,50 @@ test("route A: a drawing that lands after the talker's turn is carried with its 
   expect((await sent(page, "conversation.respond")).map((p) => p["text"])).toEqual([
     "[lesson] Begin the lesson.",
   ]);
+});
+
+test("no mic: the page says to type, never that it listens, and a typed answer still reaches the face", async ({
+  page,
+}) => {
+  await prepare(page, "&mic=denied");
+  await live(page);
+  await expect(page.locator(".nomi-app-limit")).toHaveText(
+    "Nomi cannot hear you. Type your answer in the box.",
+  );
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  for (const seg of TURN.filter((s) => s.kind !== "brief"))
+    await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  await expect(page.locator(".nomi-dock")).not.toContainText("Listening");
+  await page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything").fill("the small one");
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
+    .toEqual([
+      "[lesson] Begin the lesson.",
+      '[lesson] The person answered in the box: "the small one". Give feedback on it.',
+    ]);
+  const marks = await page.evaluate(() =>
+    (window.__app.marks() as { name: string; detail?: string }[])
+      .filter((m) => m.name === "mic")
+      .map((m) => m.detail),
+  );
+  expect(marks).toEqual(["blocked"]);
+});
+
+test("a face call that cannot start leaves no empty face box", async ({ page }) => {
+  await prepare(page);
+  await page.route(`${GATEWAY}/tavus/start`, (route) =>
+    route.fulfill({
+      status: 429,
+      headers: cors,
+      contentType: "application/json",
+      body: '{"error":"rate_limited","limit":"tavus_cap"}',
+    }),
+  );
+  await page.getByRole("button", { name: "Start lesson" }).click();
+  await expect(page.locator("#app")).toHaveAttribute("data-app", "running", { timeout: 30_000 });
+  await expect(page.locator(".nomi-face")).toHaveCount(0);
+  await expect(page.locator("[data-stop-face]")).toBeHidden();
 });

@@ -35,6 +35,7 @@ import {
   type TalkerFeed,
 } from "../tavus/talker";
 import { CallWatch } from "../tavus/watch";
+import { GETTING_READY_TEXT, MIC_FIRST_TEXT, NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
 import { el } from "../ui/dom";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
 import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
@@ -69,6 +70,7 @@ export interface LessonAppOptions {
     feed?: (channel: string) => TalkerFeed;
     hiddenMs?: number;
     idleMs?: number;
+    micFirst?: boolean;
   };
   onNote?: (name: string, detail?: string) => void;
 }
@@ -137,6 +139,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let tavusSpeaker: TavusSpeaker | null = null;
   let ears: BrowserEars | undefined;
   let talker: TalkerTransport | null = null;
+  let mic: MicState = "ok";
   let watch: CallWatch | null = null;
   let menu: LessonMenu | null = null;
   let idleTool = "selection";
@@ -369,8 +372,20 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       return;
     }
     const tavus = options.tavus ?? {};
+    if (tavus.micFirst) say(MIC_FIRST_TEXT);
+    mic = typeof tavus.audioSource === "object" ? "ok" : await probeMic();
+    mark("mic", mic);
+    if (mic !== "ok") {
+      banner.textContent = NO_MIC_TEXT;
+      banner.hidden = false;
+    }
+    say(GETTING_READY_TEXT);
+    const media = {
+      audioSource: mic === "ok" ? (tavus.audioSource ?? true) : false,
+      video: tavus.micFirst ? false : (tavus.video ?? true),
+    };
     if (tavus.route === "a") {
-      await routeA(browser);
+      await routeA(browser, media);
       return;
     }
     const tavusGateway = tavus.gateway ?? httpGateway({ url: gateway, code });
@@ -379,8 +394,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       gateway: tavusGateway,
       daily: tavus.daily ?? realDaily,
       capSeconds: tavus.capSeconds ?? 140,
-      video: tavus.video ?? true,
-      ...(tavus.audioSource === undefined ? {} : { audioSource: tavus.audioSource }),
+      ...media,
       onTrack: (kind, track) => {
         face.attach(kind, track);
       },
@@ -389,6 +403,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         if (reason !== "leave" && !ended) {
           fallback?.fallBack();
           controller?.alwaysListen(false);
+          face.element.remove();
           tell("The video call ended. The lesson goes on with voice only.");
         }
       },
@@ -419,6 +434,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       mark("call-failed", described.code);
       tell(`${described.message} The lesson goes on with voice only.`);
       switcher.fallBack();
+      face.element.remove();
       call = null;
       tavusSpeaker = null;
       return;
@@ -461,7 +477,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     void call?.end("stop");
   });
 
-  const routeA = async (browser: BrowserSpeaker): Promise<void> => {
+  const routeA = async (
+    browser: BrowserSpeaker,
+    media: { audioSource: MediaStreamTrack | boolean; video: boolean },
+  ): Promise<void> => {
     const tavus = options.tavus ?? {};
     const tavusGateway =
       tavus.gateway ?? httpGateway({ url: gateway, code, talker: { cap: tavus.capSeconds ?? 120 } });
@@ -471,8 +490,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       gateway: tavusGateway,
       daily: tavus.daily ?? realDaily,
       capSeconds: tavus.capSeconds ?? 120,
-      video: tavus.video ?? true,
-      ...(tavus.audioSource === undefined ? {} : { audioSource: tavus.audioSource }),
+      ...media,
       onTrack: (kind, track) => {
         face.attach(kind, track);
       },
@@ -480,8 +498,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         mark("call-ended", reason);
         stopFace.hidden = true;
         face.clear();
+        face.element.remove();
         switcher.fallBack();
-        if (!ended) tell(`The face call ended (${reason}). The lesson goes on with voice only.`);
+        if (!ended) tell("The face call ended. The lesson goes on with voice only.");
       },
     });
     shell.slots.top.append(stopFace, faceSeconds);
@@ -492,6 +511,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       mark("call-failed", described.code);
       tell(`${described.message} The lesson goes on with voice only.`);
       switcher.fallBack();
+      face.element.remove();
+      stopFace.hidden = true;
       call = null;
       return;
     }
@@ -606,7 +627,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       const prompt = options.prompt ?? (options.replay ? undefined : await loadPromptAssets());
       const clock = options.clock ?? new RealClock();
       const pictures = options.pictures ? await openPictures(options.pictures) : undefined;
-      say(options.voice === "tavus" ? "Starting the video call..." : "Starting the lesson...");
+      say(options.voice === "tavus" ? GETTING_READY_TEXT : "Starting the lesson...");
       await speakerFor();
       const base =
         options.transport ??
@@ -638,13 +659,14 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       controller = wired;
       binding = bindLessonUi({
         controller: wired as unknown as LessonControllerLike,
+        hears: mic === "ok",
         setDock: (state) => {
           shell.setDock(withoutUpgrade(state, stopped?.limit ? stopped.resetAt : undefined));
         },
         speaking: () =>
           tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),
         karaoke: options.voice !== "tavus",
-        listening: () => call?.phase === "live" && tavusSpeaker?.speaking !== true,
+        listening: () => mic === "ok" && call?.phase === "live" && tavusSpeaker?.speaking !== true,
         onMute: () => undefined,
         onTranscript: () => {
           shell.panel.open("transcript");
@@ -690,7 +712,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         learner: { background: [input.value.trim() || topic] },
       });
       if (!speaker) wired.choose("quiet");
-      if (call || ears) wired.alwaysListen(true);
+      if ((call && mic === "ok") || ears) wired.alwaysListen(true);
       syncPanel();
     } catch (error) {
       begun = false;

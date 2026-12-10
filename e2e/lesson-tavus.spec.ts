@@ -38,6 +38,9 @@ const prepare = async (page: Page, start: { status: number; body: object } = { s
     return route.fulfill({ status: 204, headers: cors });
   });
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop: () => undefined }] }) },
+    });
     const spoken: string[] = [];
     window.__spoken = spoken;
     Object.defineProperty(window, "speechSynthesis", {

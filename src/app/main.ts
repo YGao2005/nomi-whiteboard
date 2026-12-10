@@ -81,6 +81,7 @@ const launch = async (choice: Chosen | null, inviteCode: string, startNow: boole
     tavus: {
       capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : routeA ? "120" : "140")),
       ...(routeA ? { route: "a" as const } : {}),
+      ...(params.get("micfirst") === "1" ? { micFirst: true } : {}),
       ...(params.has("hidden") ? { hiddenMs: Number(params.get("hidden")) * 1000 } : {}),
       ...(params.has("idle") ? { idleMs: Number(params.get("idle")) * 1000 } : {}),
       ...((window as { __talkerFeed?: TalkerFeed }).__talkerFeed
