@@ -2,14 +2,22 @@ use std::collections::HashMap;
 
 use nomi_board::{agent_view, Board, Rect};
 use nomi_lesson::{
-    build, step, At, Brief, Effect, Event, FakeLearner, Mark, Millis, PersonDiff, Plays, Report,
-    Session, Source, State, Tune, TurnId,
+    build, step, At, Brief, Effect, Event, FakeLearner, Mark, Millis, PersonDiff, Plays, Read,
+    ReplyReader, Report, Session, Source, State, Targets, Tune, TurnId,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
 use crate::json::{parse, write};
 use crate::out::Out;
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ReaderKind {
+    Tags,
+    #[default]
+    Sniff,
+}
 
 #[derive(Deserialize)]
 struct Start {
@@ -20,6 +28,33 @@ struct Start {
     sources: Vec<Source>,
     #[serde(default)]
     session_id: String,
+    #[serde(default)]
+    reader: ReaderKind,
+}
+
+#[derive(Serialize)]
+struct Pushed {
+    out: Vec<Out>,
+    open: bool,
+}
+
+struct Stream {
+    kind: ReaderKind,
+    targets: Targets,
+    reader: Option<ReplyReader>,
+}
+
+impl Stream {
+    fn reader(&mut self, turn: TurnId, first: &str) -> &mut ReplyReader {
+        let (kind, targets) = (self.kind, &mut self.targets);
+        self.reader.get_or_insert_with(|| {
+            let targets = std::mem::take(targets);
+            match kind {
+                ReaderKind::Tags => ReplyReader::tags(turn, targets),
+                ReaderKind::Sniff => ReplyReader::of_text(first, turn, targets),
+            }
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -57,6 +92,8 @@ pub struct Lesson {
     did: PersonDiff,
     early: HashMap<TurnId, PersonDiff>,
     plays: Plays,
+    streams: HashMap<TurnId, Stream>,
+    reader: ReaderKind,
     board: Board,
     view: (Rect, Option<Rect>),
 }
@@ -78,6 +115,8 @@ impl Lesson {
             did: PersonDiff::default(),
             early: HashMap::new(),
             plays: Plays::default(),
+            streams: HashMap::new(),
+            reader: start.reader,
             board: Board::default(),
             view: (rect([0.0, 0.0, 1280.0, 720.0]), None),
         })
@@ -92,6 +131,62 @@ impl Lesson {
     pub fn event(&mut self, event: &str, now: f64) -> Result<String, JsError> {
         let event: Event = parse(event)?;
         let mut out = Vec::new();
+        self.handle(event, now as Millis, &mut out);
+        write(&out)
+    }
+
+    pub fn push(&mut self, turn: TurnId, delta: &str, now: f64) -> Result<String, JsError> {
+        let mut out = Vec::new();
+        let reads = match self.streams.get_mut(&turn) {
+            Some(stream)
+                if stream.reader.is_none()
+                    && matches!(stream.kind, ReaderKind::Sniff)
+                    && delta.trim().is_empty() =>
+            {
+                Vec::new()
+            }
+            Some(stream) => stream.reader(turn, delta).push(delta),
+            None => return write(&Pushed { out, open: false }),
+        };
+        let open = self.read(turn, reads, now as Millis, &mut out);
+        if !open {
+            self.streams.remove(&turn);
+        }
+        write(&Pushed { out, open })
+    }
+
+    pub fn finish(&mut self, turn: TurnId, now: f64) -> Result<String, JsError> {
+        let mut out = Vec::new();
+        let Some(stream) = self.streams.get_mut(&turn) else {
+            return write(&Pushed { out, open: false });
+        };
+        let reader = stream.reader(turn, "");
+        let (reads, closing) = (reader.finish(), reader.close());
+        let now = now as Millis;
+        if self.read(turn, reads, now, &mut out) {
+            self.handle(closing, now, &mut out);
+        }
+        self.streams.remove(&turn);
+        write(&Pushed { out, open: false })
+    }
+
+    pub fn fail(
+        &mut self,
+        turn: TurnId,
+        message: &str,
+        limit: bool,
+        now: f64,
+    ) -> Result<String, JsError> {
+        let mut out = Vec::new();
+        let event = if limit && !self.early.contains_key(&turn) {
+            Event::LimitReached
+        } else {
+            Event::StreamError {
+                turn,
+                message: message.to_string(),
+            }
+        };
+        self.streams.remove(&turn);
         self.handle(event, now as Millis, &mut out);
         write(&out)
     }
@@ -169,7 +264,31 @@ impl Lesson {
         }
     }
 
+    fn read(&mut self, turn: TurnId, reads: Vec<Read>, now: Millis, out: &mut Vec<Out>) -> bool {
+        for (event, actions) in reads {
+            if !self.streams.contains_key(&turn) {
+                return false;
+            }
+            for (mark, action) in actions {
+                if let Some(action) = self.plays.keep(turn, &mark, action) {
+                    out.push(Out::Action {
+                        turn,
+                        mark,
+                        json: action.to_string(),
+                    });
+                }
+            }
+            let ended = matches!(event, Event::StreamEnd { .. });
+            self.handle(event, now, out);
+            if ended {
+                return false;
+            }
+        }
+        self.streams.contains_key(&turn)
+    }
+
     fn cancel(&mut self, turn: TurnId) {
+        self.streams.remove(&turn);
         if let Some(did) = self.early.remove(&turn) {
             self.did.merge(did);
         }
@@ -196,6 +315,26 @@ impl Lesson {
         }
         let memory = self.state.memory.view(&self.state.touched);
         let request = build(brief, &view, &did, &self.sources, &self.state.plan, &memory);
+        let targets = Targets {
+            answer: brief.answer_record.clone(),
+            work: did.added.iter().chain(&did.changed).cloned().collect(),
+            ids: view
+                .ids
+                .iter()
+                .map(|(short, id)| (short.clone(), id.0.clone()))
+                .collect(),
+            slide: self.state.tape.slide(),
+            packs: Vec::new(),
+            open: self.state.memory.open_slide(&self.state.touched),
+        };
+        self.streams.insert(
+            turn,
+            Stream {
+                kind: self.reader,
+                targets,
+                reader: None,
+            },
+        );
         out.push(Out::Call {
             turn,
             brief: brief.clone(),
