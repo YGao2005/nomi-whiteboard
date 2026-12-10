@@ -94,7 +94,9 @@ test(`live Tavus call, no face, scenario ${scenario}`, async ({ page }) => {
   try {
     await expect(page.locator("#app")).toHaveAttribute("data-call", "live", { timeout: 40_000 });
     await waitMark(page, "pal:start", -1, 60_000);
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: join(outDir, `speaking-${scenario}.png`) });
+    await page.waitForTimeout(1000);
     const afterFirst = (await marks(page)).at(-1)?.at ?? 0;
     await page.evaluate(() => window.__live.playVoice("voices/answer.wav"));
     const said = await waitMark(page, "learner-said", afterFirst, 30_000);

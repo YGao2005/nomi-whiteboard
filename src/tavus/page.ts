@@ -232,11 +232,11 @@ shell.slots.top.append(start, end, status);
 const noticeEl = document.createElement("span");
 noticeEl.className = "nomi-pill";
 noticeEl.setAttribute("role", "alert");
-noticeEl.hidden = true;
+noticeEl.style.display = "none";
 shell.slots.top.append(noticeEl);
 function notice(text: string) {
   noticeEl.textContent = text;
-  noticeEl.hidden = text === "";
+  noticeEl.style.display = text === "" ? "none" : "";
   mark("notice", text);
 }
 
