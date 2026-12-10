@@ -411,7 +411,9 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.holding = this.shown === id;
     this.shown = id;
     for (const other of this.slots.values()) other.frame.dataset["current"] = String(other.id === id);
-    return this.host.load(slide, options.motion === undefined ? {} : { motion: options.motion });
+    const kept =
+      slot && slot.strokes.length > 0 ? { ...slide, ink: [...(slide.ink ?? []), ...slot.strokes] } : slide;
+    return this.host.load(kept, options.motion === undefined ? {} : { motion: options.motion });
   }
 
   private cover(): void {

@@ -314,6 +314,7 @@ export class LessonController {
       this.setSpeed(this.prefs.speed);
       this.options.board.following = defaultMode(options.kind, "setup") !== "free";
       this.send({ type: "camera_gate", on: true });
+      if (options.kind === "free") this.blankPage(options.concept);
       return true;
     });
   }
@@ -670,6 +671,10 @@ export class LessonController {
     };
   }
 
+  private get sketching(): boolean {
+    return this.f.stage === "free";
+  }
+
   private get canListen(): boolean {
     const { ears, speaker } = this.options;
     return ears !== undefined || speaker?.kind === "tavus";
@@ -836,6 +841,7 @@ export class LessonController {
     const origin = board.slideArea([slide]);
     const report = this.slides?.reportOf(slide) ?? null;
     const found = report === null ? null : hit(ring, report);
+    if (!found && this.sketching) return false;
     if (!found) {
       if (origin) board.ring(inWorld(origin, boxOf(stroke.pts)), RING_MS, true);
       this.chip({ type: "circle_missed" });
@@ -846,6 +852,13 @@ export class LessonController {
     this.personSaid(question);
     this.send({ type: "circled", text: question });
     return true;
+  }
+
+  private blankPage(title: string): void {
+    const page = this.session?.blankPage(title);
+    const load = page ? slideOf(page["slide"]) : null;
+    if (!page || !load) return;
+    this.canvasDraw({ slide: page.id, step: 0, isNew: true, title: page.title, load, add: null }, 0, page.id);
   }
 
   private openSlides(): LessonSlides {
@@ -1148,7 +1161,11 @@ export class LessonController {
       captionShown: f.caption !== null && (f.words === "quiet" || f.captions),
       notice: notice(f.lane, f.chips, null, f.low),
       canListen: this.canListen,
-      composerPrompt: f.listening ? "Listening… or type" : "Answer, or ask anything",
+      composerPrompt: f.listening
+        ? "Listening… or type"
+        : f.stage === "free"
+          ? "Ask Nomi, or tell it what to draw"
+          : "Answer, or ask anything",
       following: this.options.board.following,
       visibleTranscript: this.visibleTranscript(),
     };

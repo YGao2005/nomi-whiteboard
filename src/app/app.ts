@@ -4,9 +4,10 @@ import "../style.css";
 import "./app.css";
 import { Viewport } from "../canvas/viewport";
 import { BoardHost } from "../host/board-host";
-import { load } from "../lesson/brain";
+import { load, startKind } from "../lesson/brain";
 import { RealClock, type Clock } from "../lesson/clock";
 import { LessonController, type LessonLine, type LessonOutcome } from "../lesson/controller/controller";
+import type { LessonKind } from "../lesson/controller/rules";
 import type { Speaker } from "../lesson/controller/ports";
 import { GatewayTransport } from "../lesson/gateway";
 import { facade } from "../lesson/brain";
@@ -47,6 +48,8 @@ import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
 
+export type StartMode = "lesson" | "free" | "auto";
+
 const SPEECH_START_MS = 1500;
 
 export interface LessonAppOptions {
@@ -55,6 +58,7 @@ export interface LessonAppOptions {
   gateway: string;
   topic: string;
   voice: VoiceMode;
+  start?: StartMode;
   replay?: Fixtures;
   transport?: ModelTransport;
   pictures?: PictureSource;
@@ -144,6 +148,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let menu: LessonMenu | null = null;
   let idleTool = "selection";
   let begun = false;
+  let kind: LessonKind = "lesson";
   let ended = false;
   let stopped: ModelFailure | null = null;
 
@@ -338,7 +343,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     ears?.stop();
     shell.setDock({ running: false });
     menu?.element.remove();
-    card.querySelector("h1")?.replaceChildren("Lesson ended");
+    card.querySelector("h1")?.replaceChildren(kind === "free" ? "Session ended" : "Lesson ended");
     card.querySelector(".nomi-app-lede")?.replaceChildren(stopped?.text ?? "Thanks for learning with Nomi.");
     input.hidden = true;
     begin.textContent = "Start another lesson";
@@ -609,7 +614,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       voice: ui.words === "voice",
       captions: ui.captions,
       canUndoTurn: ui.canUndoTurn,
-      step: ui.step === null ? null : (STEP_TITLES[ui.step] ?? ui.step),
+      step: ui.stage === "free" ? "Sketching" : ui.step === null ? null : (STEP_TITLES[ui.step] ?? ui.step),
       stepKey: ui.step,
       skipped: ui.skippedSteps,
     });
@@ -705,15 +710,19 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       wired.subscribe(syncPanel);
       cover.hidden = true;
       root.dataset["app"] = "running";
-      mark("lesson:start", input.value.trim() || topic);
-      canvas.showTitle(input.value.trim() || topic);
-      shell.setTitle(input.value.trim() || topic);
+      const asked = input.value.trim() || topic;
+      const mode = options.start ?? "lesson";
+      kind = mode === "auto" ? startKind(asked) : mode;
+      mark("lesson:start", asked);
+      canvas.showTitle(asked);
+      shell.setTitle(asked);
       wired.start({
-        kind: "lesson",
-        concept: input.value.trim() || topic,
+        kind,
+        concept: asked,
         conceptual: true,
-        learner: { background: [input.value.trim() || topic] },
+        learner: { background: [asked] },
       });
+      if (kind === "free") wired.submit(asked);
       if (!speaker) wired.choose("quiet");
       if ((call && mic === "ok") || ears) wired.alwaysListen(true);
       syncPanel();

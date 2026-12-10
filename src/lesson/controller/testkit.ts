@@ -342,6 +342,16 @@ export class FakeSession implements LessonSession {
     return this.drawn;
   }
 
+  blankPage(title: string): SlideDrawn {
+    const page: SlideDrawn = {
+      id: `page${String(this.drawn.length + 1)}`,
+      title,
+      slide: { v: 1, parts: [`slide(${JSON.stringify(title)}, 1);`], packs: [], seed: 1 },
+    };
+    this.drawn.push(page);
+    return page;
+  }
+
   fastMaySay(): boolean {
     return true;
   }

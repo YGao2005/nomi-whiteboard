@@ -10,7 +10,7 @@ import { mountStart } from "../start/screen";
 import { installPictureServer } from "../pictures/shelf";
 import { GatewayPictures } from "../pictures/source";
 import { createFakeMic } from "../tavus/fake-mic";
-import { mountLesson, type VoiceMode } from "./app";
+import { mountLesson, type StartMode, type VoiceMode } from "./app";
 
 const params = new URLSearchParams(location.search);
 const hash = new URLSearchParams(location.hash.slice(1));
@@ -27,6 +27,9 @@ const code =
     : chosen?.mode === "keys"
       ? ""
       : (sessionStorage.getItem("nomi.invite") ?? ""));
+
+const startOf = (value: string | null): StartMode =>
+  value === "auto" ? "auto" : value === "sketch" ? "free" : "lesson";
 
 const voiceOf = (value: string | null): VoiceMode =>
   value === "browser" || value === "none" || value === "tavus" ? value : "tavus";
@@ -76,6 +79,7 @@ const launch = async (choice: Chosen | null, inviteCode: string, startNow: boole
     topic: params.get("topic") ?? choice?.topic ?? "How a cache speeds up reads",
     ...(own ? { transport: new DirectTransport(own.anthropic) } : {}),
     ...(pictures ? { pictures } : {}),
+    start: startOf(params.get("mode")),
     voice: replayName ? voiceOf(params.get("voice") ?? "none") : voiceOf(params.get("voice")),
     ...(replay ? { replay } : {}),
     tavus: {

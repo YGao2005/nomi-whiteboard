@@ -12,6 +12,7 @@ export type LessonSession = Pick<
   | "slideReport"
   | "answerDrawing"
   | "slides"
+  | "blankPage"
   | "fastMaySay"
   | "snapshot"
   | "tapeMarks"

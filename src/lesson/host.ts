@@ -99,6 +99,10 @@ export class LessonHost {
     return JSON.parse(this.open().slides()) as SlideDrawn[];
   }
 
+  blankPage(title: string): SlideDrawn {
+    return JSON.parse(this.open().blank_page(title)) as SlideDrawn;
+  }
+
   fastMaySay(text: string): boolean {
     return this.open().fast_may_say(text);
   }

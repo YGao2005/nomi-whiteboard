@@ -20,3 +20,6 @@ export const facade = (): Wasm => {
 
 export const runScript = async (script: string, fixtures: Fixtures): Promise<LogLine[]> =>
   JSON.parse((await load()).run_script(script, JSON.stringify(fixtures))) as LogLine[];
+
+export const startKind = (text: string): "lesson" | "free" =>
+  JSON.parse(facade().start_kind(text)) === "lesson" ? "lesson" : "free";
