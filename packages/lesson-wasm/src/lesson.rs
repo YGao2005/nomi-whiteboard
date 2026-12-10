@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use nomi_board::{agent_view, Board, Rect};
 use nomi_lesson::{
     build, step, At, Brief, Effect, Event, FakeLearner, Mark, Millis, ModelRequest, PersonDiff,
-    Plan, Plays, Read, ReplyReader, Report, Session, Source, State, Targets, Tune, TurnId,
+    Plan, Plays, Read, Repair, ReplyReader, Report, Session, Source, State, Targets, Tune, TurnId,
+    repair_mark,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
@@ -39,6 +40,19 @@ struct Start {
     session_id: String,
     #[serde(default)]
     reader: ReaderKind,
+}
+
+#[derive(Serialize)]
+struct Asked {
+    ask: Repair,
+    chat: Chat,
+}
+
+#[derive(Default, Serialize)]
+struct Reported {
+    known: bool,
+    out: Vec<Out>,
+    repair: Option<Asked>,
 }
 
 #[derive(Serialize)]
@@ -234,6 +248,57 @@ impl Lesson {
         self.state.memory.reported(slide, &report)
     }
 
+    pub fn report(&mut self, slide: &str, report: &str) -> Result<String, JsError> {
+        let Ok(parsed) = Report::parse(report) else {
+            return write(&Reported::default());
+        };
+        if parsed.webgl == Some(false) {
+            self.webgl = false;
+        }
+        let known = self.state.memory.reported(slide, &parsed);
+        let mut reported = Reported {
+            known,
+            ..Reported::default()
+        };
+        if known {
+            match self.plays.checked(slide, &parsed) {
+                Some(undo) => {
+                    self.state.memory.mended(&undo);
+                    reported.out.push(Out::Action {
+                        turn: 0,
+                        mark: format!("{}-undo", repair_mark(slide, undo.step)),
+                        json: undo.action.to_string(),
+                    });
+                }
+                None => {
+                    reported.repair = self.plays.repairs(slide, &parsed).map(|ask| Asked {
+                        chat: Chat {
+                            role: "fast".into(),
+                            system: ask.system.clone(),
+                            user: ask.user.clone(),
+                        },
+                        ask,
+                    });
+                }
+            }
+        }
+        write(&reported)
+    }
+
+    pub fn repaired(&mut self, ask: &str, reply: &str) -> Result<String, JsError> {
+        let ask: Repair = parse(ask)?;
+        let mut out = Vec::new();
+        if let Some(fix) = self.plays.repaired(&ask, reply) {
+            self.state.memory.mended(&fix);
+            out.push(Out::Action {
+                turn: ask.turn,
+                mark: repair_mark(&ask.slide, ask.step),
+                json: fix.action.to_string(),
+            });
+        }
+        write(&out)
+    }
+
     pub fn has_ink(&self) -> bool {
         self.state.memory.view(&self.state.touched).has_ink()
     }
@@ -338,6 +403,7 @@ impl Lesson {
     }
 
     fn call(&mut self, turn: TurnId, brief: &Brief, now: Millis, out: &mut Vec<Out>) {
+        self.plays.begin(turn);
         let (seen, focus) = self.view;
         let view = agent_view(&self.board, seen, focus);
         let did = std::mem::take(&mut self.did);
@@ -361,6 +427,7 @@ impl Lesson {
                 .map(Canvas::pack_ids)
                 .unwrap_or_default(),
             open: self.state.memory.open_slide(&self.state.touched),
+            last: self.state.memory.last_slide(),
         };
         let chat = match self.chat(&request) {
             Ok(chat) => chat,
