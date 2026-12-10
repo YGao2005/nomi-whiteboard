@@ -66,3 +66,23 @@ test("dragging the board with the mouse pans it and drops follow", async ({ page
   expect(after.x).not.toBe(before.x);
   await expect(page.getByText("Free")).toBeVisible();
 });
+
+test("typing a question while the tutor is still writing interrupts it and gets an answer", async ({
+  page,
+}, info) => {
+  const rec = record(page, info);
+  const learner = new Learner(page);
+  await learner.start(url.replace("voice=none", "voice=browser"));
+  await expect.poll(async () => (await learner.state()).lane, { timeout: 30_000 }).toBe("writing");
+  await rec.shot("tutor-writing");
+  await learner.type("wait, what is a cache?");
+  await rec.shot("interrupted");
+  await learner.transcript();
+  await expect(
+    page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]').last(),
+  ).toContainText("what is a cache");
+  await expect.poll(async () => (await learner.state()).lane, { timeout: 60_000 }).toBe("waiting");
+  const lines = await page.locator('.nomi-transcript[data-thread="transcript"] [data-who="nomi"]').count();
+  expect(lines).toBeGreaterThanOrEqual(2);
+  expect(rec.errors.filter((e) => !/three\.js|deprecated/i.test(e))).toEqual([]);
+});
