@@ -79,6 +79,35 @@ test.describe("what the learner does on the board reaches the engine: pen, edits
     expect(got.transcript).toBe(0);
   });
 
+  test("a stroke reaches the engine's board in board space: its slide's place plus its own points", async ({
+    page,
+  }) => {
+    const inks = await page.evaluate(() => {
+      const s = window.kit.testkit.scene();
+      s.board.areas.set("t1s1", { x: 1520, y: 0, w: 1280, h: 720 });
+      s.controller.stroke("t1s1", {
+        id: "L1",
+        before: 0,
+        pts: [
+          [10, 10],
+          [60, 40],
+          [120, 90],
+        ],
+      });
+      return s.session.inks;
+    });
+    expect(inks).toEqual([
+      [
+        "L1",
+        [
+          [1530, 10],
+          [1580, 40],
+          [1640, 90],
+        ],
+      ],
+    ]);
+  });
+
   test("a loop around a thing asks about it, rings it on its own slide, and says so in the transcript", async ({
     page,
   }) => {

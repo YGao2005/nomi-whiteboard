@@ -7,6 +7,7 @@ export type LessonSession = Pick<
   LessonHost,
   | "start"
   | "send"
+  | "boardInk"
   | "personDid"
   | "slideReport"
   | "answerDrawing"
