@@ -28,9 +28,12 @@ export interface DockState {
   notice: DockNotice | null;
   status: LessonStatus;
   hears: boolean;
+  muted?: boolean;
   low: boolean;
   penOn?: boolean;
 }
+
+const isMuted = (state: DockState): boolean => state.muted ?? state.status === "muted";
 
 export const IDLE_DOCK: DockState = {
   running: false,
@@ -351,7 +354,7 @@ export const createLessonDock = ({
       noticeButton.textContent = state.notice.button;
       noticeButton.disabled = state.notice.disabled;
     }
-    status.set(state.status, state.hears);
+    status.set(state.status, state.hears, isMuted(state));
     questionControls.hidden = !state.questionOpen;
     draw.hidden = !state.drawQuestion;
     draw.setAttribute("aria-pressed", String(state.penOn === true));
@@ -376,7 +379,7 @@ export const createLessonDock = ({
     if (key === "m" && state.hears && state.status !== "none") {
       event.preventDefault();
       tips.see("listening");
-      events.onMute(state.status !== "muted");
+      events.onMute(!isMuted(state));
     } else if (key === "/") {
       event.preventDefault();
       composer.focus();
