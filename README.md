@@ -19,8 +19,11 @@ Open the address that `pnpm dev` prints.
 ```sh
 pnpm typecheck
 pnpm lint
+pnpm exec playwright install chromium
 pnpm test:e2e
 ```
+
+The install step is needed one time. Each test records a video in `test-results/
 
 ## Layout
 
