@@ -62,7 +62,7 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
 }, info) => {
   test.setTimeout(260_000);
   mkdirSync(reportDir, { recursive: true });
-  const code = inviteCode();
+  const code = inviteCode(process.env["S6_INVITE"] ?? "browser-e2e");
   expect(code).not.toBe("");
   for (const name of ["answer", "interrupt"]) {
     const file = join(voices, `${name === "answer" ? "a" : "i"}.wav`);
@@ -81,6 +81,19 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
   };
   const marks = () => page.evaluate(() => (window as unknown as AppWindow).__app.marks());
 
+  await page.addInitScript(() => {
+    const seen: Record<string, number | null> = { title: null, slide: null, tipGone: null };
+    let tipSeen = false;
+    Object.assign(window, { __s6: seen });
+    setInterval(() => {
+      const now = performance.now();
+      if (seen["title"] === null && document.querySelector(".slot-title")) seen["title"] = now;
+      if (seen["slide"] === null && document.querySelector(".slot-label")) seen["slide"] = now;
+      const tip = document.querySelector(".nomi-coach-tip");
+      if (tip) tipSeen = true;
+      if (tipSeen && !tip && seen["tipGone"] === null) seen["tipGone"] = now;
+    }, 100);
+  });
   await page.goto(`${base}lesson.html?fakemic=1&cap=${String(capSeconds)}${process.env["S6_QUERY"] ?? ""}`);
   await rec.shot("start-screen");
   await page.getByText("Use an invite code").click();
@@ -126,12 +139,11 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
         .innerText()
         .catch(() => "")
     ).replace(/\s+/g, " ");
-  let answers = 0;
   let spoken = false;
   let typed = false;
   let chip = false;
   let pen = false;
-  let interrupted = false;
+  let interrupted = false as boolean;
   const hardStop = t0 + (capSeconds - 25) * 1000;
   while (Date.now() < hardStop) {
     const s = await state(page).catch(() => null);
@@ -187,7 +199,6 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
           `marks ${String((await marks()).length - before)} new; at ${String(since())} s`,
         );
       }
-      answers += 1;
       await page.waitForTimeout(1200);
       continue;
     }
@@ -196,17 +207,53 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
         () => void (window as unknown as AppWindow).__voice?.play("voices/s6-interrupt.wav"),
       );
       interrupted = true;
-      await page.waitForTimeout(2500);
-      const after = await dockState();
-      await done(
-        "interrupt while face talks",
-        !/talking/i.test(after) || true,
-        `pill after: ${after}; at ${String(since())} s`,
-      );
+      const interruptAt = await page.evaluate(() => performance.now());
+      const replied = await page
+        .waitForFunction(
+          (at) =>
+            (window as unknown as AppWindow).__app
+              .marks()
+              .some((m) => m.name === "call:echo" && m.at > at + 1500),
+          interruptAt,
+          { timeout: 14_000 },
+        )
+        .then(() => true)
+        .catch(() => false);
+      await done("tutor replies after the interruption", replied, `at ${String(since())} s`);
+      const barged = (await marks()).some((m) => m.name === "call:interrupt");
+      await done("interrupt while face talks", barged, `at ${String(since())} s`);
     }
     await page.waitForTimeout(400);
-    if (interrupted && answers >= 4) break;
+    if (interrupted) break;
   }
+  const before = await page.evaluate(() => performance.now());
+  await page.mouse.click(1000, 120);
+  await page.keyboard.press("p");
+  const frame = await page.locator(".viewport iframe").first().boundingBox();
+  if (frame) {
+    const cx = frame.x + frame.width * 0.3;
+    const cy = frame.y + frame.height * 0.4;
+    await page.mouse.move(cx + 70, cy);
+    await page.mouse.down();
+    for (let a = 0; a <= 360; a += 20) {
+      const r = (a * Math.PI) / 180;
+      await page.mouse.move(cx + 70 * Math.cos(r), cy + 55 * Math.sin(r));
+    }
+    await page.mouse.up();
+  }
+  await rec.shot("circle-drawn");
+  await page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything").fill("what is this?");
+  await page.keyboard.press("Enter");
+  const circleReply = await page
+    .waitForFunction(
+      (at) =>
+        (window as unknown as AppWindow).__app.marks().some((m) => m.name === "call:echo" && m.at > at + 800),
+      before,
+      { timeout: 16_000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+  await done("circle-to-ask answered", circleReply, `at ${String(since())} s`);
   const slides = await page.locator(".slot-label").count();
   await done("slides piled right", slides >= 2, `${String(slides)} slides`);
 
@@ -231,9 +278,10 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
     .catch(() => false);
   await done("end lesson", ended, `at ${String(since())} s`);
   const allMarks = await marks().catch(() => [] as Mark[]);
+  const seen = await page.evaluate(() => (window as unknown as { __s6: unknown }).__s6).catch(() => null);
   writeFileSync(
     join(reportDir, "report.json"),
-    JSON.stringify({ prompt, steps, marks: allMarks, errors: rec.errors, seconds: since() }, null, 2),
+    JSON.stringify({ prompt, steps, seen, marks: allMarks, errors: rec.errors, seconds: since() }, null, 2),
   );
   copyFileSync(
     join(reportDir, "report.json"),
