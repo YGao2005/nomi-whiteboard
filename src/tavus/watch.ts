@@ -74,7 +74,7 @@ export class CallWatch {
   }
 
   seconds(): number {
-    const from = this.call.joinedAt;
+    const from = this.call.createdAt;
     if (from === null) return 0;
     return Math.max(0, ((this.call.endedAt ?? this.now()) - from) / 1000);
   }

@@ -217,6 +217,7 @@ test("route A: the cue starts the talker, the drawer draws the brief, and the qu
   expect(drawer.role).toBe("drawer");
   expect(drawer.messages[0]?.content).toContain("You are the pen of Nomi");
   expect(drawer.messages[0]?.content).not.toContain("{{api}}");
+  expect(drawer.messages[0]?.content).toContain("declare function slide(");
   expect(drawer.messages[1]?.content).toMatch(/^BRIEF:\n<brief frame="new" title="Two gears">/);
   await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
   await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });

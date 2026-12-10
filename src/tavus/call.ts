@@ -26,7 +26,7 @@ export class TavusCall {
   phase: CallPhase = "idle";
   conversationId: string | null = null;
   channel: string | null = null;
-  joinedAt: number | null = null;
+  createdAt: number | null = null;
   endedAt: number | null = null;
   endedBy: EndReason | null = null;
   readonly marks: { name: string; at: number; detail?: string }[] = [];
@@ -71,6 +71,12 @@ export class TavusCall {
       this.conversationId = started.conversationId;
       this.channel = started.channel ?? null;
       this.mark("created");
+      this.createdAt = (this.options.now ?? (() => performance.now()))();
+      const cap = Math.min(started.maxSeconds, this.options.capSeconds ?? started.maxSeconds);
+      const set = this.options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+      this.capTimer = set(() => {
+        void this.end("cap");
+      }, cap * 1000);
       if (this.over()) {
         await this.options.gateway.end(started.conversationId);
         return;
@@ -100,14 +106,8 @@ export class TavusCall {
       }
       await port.join(started.url);
       this.mark("joined");
-      this.joinedAt = (this.options.now ?? (() => performance.now()))();
       if (this.over()) return;
       this.phase = "live";
-      const cap = Math.min(started.maxSeconds, this.options.capSeconds ?? started.maxSeconds);
-      const set = this.options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
-      this.capTimer = set(() => {
-        void this.end("cap");
-      }, cap * 1000);
     } catch (error) {
       await this.end("error");
       throw error;

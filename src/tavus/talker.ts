@@ -145,11 +145,11 @@ export const drawerChat = (core: Chat, brief: string): Chat => {
   };
 };
 
-export const lessonContext = (topic: string, call: ModelCall | null): string => {
+export const lessonContext = (topic: string, call: ModelCall | null, asked = ""): string => {
   const user = call?.chat?.user ?? "";
   const line = (name: string) => new RegExp(`^${name}: (.*)$`, "m").exec(user)?.[1] ?? "none";
   const brief = call?.brief;
-  const question = typeof brief?.["question"] === "string" ? brief["question"] : "none";
+  const question = typeof brief?.["question"] === "string" ? brief["question"] : asked || "none";
   return [
     "LESSON NOW",
     `topic: ${topic}`,
@@ -192,6 +192,7 @@ export class TalkerTransport implements ModelTransport {
   private lastCall: ModelCall | null = null;
   private context = "";
   private begun = false;
+  private asked = "";
   private readonly off: () => void;
 
   constructor(private readonly options: TalkerOptions) {
@@ -223,7 +224,7 @@ export class TalkerTransport implements ModelTransport {
   }
 
   syncContext(): void {
-    const text = lessonContext(this.options.topic, this.lastCall);
+    const text = lessonContext(this.options.topic, this.lastCall, this.asked);
     if (text === this.context) return;
     if (this.options.call.send("conversation.overwrite_llm_context", { context: text })) this.context = text;
   }
@@ -301,6 +302,7 @@ export class TalkerTransport implements ModelTransport {
       this.note("talker:turn", turn.cue ? "cue" : turn.user.slice(0, 60));
       if (this.binding && !this.binding.turn) this.bind(turn);
       else if (!turn.cue) this.options.onLearner(turn.user);
+      if (!turn.cue) this.asked = "";
       return;
     }
     const turn = this.find(event.seq);
@@ -409,6 +411,13 @@ export class TalkerTransport implements ModelTransport {
       }
       this.push(b, `${seg.kind === "ask" ? askFixed(seg.text) : seg.text}\n`);
       b.segs++;
+      if (seg.kind === "ask") {
+        this.asked = seg.text
+          .replace(/<option\b[^>]*>[\s\S]*?<\/option>/g, "")
+          .replace(/<[^>]*>/g, "")
+          .trim();
+        this.syncContext();
+      }
       if (seg.kind === "say") {
         b.paceUntil = this.now() + (words(seg.text) / (this.options.wordsPerSecond ?? 2.5)) * 1000;
       }
