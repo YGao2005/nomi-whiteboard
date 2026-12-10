@@ -1,3 +1,5 @@
+import type { Played } from "../../host/board-host";
+import type { Report, Slide } from "../../host/messages";
 import type { LessonHost } from "../host";
 import type { Area, Move } from "../types";
 
@@ -37,11 +39,6 @@ export interface LessonBoard {
   drawnArea(): Area | null;
 }
 
-export interface SlideStep {
-  slide: string;
-  step: number;
-}
-
 export interface SpeechHandlers {
   word?: (at: number, length: number) => void;
   done: () => void;
@@ -66,9 +63,8 @@ export interface Ears {
 }
 
 export interface SlideStage {
-  readonly webgl: boolean;
-  load(slide: unknown, motion: "full" | "reduced"): void;
-  add(parts: unknown[]): Promise<void>;
-  play(step: SlideStep, speed: number): Promise<void>;
-  show(step: SlideStep): void;
+  load(slide: Slide, options?: { motion?: boolean; id?: string }): Promise<Report>;
+  add(parts: string[]): void;
+  play(step: number, options?: { speed?: number; within?: number }): Promise<Played>;
+  show(step: number): Promise<Report>;
 }

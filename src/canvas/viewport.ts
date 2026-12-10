@@ -18,6 +18,7 @@ export class Viewport {
   private spaceHeld = false;
   private drag: { pointer: number; x: number; y: number } | null = null;
   private flight = 0;
+  private landed: (() => void) | null = null;
   onUserMove: (() => void) | null = null;
 
   constructor() {
@@ -67,7 +68,7 @@ export class Viewport {
   }
 
   set(camera: Camera): void {
-    cancelAnimationFrame(this.flight);
+    this.stop();
     this.camera = { x: camera.x, y: camera.y, zoom: clamp(camera.zoom, ZOOM_MIN, ZOOM_MAX) };
     this.apply();
   }
@@ -96,8 +97,9 @@ export class Viewport {
     };
   }
 
-  flyTo(target: Camera): void {
-    cancelAnimationFrame(this.flight);
+  flyTo(target: Camera, onEnd?: () => void): void {
+    this.stop();
+    this.landed = onEnd ?? null;
     const from = this.camera;
     const goal = { x: target.x, y: target.y, zoom: clamp(target.zoom, ZOOM_MIN, ZOOM_MAX) };
     const start = performance.now();
@@ -111,8 +113,16 @@ export class Viewport {
       };
       this.apply();
       if (t < 1) this.flight = requestAnimationFrame(step);
+      else this.stop();
     };
     this.flight = requestAnimationFrame(step);
+  }
+
+  private stop(): void {
+    cancelAnimationFrame(this.flight);
+    const landed = this.landed;
+    this.landed = null;
+    landed?.();
   }
 
   private wheel(event: WheelEvent): void {
