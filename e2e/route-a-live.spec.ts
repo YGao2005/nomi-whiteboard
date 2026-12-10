@@ -48,7 +48,11 @@ test("route A live: a short call that ends by the chosen way out", async ({ page
   const at = (s: number) => page.waitForTimeout(Math.max(0, started + s * 1000 - Date.now()));
   if (EXIT === "answer" || EXIT === "stop") {
     await at(14);
-    await page.evaluate(() => (window as unknown as { __voice: { play: (f: string) => Promise<void> } }).__voice.play("voices/answer.wav"));
+    await page.evaluate(() =>
+      (window as unknown as { __voice: { play: (f: string) => Promise<void> } }).__voice.play(
+        "voices/answer.wav",
+      ),
+    );
   }
   await at(AT);
   await page.screenshot({ path: `${OUT}/${EXIT}-board.png` });
@@ -58,9 +62,13 @@ test("route A live: a short call that ends by the chosen way out", async ({ page
     before = await marks(page);
     await page.reload();
   }
-  if (EXIT !== "reload") await expect.poll(async () => (await app(page))?.phase, { timeout: CAP * 1000 }).toBe("ended");
+  if (EXIT !== "reload")
+    await expect.poll(async () => (await app(page))?.phase, { timeout: CAP * 1000 }).toBe("ended");
   const ended = EXIT === "reload" ? "pagehide" : ((await app(page))?.endedBy ?? "");
   const list = EXIT === "reload" ? before : await marks(page);
-  writeFileSync(`${OUT}/${EXIT}.json`, JSON.stringify({ id, exit: EXIT, ended, wall: (Date.now() - started) / 1000, marks: list }, null, 1));
+  writeFileSync(
+    `${OUT}/${EXIT}.json`,
+    JSON.stringify({ id, exit: EXIT, ended, wall: (Date.now() - started) / 1000, marks: list }, null, 1),
+  );
   console.log(JSON.stringify({ id, ended, wall: (Date.now() - started) / 1000 }));
 });
