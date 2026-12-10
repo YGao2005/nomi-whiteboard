@@ -155,7 +155,11 @@ test("a plain mouse drag pans the board and drops Following, and the board has a
   await page.mouse.up();
   const after = await page.locator(".viewport").getAttribute("data-x");
   expect(Number(after)).toBeLessThan(Number(before) - 50);
-  await expect(page.getByRole("button", { name: "Free" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Following Nomi" })).toHaveCount(0);
+  await page.keyboard.press("b");
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.__app.controller.state.following)).toBe(true);
 });
 
 declare global {
@@ -163,7 +167,7 @@ declare global {
     __app: {
       call: { phase: string } | null;
       marks: () => { name: string }[];
-      controller: { state: { questionOpen: boolean; lane: string } };
+      controller: { state: { questionOpen: boolean; lane: string; following: boolean } };
     };
   }
 }

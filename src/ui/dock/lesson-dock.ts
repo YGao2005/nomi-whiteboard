@@ -12,7 +12,7 @@ export interface DockNotice {
   text: string;
   button: string | null;
   disabled: boolean;
-  fault?: boolean;
+  fault?: "offline" | "error" | null;
 }
 
 export interface DockState {
@@ -33,6 +33,7 @@ export interface DockState {
   muted?: boolean;
   low: boolean;
   penOn?: boolean;
+  away?: boolean;
 }
 
 const isMuted = (state: DockState): boolean => state.muted ?? state.status === "muted";
@@ -72,6 +73,7 @@ export interface DockEvents {
   onNotice: () => void;
   onTyping: (on: boolean) => void;
   onFocusBoard: () => void;
+  onCatchUp: () => void;
 }
 
 export interface LessonDockProps extends DockEvents {
@@ -138,6 +140,7 @@ export const createLessonDock = ({
     class: "nomi-dock-options",
     attrs: { role: "group", "aria-label": "Answers to pick" },
   });
+  options.hidden = true;
   const heardText = el("span", { class: "nomi-dock-heard-text" });
   const heard = el(
     "div",
@@ -168,7 +171,7 @@ export const createLessonDock = ({
       },
     },
   });
-  const noticeIcon = el("span", { class: "nomi-dock-notice-icon" }, icon("warning", { weight: "s" }));
+  const noticeIcon = el("span", { class: "nomi-dock-notice-icon" });
   const notice = el("div", { class: "nomi-dock-notice", attrs: { role: "status" } }, noticeIcon, noticeText);
 
   let typing = false;
@@ -212,7 +215,6 @@ export const createLessonDock = ({
       on: {
         click: () => {
           if (!state.hears) return;
-          tips.see("listening");
           events.onMute(!isMuted(state));
         },
       },
@@ -253,7 +255,6 @@ export const createLessonDock = ({
       tip: "Get a hint",
       on: {
         click: () => {
-          tips.see("hint");
           events.onHint();
         },
       },
@@ -264,10 +265,25 @@ export const createLessonDock = ({
   const say = el("div", { class: "nomi-dock-say" }, caption, working, hintLine, options, heard, notice);
   const main = el("div", { class: "nomi-dock-main" }, mic, say, keys);
 
+  const back = el(
+    "button",
+    {
+      class: "nomi-dock-back",
+      attrs: { type: "button", "aria-label": "Back to Nomi" },
+      tip: "Back to Nomi — B",
+      on: {
+        click: () => {
+          catchUp();
+        },
+      },
+    },
+    el("span", { class: "nomi-dock-back-dot" }),
+    el("span", { text: "Back to Nomi" }),
+    el("kbd", { class: "nomi-inline-key", text: "B" }),
+  );
   const timelineSlot = el("div", { class: "nomi-dock-timeline" });
   const none = () => undefined;
-  const timeline = createTimeline({
-    onPlayPause: none,
+  const tape = createTimeline({
     onBack: none,
     onForward: none,
     onScrub: none,
@@ -277,10 +293,18 @@ export const createLessonDock = ({
     onPeek: none,
     ...timelineEvents,
   });
-  timelineSlot.append(timeline.element);
+  timelineSlot.append(tape.element);
+  const timeline: Timeline = {
+    ...tape,
+    set: (next) => {
+      tape.set(next);
+      paintBack();
+    },
+  };
   const element = el(
     "section",
     { class: "nomi-dock", attrs: { "aria-label": "Nomi says" }, data: { open: "false" } },
+    back,
     main,
     timelineSlot,
     composer.element,
@@ -289,15 +313,8 @@ export const createLessonDock = ({
   element.hidden = true;
   const layer = createTipLayer([
     {
-      name: "listening",
-      target: mic,
-      dismiss: () => {
-        tips.see("listening");
-      },
-    },
-    {
       name: "chat",
-      target: composer.element,
+      target: element,
       dismiss: () => {
         tips.see("chat");
       },
@@ -309,13 +326,6 @@ export const createLessonDock = ({
         tips.see("circle");
       },
     },
-    {
-      name: "hint",
-      target: hint,
-      dismiss: () => {
-        tips.see("hint");
-      },
-    },
   ]);
   const watcher = watchTips(tips, layer, () => ({
     running: state.running,
@@ -325,7 +335,10 @@ export const createLessonDock = ({
 
   const paintCaption = () => {
     const full = state.caption ?? "";
-    caption.hidden = !(state.captionShown && state.caption !== null) || state.status === "thinking";
+    caption.hidden =
+      !(state.captionShown && state.caption !== null) ||
+      state.status === "thinking" ||
+      (state.notice?.fault ?? null) !== null;
     if (state.words !== "voice" || state.hint) {
       caption.replaceChildren(el("span", { class: "nomi-spoken", text: full }));
       return;
@@ -386,6 +399,15 @@ export const createLessonDock = ({
     mic.setAttribute("aria-description", STATUS_LABELS[state.status]);
   };
 
+  const behind = () => state.away === true || tape.state().behind;
+  const paintBack = () => {
+    back.hidden = !behind();
+  };
+  const catchUp = () => {
+    if (tape.state().behind) timelineEvents.onGoLive?.();
+    if (state.away === true) events.onCatchUp();
+  };
+
   const paint = (previous: DockState) => {
     element.dataset["open"] = String(state.running);
     element.hidden = !state.running;
@@ -396,6 +418,7 @@ export const createLessonDock = ({
     }
     paintCaption();
     paintMic();
+    paintBack();
     const line = workingLine(state);
     working.hidden = line === null;
     working.replaceChildren(
@@ -408,7 +431,12 @@ export const createLessonDock = ({
     heardText.textContent = state.heard === "" ? "" : `You  ${state.heard}`;
     notice.hidden = state.notice === null;
     noticeButton.hidden = state.notice?.button === null || state.notice === null;
-    noticeIcon.hidden = state.notice?.fault !== true;
+    const fault = state.notice?.fault ?? null;
+    noticeIcon.hidden = fault === null;
+    if (fault !== null && noticeIcon.dataset["fault"] !== fault) {
+      noticeIcon.dataset["fault"] = fault;
+      noticeIcon.replaceChildren(icon(fault === "offline" ? "alert" : "warning", { weight: "s" }));
+    }
     if (state.notice) {
       noticeText.textContent = state.notice.text;
       noticeButton.textContent = state.notice.button;
@@ -443,14 +471,13 @@ export const createLessonDock = ({
       if (option !== undefined) choose(option);
     } else if (key === "m" && state.hears && state.status !== "none") {
       event.preventDefault();
-      tips.see("listening");
       events.onMute(!isMuted(state));
     } else if (key === "/" || key === "c") {
       event.preventDefault();
       composer.focus();
-    } else if (key === "b" && timeline.state().behind) {
+    } else if (key === "b" && behind()) {
       event.preventDefault();
-      timelineEvents.onGoLive?.();
+      catchUp();
     } else if (key === "p" || key === "7") {
       event.preventDefault();
       events.onDraw();
@@ -469,7 +496,7 @@ export const createLessonDock = ({
       paint(previous);
     },
     state: () => state,
-    restHeight: () => DOCK_REST_HEIGHT + (timeline.element.hidden ? 0 : DOCK_TIMELINE_HEIGHT),
+    restHeight: () => DOCK_REST_HEIGHT + (tape.element.hidden ? 0 : DOCK_TIMELINE_HEIGHT),
     focusChat: () => {
       composer.focus();
     },
@@ -479,7 +506,7 @@ export const createLessonDock = ({
     destroy: () => {
       window.removeEventListener("keydown", keydown);
       watcher.stop();
-      timeline.destroy();
+      tape.destroy();
     },
   };
 };

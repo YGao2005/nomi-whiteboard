@@ -1,7 +1,6 @@
 import "./timeline.css";
 import { el } from "../dom";
 import { icon } from "../icons";
-import { setTip } from "../tooltip";
 
 export interface TapeAt {
   clip: number;
@@ -28,7 +27,6 @@ export interface TimelineState {
   head: TapeAt | null;
   caretWord: number;
   behind: boolean;
-  playing: boolean;
   speed: number;
 }
 
@@ -39,12 +37,10 @@ export const IDLE_TIMELINE: TimelineState = {
   head: null,
   caretWord: 0,
   behind: false,
-  playing: true,
   speed: 1,
 };
 
 export interface TimelineEvents {
-  onPlayPause: () => void;
   onBack: () => void;
   onForward: () => void;
   onScrub: (at: TapeAt) => void;
@@ -91,28 +87,19 @@ export const createTimeline = (events: TimelineEvents): Timeline => {
   let dragX: number | null = null;
   let dragging = false;
 
-  const play = el("button", {
-    class: "nomi-icon-button",
-    attrs: { type: "button" },
-    on: {
-      click: () => {
-        events.onPlayPause();
-      },
-    },
-  });
   const back = el(
     "button",
     {
       class: "nomi-icon-button",
       attrs: { type: "button", "aria-label": "Back one sentence" },
-      tip: "Back one sentence",
+      tip: "Back one sentence — ←",
       on: {
         click: () => {
           events.onBack();
         },
       },
     },
-    icon("undo", { size: "s" }),
+    icon("replaySentence", { size: "m", weight: "s" }),
   );
   const track = el("div", {
     class: "nomi-track",
@@ -136,31 +123,12 @@ export const createTimeline = (events: TimelineEvents): Timeline => {
   );
   const menu = el("div", { class: "nomi-speed-menu", attrs: { role: "menu" } });
   const speedWrap = el("div", { class: "nomi-speed-wrap" }, speed, menu);
-  const live = el(
-    "button",
-    {
-      class: "nomi-secondary-button nomi-control",
-      attrs: { type: "button" },
-      tip: "Back to live (B)",
-      on: {
-        click: () => {
-          events.onGoLive();
-        },
-      },
-    },
-    el("span", { class: "nomi-live-dot" }),
-    el("span", { text: "Back to live" }),
-  );
-  const where = el("span", { class: "nomi-timeline-where" });
   const element = el(
     "div",
     { class: "nomi-timeline", attrs: { role: "group", "aria-label": "Lesson playback" } },
-    play,
     back,
     el("div", { class: "nomi-track-wrap" }, track, tip),
     speedWrap,
-    live,
-    where,
   );
 
   const wordsOf = () => state.clips.map((clip) => Math.max(clip.words, 1));
@@ -287,13 +255,7 @@ export const createTimeline = (events: TimelineEvents): Timeline => {
       chapter === null ? "" : `Slide ${(chapter + 1).toString()} of ${state.chapters.length.toString()}`;
     track.setAttribute("aria-valuetext", slide);
     track.dataset["behind"] = String(state.behind);
-    play.setAttribute("aria-label", state.playing ? "Pause" : "Play");
-    setTip(play, state.playing ? "Pause" : "Play");
-    play.replaceChildren(icon(state.playing ? "pause" : "play", { size: "s" }));
     speedLabel.textContent = speedName(state.speed);
-    live.hidden = !state.behind;
-    where.hidden = state.behind || slide === "";
-    where.textContent = slide;
 
     const clipText = peek ? state.clips[peek.clip]?.text : undefined;
     tip.hidden = !(peek && clipText);

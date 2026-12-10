@@ -28,6 +28,7 @@ export interface LessonUiLike {
   heard: string;
   low: boolean;
   listening: boolean;
+  following?: boolean;
   notice: { text: string; button: string | null; disabled: boolean; action: unknown } | null;
 }
 
@@ -96,7 +97,7 @@ export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true):
         text: ui.notice.text,
         button: ui.notice.button,
         disabled: ui.notice.disabled,
-        fault: ui.lane.startsWith("failed_"),
+        fault: ui.lane === "failed_offline" ? "offline" : ui.lane.startsWith("failed_") ? "error" : null,
       }
     : null;
   return {
@@ -116,6 +117,7 @@ export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true):
     hears: flags.hears,
     muted: flags.muted,
     low: ui.low,
+    away: ui.following === false,
   };
 };
 
@@ -129,6 +131,7 @@ export interface BindOptions {
   onMute?: (on: boolean) => void;
   onDraw?: () => void;
   onFocusBoard?: () => void;
+  onCatchUp?: () => void;
 }
 
 export interface Binding {
@@ -148,6 +151,7 @@ export const bindLessonUi = ({
   onMute,
   onDraw,
   onFocusBoard,
+  onCatchUp,
 }: BindOptions): Binding => {
   let muted = false;
   const asked: Asked = { question: null, hinted: false };
@@ -200,6 +204,9 @@ export const bindLessonUi = ({
     },
     onFocusBoard: () => {
       onFocusBoard?.();
+    },
+    onCatchUp: () => {
+      onCatchUp?.();
     },
   };
   const stop = controller.subscribe(refresh);

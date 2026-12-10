@@ -29,12 +29,12 @@ test("a small wheel keeps Following, a big one drops it, and the cue brings the 
   await page.mouse.move(640, 300);
   await page.mouse.wheel(0, 6);
   await page.waitForTimeout(300);
-  await expect(page.getByRole("button", { name: "Following Nomi" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeHidden();
   await page.mouse.wheel(0, 12);
   await page.waitForTimeout(300);
-  await expect(page.getByRole("button", { name: "Following Nomi" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeHidden();
   await page.mouse.wheel(0, 120);
-  await expect(page.getByRole("button", { name: "Free" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeVisible();
   await page.evaluate((x) => {
     (window as unknown as Probe).__app.canvas.showCue({
       target: { x, y: 0, w: 1280, h: 720 },
@@ -52,7 +52,7 @@ test("a small wheel keeps Following, a big one drops it, and the cue brings the 
   expect(box.x + box.width).toBeLessThanOrEqual(stage.x + stage.width);
   expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height);
   await cue.click();
-  await expect(page.getByRole("button", { name: "Following Nomi" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeHidden();
 });
 
 test("a new slide pulls a learner who looked away back to it", async ({ page }) => {
@@ -61,7 +61,7 @@ test("a new slide pulls a learner who looked away back to it", async ({ page }) 
   await page.waitForTimeout(800);
   await page.mouse.move(640, 300);
   await page.mouse.wheel(0, 200);
-  await expect(page.getByRole("button", { name: "Free" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeVisible();
   const answers = ["Next to the reader", "The data changes", "Put a cache in front of the database"];
   const deadline = Date.now() + 90_000;
   for (let round = 0; Date.now() < deadline && (await page.locator(".slot-label").count()) < 2; round++) {
@@ -80,7 +80,7 @@ test("a new slide pulls a learner who looked away back to it", async ({ page }) 
     await page.waitForTimeout(1000);
   }
   await expect(page.locator(".slot-label")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Following Nomi" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeHidden({ timeout: 15_000 });
   await page.waitForTimeout(1500);
   expect(await slideInView(page, 1)).toBe(true);
 });

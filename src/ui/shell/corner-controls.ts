@@ -124,7 +124,7 @@ export const createCornerControls = ({
   const element = el(
     "div",
     { class: "nomi-corner" },
-    el("div", { class: "nomi-corner-pills" }, camera, back),
+    withMenu ? null : el("div", { class: "nomi-corner-pills" }, camera, back),
     zoom,
   );
 
