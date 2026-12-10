@@ -32,6 +32,7 @@ interface Modules {
   host: typeof import("../src/lesson/host");
   clock: typeof import("../src/lesson/clock");
   transport: typeof import("../src/lesson/transport");
+  rules: typeof import("../src/lesson/rules");
 }
 
 declare global {
@@ -51,6 +52,7 @@ test.describe("the TS host runs the lesson brain with a replayed model", () => {
         host: await get("/src/lesson/host.ts"),
         clock: await get("/src/lesson/clock.ts"),
         transport: await get("/src/lesson/transport.ts"),
+        rules: await get("/src/lesson/rules.ts"),
       } as Modules;
       await modules.brain.load();
       window.lesson = modules;
@@ -171,5 +173,60 @@ test.describe("the TS host runs the lesson brain with a replayed model", () => {
       return { ran, now: clock.now() };
     });
     expect(order).toEqual({ ran: ["c", "a", "b", "d"], now: 5 });
+  });
+
+  test("the host and the rule functions give parsed values, never JSON strings", async ({ page }) => {
+    const got = await page.evaluate((files) => {
+      const { clock: c, host: h, transport: t, rules } = window.lesson;
+      const clock = new c.ManualClock();
+      const host = new h.LessonHost({
+        clock,
+        transport: new t.ReplayTransport({ fixtures: files, clock }),
+        view: () => ({ view: [0, 0, 1280, 720], focus: null }),
+        onEffect: () => undefined,
+        onAction: () => undefined,
+      });
+      host.start({ kind: "lesson", concept: "caching", conceptual: true, pace: "now", session_id: "s9" });
+      const area = { x: 0, y: 0, w: 1280, h: 720 };
+      const result = {
+        snapshot: host.snapshot(),
+        slides: host.slides(),
+        marks: host.tapeMarks({ clip: 0, word: 0 }),
+        marksBetween: host.tapeMarks({ clip: 0, word: 0 }, { clip: 1, word: 0 }),
+        mode: rules.defaultMode("lesson", "teach"),
+        free: rules.defaultMode("free", "free"),
+        camera: rules.camera(
+          {
+            view: area,
+            zoom: 1,
+            target: area,
+            text_pt: 18,
+            unit_edge: true,
+            voice: false,
+            next_reveal: false,
+            slide_step: true,
+            reduce_motion: false,
+          },
+          "idle",
+          "follow",
+        ),
+        speeds: rules.speeds(),
+        tune: rules.cameraTune(),
+        hit: rules.hit([[0, 0]], "{}"),
+      };
+      host.dispose();
+      return result;
+    }, deck("caching"));
+    expect(got.snapshot.session_id).toBe("s9");
+    expect(got.snapshot.session.kind).toBe("lesson");
+    expect(got.slides).toEqual([]);
+    expect(got.marks).toEqual([]);
+    expect(got.marksBetween).toEqual([]);
+    expect(got.mode).toBe("follow");
+    expect(got.free).toBe("free");
+    expect(got.camera).toEqual({ type: "stay" });
+    expect(got.speeds).toContain(1);
+    expect(Object.keys(got.tune).length).toBeGreaterThan(3);
+    expect(got.hit).toBeNull();
   });
 });

@@ -122,6 +122,13 @@ export interface Effect {
 
 export type Lane = { lane: string; [field: string]: unknown };
 
+export interface Snapshot {
+  lane: Lane;
+  session: { kind: string; [field: string]: unknown };
+  session_id: string;
+  [field: string]: unknown;
+}
+
 export type From = "person" | "model" | "timer";
 
 export interface Step {

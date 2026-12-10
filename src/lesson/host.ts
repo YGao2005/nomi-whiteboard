@@ -14,6 +14,7 @@ import type {
   PersonDiff,
   Pushed,
   SlideDrawn,
+  Snapshot,
   Step,
   TapeAt,
   TapeSpot,
@@ -84,8 +85,8 @@ export class LessonHost {
     return this.open().fast_may_say(text);
   }
 
-  snapshot(): string {
-    return this.open().snapshot();
+  snapshot(): Snapshot {
+    return JSON.parse(this.open().snapshot()) as Snapshot;
   }
 
   tapeMarks(from: TapeAt, to?: TapeAt): TapeSpot[] {
