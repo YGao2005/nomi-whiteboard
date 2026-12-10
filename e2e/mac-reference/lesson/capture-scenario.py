@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import shutil
@@ -5,6 +6,7 @@ import time
 from pathlib import Path
 
 from board_lesson import until, START, asked, fresh, go, play, reveal_all, settle_lane, window, answer
+from PIL import Image, ImageCms
 from proof import click, elements, press, state, wait_for
 
 NAME = "lesson_reference"
@@ -21,7 +23,10 @@ def lesson():
 def keep(p, name, caption):
     p.step(name, caption, window="main", check=None, facts={"lesson": {k: lesson().get(k) for k in ("lane", "stage", "caption")}})
     OUT.mkdir(parents=True, exist_ok=True)
-    shutil.copy(p.out / f"raw-{p.section_id}-{name}.png", OUT / f"{name}.png")
+    picture = Image.open(p.out / f"raw-{p.section_id}-{name}.png")
+    profile = ImageCms.ImageCmsProfile(io.BytesIO(picture.info["icc_profile"]))
+    ImageCms.profileToProfile(picture.convert("RGB"), profile, ImageCms.createProfile("sRGB"),
+                              renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC).save(OUT / f"{name}.png")
     shutil.copy(p.out / f"ax-{p.section_id}-{name}.json", OUT / f"{name}.ax.json")
     (OUT / f"{name}.state.json").write_text(json.dumps(state().get("board", {}), indent=1, default=str))
 

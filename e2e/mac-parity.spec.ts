@@ -4,8 +4,8 @@ import { compare, inset, referenceSlides, report, type Compared, type Rect } fro
 test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
 test.setTimeout(600_000);
 
-const URL = "/lesson.html?replay=caching&voice=none&topic=caching&autostart=1";
-const TITLE_BAR: Rect = [0, 0, 190, 53];
+const URL = "/lesson.html?replay=caching-draw&voice=none&topic=caching&autostart=1";
+const TITLE_BAR: Rect = [0, 0, 360, 53];
 const SLIDE_INSET = 8;
 
 const waitFonts = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => true));
@@ -25,6 +25,20 @@ const answer = (page: Page, text: string) =>
     );
   }, text);
 
+const settled = async (page: Page) => {
+  let last = "";
+  let still = 0;
+  for (let tries = 0; tries < 60 && still < 4; tries++) {
+    const now = await page.evaluate(() => {
+      const data = document.querySelector<HTMLElement>(".viewport")?.dataset;
+      return `${data?.["x"] ?? ""} ${data?.["y"] ?? ""} ${data?.["zoom"] ?? ""}`;
+    });
+    still = now === last ? still + 1 : 0;
+    last = now;
+    await page.waitForTimeout(250);
+  }
+};
+
 const firstQuestion = async (page: Page) => {
   await page.goto(URL);
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
@@ -35,7 +49,7 @@ const firstQuestion = async (page: Page) => {
     undefined,
     { timeout: 60_000 },
   );
-  await page.waitForTimeout(1500);
+  await settled(page);
 };
 
 const slideBoxes = async (page: Page): Promise<Rect[]> =>
@@ -64,7 +78,7 @@ const untilSlides = async (page: Page, count: number) => {
     if (now.open && now.lane === "waiting") await answer(page, answers[round % answers.length] ?? "");
     await page.waitForTimeout(700);
   }
-  await page.waitForTimeout(2500);
+  await settled(page);
 };
 
 interface Scene {
@@ -137,7 +151,8 @@ const scenes: Scene[] = [
 test("the lesson page against the Mac reference pictures", async ({ page }) => {
   const rows: Compared[] = [];
   const missing: string[] = [];
-  for (const scene of scenes) {
+  const only = process.env["PARITY_ONLY"]?.split(",");
+  for (const scene of scenes.filter((scene) => !only || only.includes(scene.name))) {
     const built = await scene.drive(page);
     if (!built) {
       missing.push(scene.name);

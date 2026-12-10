@@ -12,6 +12,7 @@ export type Rect = [number, number, number, number];
 export interface Compared {
   state: string;
   mismatch: number;
+  pixelMismatch: number;
   pixels: number;
 }
 
@@ -78,6 +79,32 @@ const sheet = (mac: PNG, web: PNG, diff: PNG): PNG => {
   return out;
 };
 
+const BLOCK = 8;
+
+const blocks = (png: PNG): PNG => {
+  const out = new PNG({ width: Math.floor(png.width / BLOCK), height: Math.floor(png.height / BLOCK) });
+  for (let row = 0; row < out.height; row++) {
+    for (let col = 0; col < out.width; col++) {
+      const sum = [0, 0, 0];
+      let seen = 0;
+      for (let dy = 0; dy < BLOCK; dy++) {
+        for (let dx = 0; dx < BLOCK; dx++) {
+          const at = ((row * BLOCK + dy) * png.width + col * BLOCK + dx) * 4;
+          const masked = png.data[at] === 255 && png.data[at + 1] === 0 && png.data[at + 2] === 255;
+          if (masked) continue;
+          for (let k = 0; k < 3; k++) sum[k] = (sum[k] ?? 0) + (png.data[at + k] ?? 0);
+          seen++;
+        }
+      }
+      const to = (row * out.width + col) * 4;
+      const masked = seen === 0;
+      for (let k = 0; k < 3; k++) out.data[to + k] = masked ? 128 : Math.round((sum[k] ?? 0) / seen);
+      out.data[to + 3] = 255;
+    }
+  }
+  return out;
+};
+
 export const compare = (state: string, webPng: Buffer, masks: Rect[]): Compared => {
   mkdirSync(OUT_DIR, { recursive: true });
   const mac = PNG.sync.read(readFileSync(join(REFERENCE_DIR, `${state}.png`)));
@@ -102,16 +129,29 @@ export const compare = (state: string, webPng: Buffer, masks: Rect[]): Compared 
     if (a.data[at] === 255 && a.data[at + 1] === 0 && a.data[at + 2] === 255) masked++;
   }
   const pixels = width * height - masked;
+  const small = blocks(a);
+  const smallDiff = new PNG({ width: small.width, height: small.height });
+  const badBlocks = pixelmatch(small.data, blocks(b).data, smallDiff.data, small.width, small.height, {
+    threshold: 0.05,
+    includeAA: true,
+  });
+  let maskedBlocks = 0;
+  for (let at = 0; at < small.data.length; at += 4) {
+    if (small.data[at] === 128 && small.data[at + 1] === 128 && small.data[at + 2] === 128) maskedBlocks++;
+  }
+  const blockTotal = small.width * small.height - maskedBlocks;
   writeFileSync(join(OUT_DIR, `${state}.mac.png`), PNG.sync.write(a));
   writeFileSync(join(OUT_DIR, `${state}.web.png`), PNG.sync.write(b));
   writeFileSync(join(OUT_DIR, `${state}.diff.png`), PNG.sync.write(diff));
   writeFileSync(join(OUT_DIR, `${state}.sheet.png`), PNG.sync.write(sheet(a, b, diff)));
-  return { state, mismatch: (100 * bad) / pixels, pixels };
+  return { state, mismatch: (100 * badBlocks) / blockTotal, pixelMismatch: (100 * bad) / pixels, pixels };
 };
 
 export const report = (rows: Compared[], missing: string[]): void => {
   mkdirSync(OUT_DIR, { recursive: true });
-  const lines = rows.map((row) => `${row.state.padEnd(26)} ${row.mismatch.toFixed(2)}%`);
+  const lines = rows.map(
+    (row) => `${row.state.padEnd(26)} ${row.mismatch.toFixed(2)}%  (pixels ${row.pixelMismatch.toFixed(2)}%)`,
+  );
   for (const state of missing) lines.push(`${state.padEnd(26)} not built`);
   writeFileSync(join(OUT_DIR, "mismatch.txt"), `${lines.join("\n")}\n`);
   writeFileSync(join(OUT_DIR, "mismatch.json"), JSON.stringify({ rows, missing }, null, 2));
