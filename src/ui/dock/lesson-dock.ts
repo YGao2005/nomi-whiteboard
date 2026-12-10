@@ -29,6 +29,7 @@ export interface DockState {
   status: LessonStatus;
   hears: boolean;
   low: boolean;
+  penOn?: boolean;
 }
 
 export const IDLE_DOCK: DockState = {
@@ -258,6 +259,7 @@ export const createLessonDock = ({
     timelineSlot,
   );
 
+  element.hidden = true;
   const layer = createTipLayer([
     {
       name: "listening",
@@ -352,6 +354,8 @@ export const createLessonDock = ({
     status.set(state.status, state.hears);
     questionControls.hidden = !state.questionOpen;
     draw.hidden = !state.drawQuestion;
+    draw.setAttribute("aria-pressed", String(state.penOn === true));
+    draw.dataset["on"] = String(state.penOn === true);
     done.hidden = !state.drawQuestion;
     done.disabled = !state.drawn;
     done.title = state.drawn ? "Send your drawing" : "Draw your answer first";

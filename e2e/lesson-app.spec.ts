@@ -52,12 +52,8 @@ test("the lesson menu pauses, and ends the lesson after a confirm", async ({ pag
   await page.goto(`${REPLAY}&autostart=1`);
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
   await page.getByRole("button", { name: "Lesson menu" }).click();
-  await expect(page.getByRole("menuitem")).toContainText([
-    "Pause",
-    "Stop speaking",
-    "Show tips again",
-    "End lesson",
-  ]);
+  const items = await page.getByRole("menuitem").allTextContents();
+  for (const name of ["Pause", "Speak aloud", "Show tips again", "End lesson"]) expect(items).toContain(name);
   await page.getByRole("menuitem", { name: "End lesson" }).click();
   await expect(page.getByRole("alertdialog", { name: "End this lesson?" })).toBeVisible();
   await page.getByRole("button", { name: "Keep going" }).click();
@@ -151,3 +147,111 @@ declare global {
     };
   }
 }
+
+test("with no invite the page opens on the start screen", async ({ page }) => {
+  await page.goto("/lesson.html");
+  await expect(page.getByRole("button", { name: "Start the lesson" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Start a lesson" })).toHaveCount(0);
+});
+
+test("after the start screen hands off an invite and a topic, the lesson card shows that topic", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("nomi.start", JSON.stringify({ mode: "invite", topic: "How tides work" }));
+    sessionStorage.setItem("nomi.invite", "test-code-0000000000");
+  });
+  await page.goto("/lesson.html?voice=none");
+  await expect(page.getByLabel("Topic")).toHaveValue("How tides work");
+  await expect(page.getByRole("button", { name: "Start lesson" })).toBeEnabled();
+});
+
+test("a hand-off with own keys says that this page needs an invite for now", async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("nomi.start", JSON.stringify({ mode: "keys", topic: "How tides work" }));
+    localStorage.setItem("nomi.key.anthropic", "sk-ant-test");
+    localStorage.setItem("nomi.key.tavus", "tavus-test");
+  });
+  await page.goto("/lesson.html?voice=none");
+  await expect(page.locator(".nomi-app-notice")).toContainText("own keys");
+  await expect(page.getByRole("button", { name: "Start lesson" })).toBeDisabled();
+});
+
+test("model failures are told in plain words", async () => {
+  const { describeModelFailure } = await import("../src/app/failure");
+  expect(describeModelFailure("HTTP 401: unauthorized", false)).toContain("invite code is not valid");
+  expect(describeModelFailure("HTTP 429: rate_limited", true)).toContain("daily limit");
+  expect(describeModelFailure("HTTP 502: provider_error", false)).toContain("not available");
+  expect(describeModelFailure("HTTP 403: demo_off", false)).toContain("switched off");
+  expect(describeModelFailure("Failed to fetch", false)).toContain("network");
+});
+
+test("a gateway failure shows a plain-words toast and the page does not break", async ({ page }) => {
+  await page.route("https://gw.test/demo/**", async (route) => {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    return route.fulfill({
+      status: 502,
+      headers: cors,
+      contentType: "application/json",
+      body: '{"error":"provider_error"}',
+    });
+  });
+  await page.goto(
+    "/lesson.html?gw=https%3A%2F%2Fgw.test%2Fdemo&voice=none&autostart=1#code=test-code-0000000000",
+  );
+  await expect(page.locator(".nomi-app-toast")).toContainText("not available right now", { timeout: 60_000 });
+});
+
+test("a pen answer: Draw turns the pen on, a mouse stroke lands on the slide, Done sends it as the answer", async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await page.goto("/lesson.html?replay=caching-draw&voice=none&autostart=1");
+  await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
+  const answers = ["Next to the reader", "The data changes", "Put a cache in front of the database"];
+  const deadline = Date.now() + 120_000;
+  for (let round = 0; Date.now() < deadline; round++) {
+    const state = await page.evaluate(() => {
+      const ctl = window.__app.controller as unknown as {
+        state: { drawQuestion: boolean; questionOpen: boolean; lane: string };
+      };
+      return { draw: ctl.state.drawQuestion, open: ctl.state.questionOpen && ctl.state.lane === "waiting" };
+    });
+    if (state.draw) break;
+    if (state.open) {
+      await page.evaluate(
+        (text) => {
+          (window.__app.controller as unknown as { answer: (t: string) => void }).answer(text);
+        },
+        answers[round % answers.length] ?? "",
+      );
+    }
+    await page.waitForTimeout(1000);
+  }
+  const draw = page.getByRole("button", { name: "Draw your answer" });
+  await expect(draw).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Send your drawing" })).toBeDisabled();
+  await page.waitForTimeout(1500);
+  await draw.click();
+  await expect(draw).toHaveAttribute("aria-pressed", "true");
+  const frame = await page.locator(".viewport iframe").boundingBox();
+  if (!frame) throw new Error("no board");
+  await page.mouse.move(frame.x + frame.width * 0.3, frame.y + frame.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width * 0.5, frame.y + frame.height * 0.4, { steps: 8 });
+  await page.mouse.move(frame.x + frame.width * 0.7, frame.y + frame.height * 0.6, { steps: 8 });
+  await page.mouse.up();
+  const done = page.getByRole("button", { name: "Send your drawing" });
+  await expect(done).toBeEnabled();
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
+  await done.click();
+  await page.getByRole("button", { name: "Transcript" }).click();
+  await expect(page.locator('[data-thread="transcript"] [data-who="person"]').last()).toContainText(
+    "Drew an answer",
+    { timeout: 15_000 },
+  );
+  await expect(draw).toBeHidden();
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pan");
+  expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);
+});

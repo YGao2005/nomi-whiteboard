@@ -1,4 +1,4 @@
-import type { BoardPage, Report, Size, Slide, ToHost, ToPage } from "./messages";
+import type { BoardPage, Report, Size, Slide, Stroke, ToHost, ToPage } from "./messages";
 
 export const BOARD_SIZE: Size = { w: 1280, h: 720 };
 export const FLOOR_PT = 11;
@@ -89,6 +89,11 @@ export class BoardHost {
   add(parts: string[]): void {
     if (this.slideId === null) throw new Error("no slide is loaded");
     this.post({ cmd: "add", id: this.slideId, parts });
+  }
+
+  addInk(strokes: Stroke[]): void {
+    if (this.slideId === null) throw new Error("no slide is loaded");
+    this.post({ cmd: "add", id: this.slideId, ink: strokes });
   }
 
   async show(step: number): Promise<Report> {

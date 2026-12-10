@@ -404,3 +404,8 @@
 .nomi-dock [hidden] {
   display: none !important;
 }
+
+.nomi-dock-draw[data-on="true"] {
+  background: var(--nomi-control-fill);
+  color: var(--nomi-text-primary);
+}
