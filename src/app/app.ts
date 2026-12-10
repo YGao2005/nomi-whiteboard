@@ -26,7 +26,7 @@ import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/doc
 import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
 import { createShell, type Shell } from "../ui/shell/shell";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
-import { tapFailures } from "./failure";
+import { tapFailures, withoutUpgrade } from "./failure";
 import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
@@ -428,7 +428,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       binding = bindLessonUi({
         controller: wired as unknown as LessonControllerLike,
         setDock: (state) => {
-          shell.setDock(state);
+          shell.setDock(withoutUpgrade(state));
         },
         speaking: () =>
           tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),
