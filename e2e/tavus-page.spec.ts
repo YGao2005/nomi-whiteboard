@@ -63,7 +63,7 @@ const prepare = async (page: Page) => {
     });
   });
   await page.addInitScript(() => {
-    const room = { sent: [] as unknown[], emit: (_: unknown) => undefined, left: false } as unknown as Room;
+    const room = { sent: [] as unknown[], emit: () => undefined, left: false } as unknown as Room;
     window.__room = room;
     (window as unknown as { __tavusDaily: unknown }).__tavusDaily = () =>
       Promise.resolve({
