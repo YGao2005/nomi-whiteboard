@@ -57,15 +57,19 @@ const start = async () => {
   await replay.run();
 };
 
-start().catch((error: unknown) => {
-  show({
-    state: "error",
-    slide: 0,
-    step: 0,
-    things: 0,
-    errors: 0,
-    failedChecks: 0,
-    problems: [],
-    message: error instanceof Error ? error.message : String(error),
+if (params.get("live") === "1") {
+  void import("./lesson/live").then(({ runLive }) => runLive(app, params));
+} else {
+  start().catch((error: unknown) => {
+    show({
+      state: "error",
+      slide: 0,
+      step: 0,
+      things: 0,
+      errors: 0,
+      failedChecks: 0,
+      problems: [],
+      message: error instanceof Error ? error.message : String(error),
+    });
   });
-});
+}
