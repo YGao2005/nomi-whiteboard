@@ -42,17 +42,36 @@ export class ManualClock implements Clock {
 
   run(limit = 5000): void {
     for (let ran = 0; ; ran++) {
-      this.tasks = this.tasks.filter((task) => task.live);
-      const next = this.tasks.reduce<Task | null>(
-        (best, task) =>
-          !best || task.at < best.at || (task.at === best.at && task.seq < best.seq) ? task : best,
-        null,
-      );
+      const next = this.next();
       if (!next) return;
       if (ran >= limit) throw new Error(`the clock ran ${String(limit)} tasks and is not done`);
-      next.live = false;
-      this.time = Math.max(this.time, next.at);
-      next.run();
+      this.fire(next);
     }
+  }
+
+  advance(ms: number, limit = 5000): void {
+    const until = this.time + ms;
+    for (let ran = 0; ; ran++) {
+      const next = this.next();
+      if (!next || next.at > until) break;
+      if (ran >= limit) throw new Error(`the clock ran ${String(limit)} tasks and is not done`);
+      this.fire(next);
+    }
+    this.time = Math.max(this.time, until);
+  }
+
+  private next(): Task | null {
+    this.tasks = this.tasks.filter((task) => task.live);
+    return this.tasks.reduce<Task | null>(
+      (best, task) =>
+        !best || task.at < best.at || (task.at === best.at && task.seq < best.seq) ? task : best,
+      null,
+    );
+  }
+
+  private fire(task: Task): void {
+    task.live = false;
+    this.time = Math.max(this.time, task.at);
+    task.run();
   }
 }
