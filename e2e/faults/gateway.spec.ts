@@ -113,7 +113,7 @@ test("a network cut after some of the stream is one stream error, and Try again 
   await learner.chip("Left");
   await expect(notice(page)).toContainText("Nomi could not answer", { timeout: 30_000 });
   expect((await learner.state()).lane).toBe("failed_model");
-  await expect(page.locator(".nomi-app-toast")).toContainText("No network connection");
+  await expect(page.locator(".nomi-app-toast")).toContainText("No internet connection");
   await notice(page).getByRole("button", { name: "Try again" }).click();
   await expect.poll(async () => (await learner.state()).lane, { timeout: 60_000 }).toBe("waiting");
   await learner.waitQuestion();

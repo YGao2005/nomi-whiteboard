@@ -58,7 +58,7 @@ test("a daily limit mid-lesson keeps the board and transcript and tells the rese
     page,
     refuse({ limit: "daily_limit", reset_at: resetAt.toISOString() }, { "retry-after": "10800" }),
   );
-  const message = `This demo link has used today's lessons. It resets at ${resetClock}.`;
+  const message = `Your invite has used today's lessons. You can start again at ${resetClock}.`;
   await expect(page.locator(".nomi-dock-notice")).toContainText(message, { timeout: 30_000 });
   await page.waitForTimeout(11_000);
   await expect(page.locator(".nomi-dock-notice")).toContainText(message);
@@ -81,7 +81,7 @@ test("a pool or budget limit without reset_at uses the Retry-After header", asyn
   await lessonThenRefusal(page, refuse({ limit: "promo_pool_limit" }, { "retry-after": "7200" }));
   const at = new Date(Date.now() + 7200_000);
   const clock = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  await expect(page.locator(".nomi-dock-notice")).toContainText(`It resets at ${clock}.`, {
+  await expect(page.locator(".nomi-dock-notice")).toContainText(`You can start again at ${clock}.`, {
     timeout: 30_000,
   });
 });
@@ -103,10 +103,12 @@ test("a limit on the first call leaves the reason on the page after the toast is
   });
   await page.goto("lesson.html?voice=none&topic=prices&gw=https://gateway.invalid/demo");
   await page.getByRole("button", { name: "Start lesson" }).click();
-  await expect(page.locator(".nomi-dock-notice")).toContainText("It resets at", { timeout: 30_000 });
+  await expect(page.locator(".nomi-dock-notice")).toContainText("You can start again at", {
+    timeout: 30_000,
+  });
   await endLesson(page);
   await page.waitForTimeout(11_000);
   await expect(page.locator(".nomi-app-card")).toContainText(
-    `This demo link has used today's lessons. It resets at ${resetClock}.`,
+    `Your invite has used today's lessons. You can start again at ${resetClock}.`,
   );
 });

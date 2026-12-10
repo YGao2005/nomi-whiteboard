@@ -8,16 +8,17 @@ const nextMidnightUtc = (now: Date): Date =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 
 export const demoLimitText = (resetAt?: number, now: Date = new Date()): string =>
-  `This demo link has used today's lessons. It resets at ${clock(resetAt === undefined ? nextMidnightUtc(now) : new Date(resetAt))}.`;
+  `Your invite has used today's lessons. You can start again at ${clock(resetAt === undefined ? nextMidnightUtc(now) : new Date(resetAt))}.`;
 
 export const describeModelFailure = (message: string, limit: boolean, resetAt?: number): string => {
-  if (limit) return `${demoLimitText(resetAt)} Or ask the person who shared the link.`;
+  if (limit) return `${demoLimitText(resetAt)} Or ask the person who sent your invite.`;
   const status = /HTTP (\d{3})/.exec(message)?.[1];
   if (status === "401") return "This invite code is not valid, or it has ended.";
   if (status === "403") return "The tutor is switched off for now.";
   if (status === "429") return "Too many requests right now. Wait a minute and try again.";
   if (status !== undefined) return "The tutor is not available right now. Try again in a minute.";
-  if (/failed to fetch|network|load failed/i.test(message)) return "No network connection to the tutor.";
+  if (/failed to fetch|network|load failed/i.test(message))
+    return "No internet connection. The lesson goes on when you are back online.";
   return "The tutor did not answer. Try again in a moment.";
 };
 

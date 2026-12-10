@@ -94,8 +94,8 @@ const gateway = ({ status, detail }: Problem): Explained => {
   if (status === 403 || status === 503) {
     return {
       kind: "off",
-      title: "The demo is switched off right now.",
-      fix: "Try again later, or use your own keys instead.",
+      title: "Nomi is not open right now.",
+      fix: "Try again later.",
     };
   }
   if (status === 429 || has(detail, "tavus_cap", "daily_limit", "rate_limited")) {
@@ -104,24 +104,26 @@ const gateway = ({ status, detail }: Problem): Explained => {
       title: has(detail, "tavus_cap")
         ? "The video minutes of this invite are used up."
         : "This invite has reached its limit for today.",
-      fix: "Try again tomorrow, ask for a new invite, or use your own keys.",
+      fix: "Try again tomorrow, or ask the person who sent your invite for a new one.",
     };
   }
   return {
     kind: "other",
-    title: "The demo server refused the request.",
-    fix: `It said: ${detail.slice(0, 160) || `status ${status.toString()}`}`,
+    title: "Nomi could not start the lesson.",
+    fix: `Try again in a minute. If it happens again, tell the person who sent your invite (error ${status.toString()}).`,
   };
 };
 
 export const explain = (problem: Problem): Explained => {
   if (problem.status === NETWORK) {
-    const name =
-      problem.provider === "tavus"
-        ? "Tavus"
-        : problem.provider === "anthropic"
-          ? "Anthropic"
-          : "the demo server";
+    if (problem.provider === "gateway") {
+      return {
+        kind: "network",
+        title: "Nomi cannot connect to the internet.",
+        fix: "Check that you are online, then try again. On a school or work network, ask the people who run it to allow this page.",
+      };
+    }
+    const name = problem.provider === "tavus" ? "Tavus" : "Anthropic";
     return {
       kind: "network",
       title: `Nomi cannot reach ${name}.`,

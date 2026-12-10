@@ -97,7 +97,7 @@ const PLAIN: {
   anthropic?: () => { status: number; json?: unknown };
   tavus?: () => { status: number; json?: unknown };
   gateway?: () => { status: number; json?: unknown };
-  abort?: "anthropic" | "tavus";
+  abort?: "anthropic" | "tavus" | "gateway";
   title: RegExp;
   fix: RegExp;
 }[] = [
@@ -193,7 +193,21 @@ const PLAIN: {
     keys: false,
     gateway: () => ({ status: 429, json: { error: "tavus_cap" } }),
     title: /video minutes of this invite are used up/,
-    fix: /own keys/,
+    fix: /person who sent your invite/,
+  },
+  {
+    name: "network down for the invite check",
+    keys: false,
+    abort: "gateway",
+    title: /cannot connect to the internet/,
+    fix: /Check that you are online/,
+  },
+  {
+    name: "invite check fails on the server",
+    keys: false,
+    gateway: () => ({ status: 500, json: { error: "provider_error" } }),
+    title: /could not start the lesson/,
+    fix: /error 500/,
   },
 ];
 
@@ -203,7 +217,9 @@ for (const item of PLAIN) {
     else await mock(page, ANTHROPIC, item.anthropic ?? okAnthropic);
     if (item.abort === "tavus") await page.route(TAVUS, (route) => route.abort());
     else await mock(page, TAVUS, item.tavus ?? okTavus);
-    await mock(page, GATEWAY, item.gateway ?? (() => ({ status: 200, json: { ai: true, tavus: true } })));
+    if (item.abort === "gateway") await page.route(GATEWAY, (route) => route.abort());
+    else
+      await mock(page, GATEWAY, item.gateway ?? (() => ({ status: 200, json: { ai: true, tavus: true } })));
     await open(page);
     if (item.keys) await pickKeys(page);
     else {
@@ -215,6 +231,7 @@ for (const item of PLAIN) {
     const alert = page.getByRole("alert");
     await expect(alert).toContainText(item.title);
     await expect(alert).toContainText(item.fix);
+    await expect(alert).not.toContainText(/demo|provider_error|\{/);
     await expect(page).toHaveURL(/start\.html/);
     expect(await page.evaluate(() => localStorage.getItem("nomi.key.anthropic"))).toBeNull();
   });
