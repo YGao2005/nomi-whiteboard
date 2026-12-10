@@ -55,7 +55,6 @@ test("a pen answer to a drawing question is sent as a lesson turn", async ({ pag
 });
 
 test("the board never goes blank while the tutor draws the next step", async ({ page }) => {
-  test.fail(true, "B22: slide content blinks out for about 130 ms when the next step starts");
   test.skip(!hasFfmpeg(), "needs ffmpeg to read the test video");
   const learner = new Learner(page);
   await learner.start("lesson.html?replay=caching-draw&voice=none&topic=caching");
