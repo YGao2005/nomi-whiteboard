@@ -4,7 +4,7 @@ import { LessonHost, type LessonHostDeps } from "../host";
 import { defaultMode, speeds } from "../rules";
 import type { ModelTransport } from "../transport";
 import type { Action, Effect, Event, FakeLearner, LessonStartWeb, Plan, PromptAssets } from "../types";
-import type { Slide } from "../../host/messages";
+import type { Slide, Stroke } from "../../host/messages";
 import type { Ears, LessonBoard, LessonSession, SlideStage, Speaker } from "./ports";
 import {
   chipItem,
@@ -459,6 +459,42 @@ export class LessonController {
     if (!this.running) return;
     this.batch(() => {
       this.send({ type: "drop_heard" });
+    });
+  }
+
+  typing(on: boolean): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.send({ type: "typing", on });
+    });
+  }
+
+  mute(on: boolean): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.send({ type: "mute", on });
+    });
+  }
+
+  alwaysListen(on: boolean): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.send({ type: "always_listen", on });
+    });
+  }
+
+  drew(strokes: Stroke[]): void {
+    if (!this.running || strokes.length === 0) return;
+    this.batch(() => {
+      this.send({ type: "drew", strokes });
+    });
+  }
+
+  circled(text: string): void {
+    const said = text.trim();
+    if (!this.running || said === "") return;
+    this.batch(() => {
+      this.send({ type: "circled", text: said });
     });
   }
 

@@ -4,7 +4,7 @@ Board.kit = (() => {
   const TAG_PAD = 40;
   const STROKE_WIDTH = 8.33;
 
-  const newRecord = () => ({ assets: new Map(), icons: 0, images: 0, labels: [], parts: [], misses: [], view3d: null, views: [], cutTags: 0, noWebgl: false });
+  const newRecord = () => ({ assets: new Map(), icons: 0, images: 0, labels: [], parts: [], misses: [], pictureMisses: [], partMisses: [], view3d: null, views: [], cutTags: 0, noWebgl: false });
 
   const mapper = (g) => {
     const m = g.getTransform();
@@ -92,8 +92,37 @@ Board.kit = (() => {
     return box;
   };
 
-  const image = (g, name, cx, cy, h) => {
-    const found = assets.find("image", name);
+  const image = (g, name, cx, cy, h) => put(g, assets.find("image", name), name, cx, cy, h);
+
+  const PLACEHOLDER = { ratio: 4 / 3, ink: "#8a93a6", line: 3 };
+
+  const placeholder = (g, what, cx, cy, h) => {
+    const w = h * PLACEHOLDER.ratio, x0 = cx - w / 2, y0 = cy - h / 2;
+    const box = { x: x0, y: y0, w, h, at: () => [cx, cy] };
+    if (g == null) return box;
+    if (run.mode === "record") run.rec.pictureMisses.push(String(what));
+    else {
+      const frame = new Path2D(`M${x0} ${y0}h${w}v${h}h${-w}z`);
+      g.save();
+      g.strokeStyle = PLACEHOLDER.ink;
+      g.lineWidth = PLACEHOLDER.line;
+      g.lineJoin = "round";
+      if (g.strokeShape) g.strokeShape(frame, 2 * (w + h)); else g.stroke(frame);
+      g.restore();
+    }
+    tag(g, `picture missing: ${String(what).slice(0, 60)}`, [cx, cy], { color: PLACEHOLDER.ink });
+    return box;
+  };
+
+  const picture = (g, what, parts, cx, cy, h) => {
+    const name = assets.webName(what);
+    const found = assets.find("image", name, Array.isArray(parts) ? parts.map(String) : []);
+    if (found.miss && (run.mode !== "record" || assets.gone(name))) return placeholder(g, what, cx, cy, h);
+    if (found.miss) found.miss.message = `no picture "${what}"`;
+    return put(g, found, what, cx, cy, h);
+  };
+
+  const put = (g, found, name, cx, cy, h) => {
     if (found.miss) {
       miss(found);
       return { x: cx, y: cy, w: 0, h: 0, at: () => [cx, cy] };
@@ -104,8 +133,11 @@ Board.kit = (() => {
       x: x0, y: y0, w, h,
       at: (part) => {
         const p = parts.find((q) => q.name === part);
-        if (!p) throw new Error(`"${name}" has no part "${part}"; parts: ${parts.map((q) => q.name).join(", ")}`);
-        return [x0 + p.at[0] * w, y0 + p.at[1] * h];
+        if (p) return [x0 + p.at[0] * w, y0 + p.at[1] * h];
+        const message = `"${name}" has no part "${part}"; parts: ${parts.map((q) => q.name).join(", ")}`;
+        if (!(item.absent || []).includes(part)) throw new Error(message);
+        if (run.mode === "record") run.rec.partMisses.push(message);
+        return [cx, cy];
       },
     };
     if (g == null) return placed;
@@ -142,6 +174,7 @@ Board.kit = (() => {
     head: beating(head),
     icon: beating(icon),
     image: beating(image),
+    picture: beating(picture),
     ball: beating(scene3d.made.ball),
     rod: beating(scene3d.made.rod),
     path: beating(scene3d.made.path),

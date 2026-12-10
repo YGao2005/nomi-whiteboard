@@ -12,7 +12,7 @@ use crate::json::{parse, write};
 use crate::out::{Chat, Out};
 use crate::prompt::{topic_of, Assets, Canvas, Gates};
 
-const PROMPT_VERSION: u32 = 12;
+const PROMPT_VERSION: u32 = 16;
 
 #[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -340,6 +340,7 @@ impl Lesson {
     fn call(&mut self, turn: TurnId, brief: &Brief, now: Millis, out: &mut Vec<Out>) {
         let (seen, focus) = self.view;
         let view = agent_view(&self.board, seen, focus);
+        self.plays.begin(turn);
         let did = std::mem::take(&mut self.did);
         if self.state.turn.as_ref().is_none_or(|t| t.id != turn) {
             self.early.insert(turn, did.clone());
@@ -361,6 +362,7 @@ impl Lesson {
                 .map(Canvas::pack_ids)
                 .unwrap_or_default(),
             open: self.state.memory.open_slide(&self.state.touched),
+            last: self.state.memory.last_slide(),
         };
         let chat = match self.chat(&request) {
             Ok(chat) => chat,

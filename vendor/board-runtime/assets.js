@@ -1,5 +1,6 @@
 Board.assets = (() => {
-  const state = { base: "", packs: new Map(), files: new Map(), pool: { icon: [], image: [] }, byName: { icon: new Map(), image: new Map() } };
+  const state = { base: "", packs: new Map(), files: new Map(), pool: { icon: [], image: [] }, byName: { icon: new Map(), image: new Map() }, listed: [], web: new Map(), fresh: new Set(), gone: new Set() };
+  const WEB_SLUG_CHARS = 40;
 
   class AssetError extends Error {}
 
@@ -32,17 +33,56 @@ Board.assets = (() => {
     return state.packs.get(key);
   };
 
-  const use = async (keys) => {
-    const loaded = await Promise.all(keys.map((key) => load(key).catch(() => null)));
+  const index = () => {
     state.pool = { icon: [], image: [] };
     state.byName = { icon: new Map(), image: new Map() };
-    for (const pack of loaded.filter(Boolean)) {
+    for (const pack of [...state.listed, ...state.web.values()]) {
       for (const item of pack.items) {
         state.pool[item.kind].push(item);
         if (!state.byName[item.kind].has(item.name)) state.byName[item.kind].set(item.name, item);
       }
     }
+  };
+
+  const use = async (keys) => {
+    const loaded = await Promise.all(keys.map((key) => load(key).catch(() => null)));
+    state.listed = loaded.filter(Boolean);
+    state.web.clear();
+    state.fresh.clear();
+    state.gone.clear();
+    index();
     return keys.filter((key, i) => !loaded[i]);
+  };
+
+  const fnv = (text) => {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+    return h.toString(16).padStart(8, "0").slice(0, 4);
+  };
+
+  const webName = (what) => {
+    const words = String(what).toLowerCase().match(/[a-z0-9]+/g) || [];
+    const full = words.join("-");
+    if (!full) return "web-none";
+    if (full.length <= WEB_SLUG_CHARS) return `web-${full}`;
+    return `web-${full.slice(0, WEB_SLUG_CHARS).replace(/-$/, "")}-${fnv(full)}`;
+  };
+
+  const webKey = (name) => `${name}@1`;
+
+  const loadWeb = async (names) => {
+    await Promise.all([...new Set(names)].map(async (name) => {
+      state.fresh.add(name);
+      try {
+        const pack = build(webKey(name), await getJson(`${state.base}${webKey(name)}/pack.json`));
+        state.web.set(name, pack);
+        state.gone.delete(name);
+      } catch (error) {
+        state.web.delete(name);
+        state.gone.add(name);
+      }
+    }));
+    index();
   };
 
   const score = (words, item) => {
@@ -67,10 +107,14 @@ Board.assets = (() => {
     .slice(0, 5)
     .map((entry) => entry.name);
 
-  const find = (kind, query) => {
+  const knows = (item, part) => (item.parts || []).some((p) => p.name === part) || (item.absent || []).includes(part);
+
+  const find = (kind, query, need) => {
     const words = tokens(query), joined = words.join("-");
     const exact = state.byName[kind].get(joined) || state.byName[kind].get(String(query));
+    if (need && exact && !state.fresh.has(query) && need.some((part) => !knows(exact, part))) return { miss: { message: `no parts yet for picture "${query}"`, near: [], web: query } };
     if (exact) return { item: exact };
+    if (need) return { miss: { message: `no picture "${query}"`, near: [], web: query } };
     if (kind === "icon") {
       let best = null, top = 0;
       for (const item of state.pool.icon) {
@@ -103,5 +147,11 @@ Board.assets = (() => {
   const setBase = (base) => { state.base = base; };
   const file = (item) => state.files.get(item.id);
 
-  return { AssetError, setBase, use, find, fetchFiles, file };
+  const freshen = () => {
+    state.fresh.clear();
+    state.gone.clear();
+  };
+  const gone = (name) => state.gone.has(name);
+
+  return { AssetError, setBase, use, find, fetchFiles, file, webName, loadWeb, freshen, gone };
 })();
