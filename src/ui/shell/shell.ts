@@ -43,7 +43,13 @@ export interface Shell {
   setChrome: (state: Partial<ChromeState>) => void;
   toolbar: Toolbar | null;
   properties: Properties | null;
-  slots: { top: HTMLElement; dock: HTMLElement; center: HTMLElement; right: HTMLElement };
+  slots: {
+    top: HTMLElement;
+    topRight: HTMLElement;
+    dock: HTMLElement;
+    center: HTMLElement;
+    right: HTMLElement;
+  };
   destroy: () => void;
 }
 
@@ -81,6 +87,7 @@ export const createShell = ({
   const toolbar: Toolbar | null = chrome ? createToolbar(chrome.onTool) : null;
   const properties: Properties | null = chrome ? createProperties(chrome) : null;
   const top = el("div", { class: "nomi-shell-top" });
+  const topRight = el("div", { class: "nomi-shell-top-right" });
   const dockSlot = el("div", { class: "nomi-shell-dock" });
   const center = el("div", { class: "nomi-shell-center" });
   const right = el("div", { class: "nomi-shell-right" });
@@ -114,6 +121,7 @@ export const createShell = ({
     "div",
     { class: "nomi-shell-controls" },
     top,
+    topRight,
     menu ? el("div", { class: "nomi-shell-menu" }, menu.element) : null,
     toolbar ? el("div", { class: "nomi-shell-toolbar" }, toolbar.element) : null,
     properties ? el("div", { class: "nomi-shell-properties" }, properties.element) : null,
@@ -195,7 +203,7 @@ export const createShell = ({
     },
     toolbar,
     properties,
-    slots: { top, dock: dockSlot, center, right },
+    slots: { top, topRight, dock: dockSlot, center, right },
     destroy: () => {
       panel.destroy();
       dock.destroy();
