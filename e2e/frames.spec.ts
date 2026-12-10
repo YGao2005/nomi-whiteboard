@@ -52,7 +52,8 @@ test("a replay piles frames in a row, and a scrub makes an earlier frame live ag
   );
   await page.waitForTimeout(700);
   const after = await view(page);
-  expect(after.x).toBeGreaterThan(before.x);
+  expect(after.zoom).toBeGreaterThan(before.zoom);
+  expect(after.x).toBeLessThan(before.x);
   expect(
     await page.evaluate(() => (window as unknown as { nomiFrames: { live: string } }).nomiFrames.live),
   ).toBe("slide-1");

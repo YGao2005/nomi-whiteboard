@@ -146,7 +146,7 @@ export class SlideFrames {
 
   async snapshotLive(): Promise<void> {
     if (this.liveId === null) return;
-    await this.freezeLive(null, this.box(this.liveId));
+    await this.freezeLive(null, null);
   }
 
   private async freezeLive(next: string | null, nextBox: FrameBox | null): Promise<void> {
