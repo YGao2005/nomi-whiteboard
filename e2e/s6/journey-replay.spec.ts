@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+import { Learner, browserArgs } from "./learner";
+import { record } from "./kit";
+
+test.use({ viewport: { width: 1280, height: 800 }, launchOptions: { args: browserArgs } });
+
+const url = "/lesson.html?replay=caching-draw&voice=none&topic=caching";
+
+test("a learner starts, takes a hint, answers by typing, pans, zooms, reads the transcript, mutes and ends", async ({
+  page,
+}, info) => {
+  const rec = record(page, info);
+  const learner = new Learner(page);
+  await learner.start(url);
+  await expect(learner.caption).toContainText("Guess first", { timeout: 60_000 });
+  await learner.waitQuestion();
+  await rec.shot("first-question");
+
+  await learner.hint();
+  await expect(learner.caption).not.toContainText("Guess first", { timeout: 15_000 });
+  await rec.shot("hint");
+
+  await learner.type("Put a cache in front of the database");
+  await expect(learner.caption).toContainText("go wrong", { timeout: 30_000 });
+  await rec.shot("typed-answer");
+
+  const before = await learner.view();
+  await learner.wheelPan(0, 200);
+  await expect.poll(async () => (await learner.view()).y).not.toBe(before.y);
+  await expect(page.getByText("Free")).toBeVisible();
+  await rec.shot("panned");
+
+  const zoomed = await learner.view();
+  await learner.pinchZoom(-300);
+  await expect.poll(async () => (await learner.view()).zoom).toBeGreaterThan(zoomed.zoom);
+  await rec.shot("zoomed");
+
+  await learner.transcript();
+  await expect(page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]')).toContainText(
+    "Put a cache in front of the database",
+  );
+  await rec.shot("transcript");
+
+  await learner.mute();
+  await expect(page.locator(".nomi-status-pill")).toContainText("Muted");
+  await rec.shot("muted");
+
+  await learner.endLesson();
+  await expect(page.getByRole("heading", { name: "Lesson ended" })).toBeVisible();
+  await rec.shot("ended");
+  expect(rec.errors.filter((e) => !/three\.js|deprecated/i.test(e))).toEqual([]);
+});
