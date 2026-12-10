@@ -1,0 +1,703 @@
+import type { Clock } from "../clock";
+import { LessonHost, type LessonHostDeps } from "../host";
+import { defaultMode, speeds } from "../rules";
+import type { ModelTransport } from "../transport";
+import type { Action, Effect, Event, FakeLearner, LessonStartWeb, Plan, PromptAssets } from "../types";
+import type { LessonBoard, LessonSession, SlideStage } from "./ports";
+import {
+  chipItem,
+  controlEvent,
+  type Chip,
+  type ChipItem,
+  type ChipKind,
+  type ControlName,
+  type EndHow,
+  type KeyValue,
+  type LaneAction,
+  LANE_EVENTS,
+  laneHeld,
+  lanePlaying,
+  laneWorking,
+  type LessonKey,
+  type LessonKind,
+  type LessonLane,
+  LessonPrefs,
+  type LessonStep,
+  memoryStore,
+  type MoreTime,
+  notice,
+  type Notice,
+  type NoticeAction,
+  readSnapshot,
+  stepOf,
+  isHelp,
+  type Words,
+} from "./rules";
+import { LessonTimers } from "./timers";
+import { words as wordCount } from "./text";
+
+export const CHIP_FADE_MS = 3000;
+export const NOTE_FADE_MS = 5000;
+
+export interface LessonLine {
+  id: string;
+  who: "nomi" | "person";
+  text: string;
+  cut?: boolean;
+}
+
+export interface LessonFrame {
+  id: string;
+  n: number;
+  title: string;
+  stopped: boolean;
+}
+
+export interface LessonOutcome {
+  how: EndHow;
+  needsMoreTime: MoreTime[];
+  skipNext: string[];
+  skipped: string[];
+  xp: number;
+}
+
+interface Base {
+  kind: LessonKind | null;
+  concept: string;
+  stage: string;
+  lane: LessonLane;
+  caption: string | null;
+  said: number;
+  transcript: LessonLine[];
+  chips: ChipItem[];
+  xp: number;
+  words: Words;
+  captions: boolean;
+  listening: boolean;
+  heard: string;
+  options: string[];
+  drawQuestion: boolean;
+  drawn: boolean;
+  speed: number;
+  frames: LessonFrame[];
+  activeSlide: string | null;
+  questionOpen: boolean;
+  canUndoTurn: boolean;
+  low: boolean;
+  cue: string | null;
+  endedHow: EndHow | null;
+  skippedSteps: LessonStep[];
+  goalTitle: string | null;
+  touched: string[];
+}
+
+export interface LessonUi extends Base {
+  running: boolean;
+  step: LessonStep | null;
+  working: boolean;
+  playing: boolean;
+  captionShown: boolean;
+  notice: Notice | null;
+  composerPrompt: string;
+  following: boolean;
+  visibleTranscript: LessonLine[];
+}
+
+export interface LessonControllerOptions {
+  clock: Clock;
+  transport: ModelTransport;
+  prompt?: PromptAssets;
+  board: LessonBoard;
+  stage: SlideStage;
+  store?: KeyValue;
+  onEnded?: (outcome: LessonOutcome) => void;
+  onUpgrade?: () => void;
+  onFatal?: (error: Error) => void;
+  open?: (deps: LessonHostDeps) => LessonSession;
+}
+
+export interface LessonStartOptions {
+  kind: LessonKind;
+  concept: string;
+  conceptual: boolean;
+  plan?: Plan;
+  learner?: FakeLearner;
+  sessionId?: string;
+}
+
+const IGNORED = new Set([
+  "request",
+  "save_version",
+  "cancel_stream",
+  "start_timer",
+  "stop_timer",
+  "drop_unit",
+  "new_slide_at_end",
+  "log_hint",
+  "streak_day",
+  "listened",
+  "reopened",
+  "show_preview",
+  "apply_preview",
+  "drop_preview",
+  "observe",
+  "attempt_answer",
+  "save_resume",
+]);
+
+const blank = (words: Words, captions: boolean, speed: number): Base => ({
+  kind: null,
+  concept: "",
+  stage: "",
+  lane: "off",
+  caption: null,
+  said: 0,
+  transcript: [],
+  chips: [],
+  xp: 0,
+  words,
+  captions,
+  listening: false,
+  heard: "",
+  options: [],
+  drawQuestion: false,
+  drawn: false,
+  speed,
+  frames: [],
+  activeSlide: null,
+  questionOpen: false,
+  canUndoTurn: false,
+  low: false,
+  cue: null,
+  endedHow: null,
+  skippedSteps: [],
+  goalTitle: null,
+  touched: [],
+});
+
+const same = (a: unknown, b: unknown): boolean =>
+  Object.is(a, b) ||
+  (Array.isArray(a) &&
+    Array.isArray(b) &&
+    a.length === b.length &&
+    a.every((item, at) => Object.is(item, b[at])));
+
+const key = (turn: number, part: number | string): string => `${String(turn)}/${String(part)}`;
+
+const lineId = (turn: number, index: number): string => `t${String(turn)}-${String(index)}`;
+
+export class LessonController {
+  state: LessonUi;
+
+  private readonly prefs: LessonPrefs;
+  private readonly timers: LessonTimers;
+  private f: Base;
+  private session: LessonSession | null = null;
+  private outcome: { skipped: string[] } | null = null;
+  private readonly units = new Map<string, string>();
+  private readonly actions = new Map<string, string>();
+  private current: { turn: number; unit: number } | null = null;
+  private chipCount = 0;
+  private personCount = 0;
+  private attempts = 0;
+  private sent: string[] = [];
+  private unhandled: Record<string, number> = {};
+  private readonly listeners = new Set<() => void>();
+  private depth = 0;
+  private dirty = false;
+
+  constructor(private readonly options: LessonControllerOptions) {
+    this.prefs = new LessonPrefs(options.store ?? memoryStore());
+    this.timers = new LessonTimers(options.clock);
+    this.f = blank(this.prefs.words, this.prefs.captions, this.prefs.speed);
+    this.state = this.build();
+  }
+
+  get running(): boolean {
+    return this.f.kind !== null;
+  }
+
+  get live(): boolean {
+    return this.running && this.f.endedHow === null;
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  start(options: LessonStartOptions): boolean {
+    if (this.live) return false;
+    return this.batch(() => {
+      this.quit();
+      this.outcome = this.options.onEnded ? { skipped: [] } : null;
+      const goal = options.plan?.goal as { title?: unknown } | null | undefined;
+      this.set({
+        words: this.prefs.words,
+        kind: options.kind,
+        concept: options.concept,
+        goalTitle: typeof goal?.title === "string" ? goal.title : null,
+      });
+      const start: LessonStartWeb = {
+        kind: options.kind,
+        concept: options.concept,
+        conceptual: options.conceptual,
+        pace: this.pace,
+        learner: options.learner ?? {},
+        session_id: options.sessionId ?? crypto.randomUUID(),
+        webgl: this.options.stage.webgl,
+        ...(options.plan ? { plan: options.plan } : {}),
+      };
+      const session = (this.options.open ?? ((deps) => new LessonHost(deps)))(this.hostDeps());
+      this.session = session;
+      try {
+        session.start(start);
+      } catch (error) {
+        this.quit();
+        throw error;
+      }
+      this.setSpeed(this.prefs.speed);
+      this.options.board.following = defaultMode(options.kind, "setup") !== "free";
+      this.send({ type: "camera_gate", on: true });
+      return true;
+    });
+  }
+
+  quit(): void {
+    this.batch(() => {
+      this.timers.stopAll();
+      const session = this.session;
+      this.session = null;
+      session?.dispose();
+      this.units.clear();
+      this.actions.clear();
+      this.current = null;
+      this.outcome = null;
+      this.attempts = 0;
+      this.sent = [];
+      this.unhandled = {};
+      this.f = blank(this.f.words, this.f.captions, this.f.speed);
+      this.dirty = true;
+    });
+  }
+
+  submit(text: string): void {
+    const said = text.trim();
+    if (!this.running || !said) return;
+    this.batch(() => {
+      this.personSaid(said);
+      this.send({ type: "says", text: said });
+    });
+  }
+
+  answer(text: string): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.personSaid(text);
+      this.send({ type: "submit", answer: text, grade: null });
+    });
+  }
+
+  run(name: ControlName): void {
+    if (!this.running || (this.f.low && isHelp(name))) return;
+    this.batch(() => {
+      this.clearChips();
+      this.send(controlEvent(name));
+    });
+  }
+
+  lane(action: LaneAction): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.clearChips();
+      this.send({ type: LANE_EVENTS[action] });
+    });
+  }
+
+  tap(chip: ChipItem): void {
+    if (this.f.low && chip.help) return;
+    this.batch(() => {
+      this.set({ chips: this.f.chips.filter((item) => item.id !== chip.id) });
+      if (chip.action?.type === "send") {
+        this.clearChips();
+        if (chip.action.event.type === "continue") this.showMe();
+        this.send(chip.action.event);
+      } else if (chip.action?.type === "voice") {
+        this.choose("voice");
+      }
+    });
+  }
+
+  act(action: NoticeAction): void {
+    switch (action.type) {
+      case "lane":
+        this.lane(action.lane);
+        break;
+      case "chip":
+        this.tap(action.chip);
+        break;
+      case "speak":
+        this.choose("voice");
+        break;
+      case "upgrade":
+        this.options.onUpgrade?.();
+        break;
+    }
+  }
+
+  choose(next: Words): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.prefs.words = next;
+      if (next === this.f.words) return;
+      this.set({ words: next });
+      this.send({ type: "set_words", pace: this.pace });
+    });
+  }
+
+  setSpeed(value: number): void {
+    this.batch(() => {
+      const nearest = speeds().reduce<number | null>(
+        (best, speed) => (best === null || Math.abs(speed - value) < Math.abs(best - value) ? speed : best),
+        null,
+      );
+      const speed = nearest ?? 1;
+      this.prefs.speed = speed;
+      this.set({ speed });
+      this.send({ type: "speed", speed });
+    });
+  }
+
+  setCaptions(on: boolean): void {
+    this.prefs.captions = on;
+    this.batch(() => {
+      this.set({ captions: on });
+    });
+  }
+
+  key(name: LessonKey, editing: boolean): boolean {
+    if (!this.running) return false;
+    return this.batch(() => {
+      switch (name) {
+        case "escape":
+        case "stop":
+          if (!laneWorking(this.f.lane)) return false;
+          this.lane("stop");
+          return true;
+        case "playPause":
+          if (editing) return false;
+          if (laneHeld(this.f.lane)) this.lane("continue");
+          else this.run("pause");
+          return true;
+      }
+    });
+  }
+
+  network(online: boolean): void {
+    if (!this.running) return;
+    this.batch(() => {
+      if (online) {
+        this.set({
+          chips: this.f.chips.filter(
+            (item) => !(item.kind.type === "engine" && item.kind.chip.chip === "offline"),
+          ),
+        });
+      }
+      this.send({ type: online ? "online" : "offline" });
+    });
+  }
+
+  showMe(): void {
+    this.batch(() => {
+      this.options.board.following = true;
+    });
+  }
+
+  debugState(): Record<string, unknown> {
+    const { f } = this;
+    const shown = this.state.notice;
+    return {
+      running: this.running,
+      lane: f.lane,
+      working: this.state.working,
+      notice: shown?.text ?? null,
+      session: f.kind ?? "none",
+      stage: f.stage,
+      caption: f.caption,
+      transcript: f.transcript
+        .slice(-4)
+        .map((line) => `${line.who === "person" ? "you" : "nomi"}: ${line.text}`),
+      chips: f.chips.map((chip) => chip.text),
+      xp: f.xp,
+      mode: f.words,
+      captions: f.captions,
+      follow: this.state.following,
+      frames: f.frames.map((frame) => frame.id),
+      active: f.activeSlide,
+      listening: f.listening,
+      heard: f.heard,
+      question: f.questionOpen,
+      low: f.low,
+      helpOff: shown?.disabled ?? false,
+      options: f.options,
+      drawQuestion: f.drawQuestion,
+      drawn: f.drawn,
+      speed: f.speed,
+      touched: f.touched,
+      canUndoTurn: f.canUndoTurn,
+      timers: this.timers.pending,
+      events: this.sent,
+      attempts: this.attempts,
+      cue: f.cue,
+      unhandled: this.unhandled,
+    };
+  }
+
+  private get pace(): "speech" | "quiet" {
+    return this.f.words === "voice" ? "speech" : "quiet";
+  }
+
+  private hostDeps(): LessonHostDeps {
+    const { clock, transport, prompt, board, onFatal } = this.options;
+    return {
+      clock,
+      transport,
+      ...(prompt ? { prompt } : {}),
+      ...(onFatal ? { onFatal } : {}),
+      view: () => {
+        const { x, y, w, h } = board.view();
+        return { view: [x, y, w, h], focus: null };
+      },
+      onEffect: (effect) => {
+        this.batch(() => {
+          this.handle(effect);
+        });
+      },
+      onAction: (action) => {
+        this.received(action);
+      },
+      onBatch: () => {
+        this.batch(() => {
+          this.refresh();
+        });
+      },
+    };
+  }
+
+  private received(action: Action): void {
+    this.actions.set(key(action.turn, action.mark), action.json);
+  }
+
+  private send(event: Event): void {
+    if (!this.session) return;
+    this.sent = [...this.sent, JSON.stringify(event).slice(0, 60)].slice(-16);
+    this.session.send(event);
+  }
+
+  private handle(effect: Effect): void {
+    if (!this.session) return;
+    switch (effect.type) {
+      case "skipped": {
+        const stages = effect["stages"] as string[];
+        this.outcome?.skipped.push(...stages);
+        const steps = stages.map(stepOf).filter((step) => step !== null);
+        this.set({ skippedSteps: [...new Set([...this.f.skippedSteps, ...steps])] });
+        break;
+      }
+      case "ended":
+        this.ended(effect);
+        break;
+      case "narrate":
+        this.narrate(effect["turn"] as number, effect["unit"] as number, effect["text"] as string);
+        break;
+      case "frame":
+        this.send({ type: "camera_ready", unit: effect["unit"] });
+        break;
+      case "caption":
+        this.set({
+          caption: this.units.get(key(effect["turn"] as number, effect["unit"] as number)) ?? null,
+        });
+        break;
+      case "transcript":
+        this.fill(effect["turn"] as number, effect["said"] as string[], effect["cut"] as boolean);
+        break;
+      case "show_chip": {
+        const chip = effect["chip"] as { chip: string };
+        if (chip.chip !== "quiet_because") this.chip({ type: "engine", chip: effect["chip"] as Chip });
+        break;
+      }
+      case "emit_attempt":
+        this.attempts++;
+        break;
+      case "award_xp": {
+        const amount = effect["amount"] as number;
+        this.set({ xp: this.f.xp + amount });
+        this.chip({ type: "xp", amount });
+        break;
+      }
+      case "mark_stopped": {
+        const slide = effect["slide"] as string;
+        this.set({
+          frames: this.f.frames.map((frame) => (frame.id === slide ? { ...frame, stopped: true } : frame)),
+        });
+        break;
+      }
+      case "check_mode":
+        this.options.board.dim(
+          this.f.frames.map((frame) => frame.id).filter((id) => id !== this.f.activeSlide),
+          effect["on"] as boolean,
+        );
+        break;
+      case "undo_person":
+        this.options.board.undoPerson();
+        break;
+      default:
+        if (!IGNORED.has(effect.type)) this.unhandled[effect.type] = (this.unhandled[effect.type] ?? 0) + 1;
+    }
+  }
+
+  private ended(effect: Effect): void {
+    const how = effect["how"] as EndHow | "paused";
+    if (how === "paused") return;
+    this.set({ endedHow: how });
+    const outcome = this.outcome;
+    if (!outcome) return;
+    this.outcome = null;
+    this.options.onEnded?.({
+      how,
+      needsMoreTime: effect["needs_more_time"] as MoreTime[],
+      skipNext: effect["skip_next"] as string[],
+      skipped: outcome.skipped,
+      xp: this.f.xp,
+    });
+  }
+
+  private narrate(turn: number, unit: number, text: string): void {
+    const before = this.current;
+    if (before && before.turn === turn && before.unit !== unit) this.endUnit(before);
+    this.units.set(key(turn, unit), text);
+    this.current = { turn, unit };
+    this.dirty = true;
+    this.set({ caption: text, said: 0 });
+    if (this.f.words !== "voice") return;
+    this.send({ type: "pacer_reached", unit, word: wordCount(text) });
+  }
+
+  private endUnit(unit: { turn: number; unit: number }): void {
+    const id = lineId(unit.turn, unit.unit - 1);
+    const text = this.units.get(key(unit.turn, unit.unit));
+    if (text === undefined || this.f.transcript.some((line) => line.id === id)) return;
+    this.set({ transcript: [...this.f.transcript, { id, who: "nomi", text }] });
+  }
+
+  private fill(turn: number, said: string[], cut: boolean): void {
+    const prefix = `t${String(turn)}-`;
+    const at = this.f.transcript.findIndex((line) => line.id.startsWith(prefix));
+    const rest = this.f.transcript.filter((line) => !line.id.startsWith(prefix));
+    const lines = said.map((text, index): LessonLine => ({
+      id: lineId(turn, index),
+      who: "nomi",
+      text,
+      ...(cut && index === said.length - 1 ? { cut: true } : {}),
+    }));
+    rest.splice(Math.min(at < 0 ? rest.length : at, rest.length), 0, ...lines);
+    this.set({ transcript: rest });
+  }
+
+  private personSaid(text: string): void {
+    this.clearChips();
+    this.personCount++;
+    this.set({
+      transcript: [...this.f.transcript, { id: `p${String(this.personCount)}`, who: "person", text }],
+    });
+  }
+
+  private chip(kind: ChipKind): void {
+    const item = chipItem(++this.chipCount, kind);
+    const xp = kind.type === "xp";
+    this.set({
+      chips: [
+        ...this.f.chips.filter((old) => old.text !== item.text && !(old.kind.type === "xp" && xp)),
+        item,
+      ],
+    });
+    if (item.fades) {
+      this.timers.start(`chip/${String(item.id)}`, xp ? CHIP_FADE_MS : NOTE_FADE_MS, () => {
+        this.batch(() => {
+          this.set({ chips: this.f.chips.filter((old) => old.id !== item.id) });
+        });
+      });
+    }
+  }
+
+  private clearChips(): void {
+    this.set({ chips: this.f.chips.filter((item) => item.fades) });
+  }
+
+  private refresh(): void {
+    if (!this.session) return;
+    const snap = readSnapshot(this.session.snapshot());
+    const { open } = snap;
+    const drawQuestion = snap.lane === "waiting" && open?.format === "draw";
+    this.set({
+      lane: snap.lane,
+      stage: snap.stage,
+      questionOpen: open !== null,
+      canUndoTurn: snap.canUndoTurn,
+      touched: snap.touched,
+      options: snap.lane === "waiting" ? (open?.options ?? []) : [],
+      drawQuestion,
+      drawn: drawQuestion && this.options.board.drawnArea() !== null,
+      low: snap.low,
+    });
+  }
+
+  private set(patch: Partial<Base>): void {
+    const changed = (Object.keys(patch) as (keyof Base)[]).some((name) => !same(this.f[name], patch[name]));
+    if (!changed) return;
+    this.f = { ...this.f, ...patch };
+    this.dirty = true;
+  }
+
+  private batch<T>(run: () => T): T {
+    this.depth++;
+    try {
+      return run();
+    } finally {
+      if (--this.depth === 0) this.flush();
+    }
+  }
+
+  private flush(): void {
+    const following = this.options.board.following;
+    if (!this.dirty && following === this.state.following) return;
+    this.dirty = false;
+    this.state = this.build();
+    for (const listener of [...this.listeners]) listener();
+  }
+
+  private visibleTranscript(): LessonLine[] {
+    const { current } = this;
+    if (this.f.caption === null || !current) return this.f.transcript;
+    const hidden = lineId(current.turn, current.unit - 1);
+    return this.f.transcript.filter((line) => line.id !== hidden);
+  }
+
+  private build(): LessonUi {
+    const { f } = this;
+    return {
+      ...f,
+      running: f.kind !== null,
+      step: stepOf(f.stage),
+      working: laneWorking(f.lane),
+      playing: lanePlaying(f.lane),
+      captionShown: f.caption !== null && (f.words === "quiet" || f.captions),
+      notice: notice(f.lane, f.chips, null, f.low),
+      composerPrompt: f.listening ? "Listening… or type" : "Answer, or ask anything",
+      following: this.options.board.following,
+      visibleTranscript: this.visibleTranscript(),
+    };
+  }
+}
