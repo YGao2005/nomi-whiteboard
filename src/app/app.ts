@@ -9,9 +9,14 @@ import { RealClock, type Clock } from "../lesson/clock";
 import { LessonController, type LessonLine, type LessonOutcome } from "../lesson/controller/controller";
 import type { Speaker } from "../lesson/controller/ports";
 import { GatewayTransport } from "../lesson/gateway";
+import { facade } from "../lesson/brain";
 import { loadPromptAssets } from "../lesson/prompt";
 import { ReplayTransport, type ModelTransport } from "../lesson/transport";
 import type { Fixtures, PromptAssets } from "../lesson/types";
+import type { Need } from "../pictures/pack";
+import { Shelf } from "../pictures/shelf";
+import type { PictureSource } from "../pictures/source";
+import { WebPictures } from "../pictures/web-pictures";
 import { BrowserSpeaker } from "../tavus/browser-speaker";
 import { TavusCall } from "../tavus/call";
 import { realDaily, type DailyFactory } from "../tavus/daily";
@@ -39,6 +44,7 @@ export interface LessonAppOptions {
   voice: VoiceMode;
   replay?: Fixtures;
   transport?: ModelTransport;
+  pictures?: PictureSource;
   prompt?: PromptAssets;
   clock?: Clock;
   tavus?: {
@@ -78,6 +84,18 @@ const lineOf = (line: LessonLine) => ({
   text: line.text,
   ...(line.cut ? { cut: true } : {}),
 });
+
+const openPictures = async (source: PictureSource): Promise<WebPictures | undefined> => {
+  try {
+    return new WebPictures({
+      source,
+      shelf: await Shelf.open(),
+      needs: (action) => JSON.parse(facade().picture_needs(action)) as Need[],
+    });
+  } catch {
+    return undefined;
+  }
+};
 
 export const mountLesson = (options: LessonAppOptions): LessonApp => {
   const { root, code, gateway, topic } = options;
@@ -431,6 +449,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         stopped = failure;
         tell(failure.text);
       });
+      const pictures = options.pictures ? await openPictures(options.pictures) : undefined;
       say(options.voice === "tavus" ? "Starting the video call..." : "Starting the lesson...");
       await speakerFor();
       const wired = new LessonController({
@@ -441,6 +460,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         stage: canvas,
         ...(speaker ? { speaker } : {}),
         ...(ears ? { ears } : {}),
+        ...(pictures ? { pictures } : {}),
         onEnded: (outcome) => {
           void finish(outcome);
         },
