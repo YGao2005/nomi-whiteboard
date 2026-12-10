@@ -1,5 +1,5 @@
 import type { ModelSink, ModelTransport } from "./transport";
-import type { ModelCall } from "./types";
+import type { Chat, ModelCall } from "./types";
 import { MessagesSse } from "./sse";
 
 export interface GatewayOptions {
@@ -53,6 +53,33 @@ export class GatewayTransport implements ModelTransport {
       live = false;
       controller.abort();
     };
+  }
+
+  async complete(chat: Chat, signal: AbortSignal): Promise<string> {
+    const response = await this.send(`${this.url}/ai/chat`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${this.code}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        role: chat.role,
+        messages: [
+          { role: "system", content: chat.system },
+          { role: "user", content: chat.user },
+        ],
+      }),
+      signal,
+    });
+    if (!response.ok || !response.body) return "";
+    const reader = response.body.getReader();
+    const parser = new MessagesSse();
+    let text = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      const events = done ? parser.finish() : parser.push(value);
+      for (const event of events) {
+        if (event.kind === "delta") text += event.text;
+      }
+      if (done) return text;
+    }
   }
 
   private async run(

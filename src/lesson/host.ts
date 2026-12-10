@@ -4,6 +4,7 @@ import type { Clock } from "./clock";
 import type { ModelSink, ModelTransport } from "./transport";
 import type {
   Action,
+  Chat,
   Effect,
   Event,
   From,
@@ -14,12 +15,16 @@ import type {
   PersonDiff,
   PromptAssets,
   Pushed,
+  Repair,
+  Reported,
   SlideDrawn,
   Snapshot,
   Step,
   TapeAt,
   TapeSpot,
 } from "./types";
+
+const REPAIR_WAIT_MS = 12_000;
 
 export interface LessonHostDeps {
   clock: Clock;
@@ -43,6 +48,7 @@ export class LessonHost {
   private readonly queue: Task[] = [];
   private readonly aborts = new Map<number, () => void>();
   private readonly timers = new Map<string, () => void>();
+  private readonly repairs = new Set<AbortController>();
   private pumping = false;
   private dead = false;
   private seen = "";
@@ -72,7 +78,11 @@ export class LessonHost {
   }
 
   slideReport(slide: string, report: string): boolean {
-    return this.open().slide_report(slide, report);
+    const lesson = this.open();
+    const reported = JSON.parse(lesson.report(slide, report)) as Reported;
+    if (reported.out.length) this.enqueue("model", () => reported.out);
+    if (reported.repair) this.repair(reported.repair.ask, reported.repair.chat);
+    return reported.known;
   }
 
   answerDrawing(said: string, drawn: boolean): boolean {
@@ -102,10 +112,36 @@ export class LessonHost {
     this.queue.length = 0;
     for (const abort of this.aborts.values()) abort();
     this.aborts.clear();
+    for (const repair of this.repairs) repair.abort();
+    this.repairs.clear();
     for (const cancel of this.timers.values()) cancel();
     this.timers.clear();
     this.lesson?.free();
     this.lesson = null;
+  }
+
+  private repair(ask: Repair, chat: Chat): void {
+    const complete = this.deps.transport.complete?.bind(this.deps.transport);
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+    }, REPAIR_WAIT_MS);
+    this.repairs.add(controller);
+    const finish = (reply: string) => {
+      clearTimeout(timer);
+      this.repairs.delete(controller);
+      this.enqueue("model", () => {
+        if (!this.lesson) return [];
+        return JSON.parse(this.lesson.repaired(JSON.stringify(ask), reply)) as Out[];
+      });
+    };
+    if (!complete) {
+      finish("");
+      return;
+    }
+    complete(chat, controller.signal).then(finish, () => {
+      finish("");
+    });
   }
 
   private open(): Lesson {

@@ -12,6 +12,8 @@ export class Lesson {
     constructor(start: string);
     person_did(diff: string): void;
     push(turn: number, delta: string, now: number): string;
+    repaired(ask: string, reply: string): string;
+    report(slide: string, report: string): string;
     set_prompt(assets: string): void;
     set_view(view: string): void;
     slide_report(slide: string, report: string): boolean;
@@ -59,6 +61,8 @@ export interface InitOutput {
     readonly lesson_new: (a: number, b: number) => [number, number, number];
     readonly lesson_person_did: (a: number, b: number, c: number) => [number, number];
     readonly lesson_push: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly lesson_repaired: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly lesson_report: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly lesson_set_prompt: (a: number, b: number, c: number) => [number, number];
     readonly lesson_set_view: (a: number, b: number, c: number) => [number, number];
     readonly lesson_slide_report: (a: number, b: number, c: number, d: number, e: number) => number;
