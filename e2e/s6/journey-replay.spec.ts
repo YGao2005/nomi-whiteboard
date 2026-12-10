@@ -86,3 +86,13 @@ test("typing a question while the tutor is still writing interrupts it and gets 
   expect(lines).toBeGreaterThanOrEqual(2);
   expect(rec.errors.filter((e) => !/three\.js|deprecated/i.test(e))).toEqual([]);
 });
+
+test("M twice while the tutor is busy leaves the mic as it was", async ({ page }) => {
+  const learner = new Learner(page);
+  await learner.start(url.replace("voice=none", "voice=browser"));
+  await expect.poll(async () => (await learner.state()).lane, { timeout: 30_000 }).toBe("writing");
+  await learner.mute();
+  await learner.mute();
+  await learner.waitQuestion();
+  await expect(page.locator(".nomi-status-pill")).not.toContainText("Muted");
+});
