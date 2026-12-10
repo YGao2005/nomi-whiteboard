@@ -1,0 +1,41 @@
+.nomi-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--nomi-icon-m);
+  height: var(--nomi-icon-m);
+  color: inherit;
+}
+
+.nomi-icon[data-size="s"] {
+  width: var(--nomi-icon-s);
+  height: var(--nomi-icon-s);
+}
+
+.nomi-icon[data-size="l"] {
+  width: var(--nomi-icon-l);
+  height: var(--nomi-icon-l);
+}
+
+.nomi-icon[data-size="xl"] {
+  width: var(--nomi-icon-xl);
+  height: var(--nomi-icon-xl);
+}
+
+.nomi-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.nomi-icon svg [stroke] {
+  stroke-width: var(--nomi-icon-weight-xs);
+  vector-effect: non-scaling-stroke;
+}
+
+.nomi-icon[data-weight="s"] svg [stroke] {
+  stroke-width: var(--nomi-icon-weight-s);
+}
+
+.nomi-icon[data-weight="m"] svg [stroke] {
+  stroke-width: var(--nomi-icon-weight-m);
+}

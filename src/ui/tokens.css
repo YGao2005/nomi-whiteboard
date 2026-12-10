@@ -1,0 +1,288 @@
+@font-face {
+  font-family: "DM Sans";
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/DMSans-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DM Sans";
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/DMSans-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 300;
+  font-display: swap;
+  src: url("./fonts/Inter-Light.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/Inter-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/Inter-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/Inter-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/SourceSerif4-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/IBMPlexMono-Regular.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light;
+
+  --nomi-space-xxs: 4px;
+  --nomi-space-xs: 8px;
+  --nomi-space-s: 12px;
+  --nomi-space-m: 16px;
+  --nomi-space-l: 24px;
+  --nomi-space-xl: 36px;
+  --nomi-space-xxl: 48px;
+
+  --nomi-radius-xs: 4px;
+  --nomi-radius-s: 8px;
+  --nomi-radius-m: 12px;
+  --nomi-radius-l: 16px;
+  --nomi-radius-xl: 99px;
+
+  --nomi-stroke-light: 0.5px;
+  --nomi-stroke-heavy: 1px;
+  --nomi-stroke-extra: 2px;
+
+  --nomi-icon-s: 14px;
+  --nomi-icon-m: 16px;
+  --nomi-icon-l: 24px;
+  --nomi-icon-xl: 32px;
+  --nomi-icon-weight-xs: 1.1px;
+  --nomi-icon-weight-s: 1.5px;
+  --nomi-icon-weight-m: 2px;
+
+  --nomi-control-height: 28px;
+  --nomi-control-field-height: 32px;
+  --nomi-control-corner: 6px;
+  --nomi-control-search-height: 38px;
+  --nomi-control-large-height: 44px;
+  --nomi-control-large-corner: 10px;
+  --nomi-surface-corner: 10px;
+
+  --nomi-font-display: "DM Sans", system-ui, sans-serif;
+  --nomi-font-ui: "Inter", system-ui, sans-serif;
+  --nomi-font-serif: "Source Serif 4", Georgia, serif;
+  --nomi-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --nomi-type-h1: 600 24px/40px var(--nomi-font-display);
+  --nomi-track-h1: -0.36px;
+  --nomi-type-h2: 600 20px/32px var(--nomi-font-display);
+  --nomi-track-h2: -0.2px;
+  --nomi-type-h3: 500 16px/28px var(--nomi-font-display);
+  --nomi-track-h3: -0.08px;
+  --nomi-type-body: 400 14px/24px var(--nomi-font-ui);
+  --nomi-track-body: 0px;
+  --nomi-type-secondary-body: 400 12px/20px var(--nomi-font-ui);
+  --nomi-track-secondary-body: 0.06px;
+  --nomi-type-caption: 500 10px/16px var(--nomi-font-ui);
+  --nomi-track-caption: 0.1px;
+  --nomi-type-label: 500 10px/16px var(--nomi-font-ui);
+  --nomi-track-label: 0.6px;
+  --nomi-type-button: 500 10px/16px var(--nomi-font-ui);
+  --nomi-track-button: 0.05px;
+  --nomi-type-control: 500 13px/20.8px var(--nomi-font-ui);
+  --nomi-track-control: 0.05px;
+  --nomi-type-answer-serif: 400 15px/22px var(--nomi-font-serif);
+  --nomi-track-answer-serif: 0px;
+  --nomi-type-meta: 400 11px/16px var(--nomi-font-mono);
+  --nomi-track-meta: 0px;
+  --nomi-type-display-1: 300 32px/40px var(--nomi-font-ui);
+  --nomi-track-display-1: -0.32px;
+  --nomi-type-lede: 400 17px/25px var(--nomi-font-ui);
+  --nomi-track-lede: -0.1px;
+  --nomi-type-selected-body: 500 12px/20px var(--nomi-font-ui);
+  --nomi-track-selected-body: 0.06px;
+  --nomi-type-group-title: 600 12px/20px var(--nomi-font-ui);
+  --nomi-track-group-title: 0.06px;
+  --nomi-type-sidebar-section: 600 10px/16px var(--nomi-font-ui);
+  --nomi-track-sidebar-section: 0.8px;
+
+  --nomi-figma-primary: #f3f3f3;
+  --nomi-figma-secondary: #65645e;
+  --nomi-figma-black: #000000;
+  --nomi-figma-white: #ffffff;
+  --nomi-figma-tertiary: #a3a39e;
+  --nomi-figma-inactive-fill: #363531;
+  --nomi-figma-inactive-text: #7e7d79;
+  --nomi-figma-input-bg: #1b1b1b;
+  --nomi-figma-input-stroke: #2929291f;
+  --nomi-figma-accent: #26251e0f;
+  --nomi-figma-hovered: #26251e08;
+  --nomi-figma-selected-stroke: #65645e;
+  --nomi-figma-error: #b22e2e;
+  --nomi-figma-warning: #e6b22f;
+  --nomi-figma-success: #1c7409;
+  --nomi-figma-accent-blue: #506ca0;
+
+  --nomi-background: #ffffff;
+  --nomi-sidebar: #f7f7f7;
+  --nomi-surface: #ffffff;
+  --nomi-control-fill: #26251e0f;
+  --nomi-hover-fill: #26251e08;
+  --nomi-selected-fill: #26251e1f;
+  --nomi-divider: #26251e1a;
+  --nomi-control-edge: #65645e;
+  --nomi-field: #ffffff;
+  --nomi-field-edge: #2929291f;
+  --nomi-text-primary: #000000;
+  --nomi-text-secondary: #65645e;
+  --nomi-text-tertiary: #a3a39e;
+  --nomi-text-disabled: #7e7d79;
+  --nomi-primary-fill: #000000;
+  --nomi-on-primary: #f3f3f3;
+  --nomi-secondary-fill: #f3f3f3;
+  --nomi-disabled-fill: #26251e0f;
+  --nomi-success: #1c7409;
+  --nomi-warning: #e6b22f;
+  --nomi-error: #b22e2e;
+  --nomi-recording: #ff3b30;
+  --nomi-on-error: #f3f3f3;
+  --nomi-error-text: #b22e2e;
+  --nomi-link: #007aff;
+  --nomi-link-text: #0066cc;
+  --nomi-inactive-fill: #363531;
+  --nomi-settings-sidebar: #f7f7f7;
+  --nomi-switch-track: #26251e0f;
+  --nomi-scrim: #00000033;
+  --nomi-cite-mark: #e6b22f3d;
+
+  --nomi-shadow-panel: 0 25px 50px -12px rgb(0 0 0 / 25%), 0 12px 24px -8px rgb(0 0 0 / 15%);
+  --nomi-shadow-menu: 0 4px 10px 0 rgb(0 0 0 / 10%);
+  --nomi-shadow-card:
+    0 1px 2px 0 color-mix(in srgb, var(--nomi-text-primary) 5%, transparent),
+    0 12px 48px 0 color-mix(in srgb, var(--nomi-text-primary) 6%, transparent);
+  --nomi-shadow-dock: 0 4px 12px 0 rgb(0 0 0 / 10%);
+
+  --nomi-ease-arrive: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --nomi-ease-out: ease-out;
+  --nomi-ease-in-out: ease-in-out;
+  --nomi-ease-pop: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --nomi-duration-arrive: 600ms;
+  --nomi-duration-step: 70ms;
+  --nomi-duration-pop: 300ms;
+  --nomi-duration-fade: 120ms;
+  --nomi-duration-cut: 150ms;
+  --nomi-duration-panel: 180ms;
+  --nomi-duration-pulse: 900ms;
+  --nomi-pop-scale: 0.96;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --nomi-background: #212121;
+  --nomi-sidebar: #171717;
+  --nomi-surface: #262626;
+  --nomi-control-fill: #2f2f2f;
+  --nomi-hover-fill: #ffffff0f;
+  --nomi-selected-fill: #ffffff1f;
+  --nomi-divider: #ffffff14;
+  --nomi-control-edge: #ffffff40;
+  --nomi-field: #2f2f2f;
+  --nomi-field-edge: #ffffff1f;
+  --nomi-text-primary: #ececec;
+  --nomi-text-secondary: #a1a1a1;
+  --nomi-text-tertiary: #6b6b6b;
+  --nomi-text-disabled: #5a5a5a;
+  --nomi-primary-fill: #ececec;
+  --nomi-on-primary: #171717;
+  --nomi-secondary-fill: #2f2f2f;
+  --nomi-disabled-fill: #2a2a2a;
+  --nomi-success: #3fb950;
+  --nomi-error: #ff7b72;
+  --nomi-on-error: #171717;
+  --nomi-error-text: #ff7b72;
+  --nomi-link: #0a84ff;
+  --nomi-link-text: #4da3ff;
+  --nomi-inactive-fill: #6b6b6b;
+  --nomi-settings-sidebar: #1c1c1c;
+  --nomi-switch-track: #474747;
+  --nomi-scrim: #00000099;
+  --nomi-cite-mark: #e6b22f52;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --nomi-duration-arrive: 0ms;
+    --nomi-duration-pop: 0ms;
+    --nomi-duration-fade: 0ms;
+    --nomi-duration-cut: 0ms;
+    --nomi-duration-panel: 0ms;
+    --nomi-duration-pulse: 0ms;
+  }
+}
+
+.nomi-h1 {
+  font: var(--nomi-type-h1);
+  letter-spacing: var(--nomi-track-h1);
+}
+.nomi-h2 {
+  font: var(--nomi-type-h2);
+  letter-spacing: var(--nomi-track-h2);
+}
+.nomi-h3 {
+  font: var(--nomi-type-h3);
+  letter-spacing: var(--nomi-track-h3);
+}
+.nomi-body {
+  font: var(--nomi-type-body);
+  letter-spacing: var(--nomi-track-body);
+}
+.nomi-secondary-body {
+  font: var(--nomi-type-secondary-body);
+  letter-spacing: var(--nomi-track-secondary-body);
+}
+.nomi-caption {
+  font: var(--nomi-type-caption);
+  letter-spacing: var(--nomi-track-caption);
+}
+.nomi-label {
+  font: var(--nomi-type-label);
+  letter-spacing: var(--nomi-track-label);
+  text-transform: uppercase;
+}
+.nomi-button-text {
+  font: var(--nomi-type-button);
+  letter-spacing: var(--nomi-track-button);
+}
+.nomi-control {
+  font: var(--nomi-type-control);
+  letter-spacing: var(--nomi-track-control);
+}
+.nomi-answer-serif {
+  font: var(--nomi-type-answer-serif);
+  letter-spacing: var(--nomi-track-answer-serif);
+}
+.nomi-meta {
+  font: var(--nomi-type-meta);
+  letter-spacing: var(--nomi-track-meta);
+}
+.nomi-display-1 {
+  font: var(--nomi-type-display-1);
+  letter-spacing: var(--nomi-track-display-1);
+}
