@@ -157,12 +157,9 @@ for (const [name, code] of Object.entries(BAD_SLIDES)) {
     expect(problems()).toEqual([]);
   });
 
-  test.fail(
-    `a slide that ${name} is mended by one repair call (wb-ui: tapFailures in app/failure.ts drops transport.complete)`,
-    async ({ page }) => {
-      const gw = await gateway(page, [ok(slideReply(code))]);
-      await midLesson(page);
-      await expect.poll(() => gw.roles.filter((role) => role === "fast").length).toBe(1);
-    },
-  );
+  test(`a slide that ${name} is mended by one repair call`, async ({ page }) => {
+    const gw = await gateway(page, [ok(slideReply(code))]);
+    await midLesson(page);
+    await expect.poll(() => gw.roles.filter((role) => role === "fast").length).toBe(1);
+  });
 }
