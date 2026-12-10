@@ -8,3 +8,4 @@ target
 .env.*
 .tools
 packages/lesson-wasm/nomi-core
+.target-wasm

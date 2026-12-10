@@ -1,7 +1,6 @@
-Copied one time from the Nomi repository, main at df57cc488.
-Last commit that touched the copied paths: 3a85a605ca1fa50a40d599ca2b85cd195bedb0a9
+Synced from the Nomi repository, main at 68fc7fc52, by scripts/sync-core.sh.
 
 vendor/board-runtime/  from apps/board-runtime/ (without test/)
-vendor/packs/          from packs/ (anatomy@2, health-icons@3, tabler@2)
+vendor/packs/          from packs/ (anatomy@2, health-icons@3, tabler@2), not changed by this sync
 vendor/schemas/        from schemas/board-canvas/ (the contract files)
-vendor/prompts/board-lesson/v12.md  from prompts/board-lesson/v12.md, Nomi main at 876945ca4 (last change 3a85a605c, the same commit as the copies above). The web lesson uses v12: v13 needs web pictures.
+vendor/prompts/board-lesson/v16.md  from prompts/board-lesson/v16.md. The web lesson uses v16 (it has K.picture; the gateway serves pictures at /demo/ai/picture).

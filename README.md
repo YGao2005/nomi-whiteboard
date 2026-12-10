@@ -52,6 +52,17 @@ NOMI_CORE=~/Nomi/core pnpm build:wasm
 - Live run from a port the gateway does not allow: `GATEWAY_URL=<gateway> node scripts/gateway-proxy.ts`, then `?gw=http://127.0.0.1:4298/demo`.
 - `?fakemic=1` feeds `public/voices/*.wav` to the Tavus call as the learner (`window.__voice.play("voices/answer.wav")`).
 
+## Sync from Nomi
+
+One sync brings the Nomi core, the board runtime, the prompt and the fixtures to the commit named in `vendor/SOURCE` and `packages/lesson-wasm/SOURCE`.
+
+```sh
+NOMI=~/Nomi PROMPT_VERSION=16 sh scripts/sync-core.sh
+NOMI_CORE=~/Nomi/core pnpm build:wasm
+```
+
+`scripts/sync-core.sh` copies `apps/board-runtime`, the contract files of `schemas/board-canvas`, the prompt, the shared fixtures and the report fixture. Then rebuild the wasm and write the native logs again: the golden logs (`test/fixtures/golden/`) and `test/fixtures/prompt-native.json` come from a throwaway native test in a scratch copy of Nomi (see `packages/lesson-wasm/SOURCE`). Run `pnpm exec playwright test e2e/lesson-*.spec.ts` after it: the TypeScript host must still equal the native logs.
+
 ## Layout
 
 - `src/`: the browser code (TypeScript, strict).
