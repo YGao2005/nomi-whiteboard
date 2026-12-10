@@ -2,17 +2,16 @@ import type { ModelSink, ModelTransport } from "../lesson/transport";
 import type { ModelCall } from "../lesson/types";
 import type { DockState } from "../ui/dock/lesson-dock";
 
-const resetTime = (now: Date): string =>
-  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+const clock = (at: Date): string => at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-export const demoLimitText = (now: Date = new Date()): string =>
-  `Today's demo lessons are used up. They reset at ${resetTime(now)}.`;
+const nextMidnightUtc = (now: Date): Date =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 
-export const describeModelFailure = (message: string, limit: boolean): string => {
-  if (limit) return `${demoLimitText()} Or ask the person who shared the link.`;
+export const demoLimitText = (resetAt?: number, now: Date = new Date()): string =>
+  `This demo link has used today's lessons. It resets at ${clock(resetAt === undefined ? nextMidnightUtc(now) : new Date(resetAt))}.`;
+
+export const describeModelFailure = (message: string, limit: boolean, resetAt?: number): string => {
+  if (limit) return `${demoLimitText(resetAt)} Or ask the person who shared the link.`;
   const status = /HTTP (\d{3})/.exec(message)?.[1];
   if (status === "401") return "This invite code is not valid, or it has ended.";
   if (status === "403") return "The tutor is switched off for now.";
@@ -22,9 +21,16 @@ export const describeModelFailure = (message: string, limit: boolean): string =>
   return "The tutor did not answer. Try again in a moment.";
 };
 
+export interface ModelFailure {
+  text: string;
+  detail: string;
+  limit: boolean;
+  resetAt?: number;
+}
+
 export const tapFailures = (
   transport: ModelTransport,
-  onFailure: (text: string, message: string) => void,
+  onFailure: (failure: ModelFailure) => void,
 ): ModelTransport => ({
   open: (call: ModelCall, sink: ModelSink) =>
     transport.open(call, {
@@ -39,13 +45,18 @@ export const tapFailures = (
         sink.end();
       },
       fail: (error) => {
-        onFailure(describeModelFailure(error.message, error.limit), error.message);
+        onFailure({
+          text: describeModelFailure(error.message, error.limit, error.resetAt),
+          detail: error.message,
+          limit: error.limit,
+          ...(error.resetAt === undefined ? {} : { resetAt: error.resetAt }),
+        });
         sink.fail(error);
       },
     }),
 });
 
-export const withoutUpgrade = (state: DockState): DockState =>
+export const withoutUpgrade = (state: DockState, resetAt?: number): DockState =>
   state.notice?.button === "Upgrade"
-    ? { ...state, notice: { ...state.notice, text: demoLimitText(), button: null } }
+    ? { ...state, notice: { ...state.notice, text: demoLimitText(resetAt), button: null } }
     : state;
