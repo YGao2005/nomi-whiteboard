@@ -31,7 +31,7 @@ export interface LessonBoard {
   zoom(): number;
   following: boolean;
   slideArea(slides: string[]): Area | null;
-  placeSlide(id: string, n: number, title: string): void;
+  placeSlide(id: string, n: number, title: string, under?: string): void;
   run(move: Move): Promise<void>;
   showCue(cue: Cue | null): void;
   ring(area: Area, ms: number, muted: boolean): void;

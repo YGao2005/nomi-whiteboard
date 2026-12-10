@@ -39,6 +39,7 @@ import {
   type Notice,
   type NoticeAction,
   readSnapshot,
+  type SideView,
   stepOf,
   isHelp,
   type Words,
@@ -65,6 +66,7 @@ export interface LessonFrame {
   n: number;
   title: string;
   stopped: boolean;
+  under: string | null;
 }
 
 export interface LessonOutcome {
@@ -79,6 +81,7 @@ interface Base {
   kind: LessonKind | null;
   concept: string;
   stage: string;
+  side: SideView | null;
   lane: LessonLane;
   caption: string | null;
   said: number;
@@ -131,6 +134,7 @@ export interface LessonControllerOptions {
   store?: KeyValue;
   pictures?: PicturePort;
   onEnded?: (outcome: LessonOutcome) => void;
+  onSketch?: () => void;
   onUpgrade?: () => void;
   onFatal?: (error: Error) => void;
   open?: (deps: LessonHostDeps) => LessonSession;
@@ -169,6 +173,7 @@ const blank = (words: Words, captions: boolean, speed: number): Base => ({
   kind: null,
   concept: "",
   stage: "",
+  side: null,
   lane: "off",
   caption: null,
   said: 0,
@@ -841,7 +846,8 @@ export class LessonController {
     const origin = board.slideArea([slide]);
     const report = this.slides?.reportOf(slide) ?? null;
     const found = report === null ? null : hit(ring, report);
-    if (!found && this.sketching) return false;
+    const sideFrame = this.f.frames.some((frame) => frame.id === slide && frame.under !== null);
+    if (!found && (this.sketching || sideFrame)) return false;
     if (!found) {
       if (origin) board.ring(inWorld(origin, boxOf(stroke.pts)), RING_MS, true);
       this.chip({ type: "circle_missed" });
@@ -892,16 +898,24 @@ export class LessonController {
   private canvasDraw(op: PlayOp, turn: number, mark: string): void {
     const at = this.f.frames.findIndex((frame) => frame.id === op.slide);
     const known = this.f.frames[at];
+    const under = this.f.side?.from ?? null;
     const frame: LessonFrame = known
       ? { ...known, title: op.title || known.title }
-      : { id: op.slide, n: this.f.frames.length + 1, title: op.title, stopped: false };
+      : {
+          id: op.slide,
+          n: this.f.frames.length + 1,
+          title: op.title,
+          stopped: false,
+          under: under !== null && under !== op.slide ? under : null,
+        };
     this.set({
       frames: known
         ? this.f.frames.map((item) => (item === known ? frame : item))
         : [...this.f.frames, frame],
       activeSlide: op.slide,
     });
-    if (!known || frame.title !== known.title) this.options.board.placeSlide(frame.id, frame.n, frame.title);
+    if (!known || frame.title !== known.title)
+      this.options.board.placeSlide(frame.id, frame.n, frame.title, frame.under ?? undefined);
     this.canvasMarks.set(key(turn, mark), { slide: op.slide, step: op.step });
     this.slides?.play(op, this.pictureWaits.get(key(turn, mark)));
     if (!known && this.camera.follow(op.slide)) this.setFollowing(true);
@@ -1106,9 +1120,12 @@ export class LessonController {
     const snap = readSnapshot(this.session.snapshot());
     const { open } = snap;
     const drawQuestion = snap.lane === "waiting" && open?.format === "draw";
+    const page = snap.side?.page === true && this.f.side?.n !== snap.side.n;
+    const back = snap.side === null ? (this.f.side?.from ?? null) : null;
     this.set({
       lane: snap.lane,
       stage: snap.stage,
+      side: snap.side,
       questionOpen: open !== null,
       canUndoTurn: snap.canUndoTurn,
       touched: snap.touched,
@@ -1117,6 +1134,17 @@ export class LessonController {
       drawn: drawQuestion && this.options.board.drawnArea() !== null,
       low: snap.low,
     });
+    if (page) {
+      this.blankPage("Side sketch");
+      this.options.onSketch?.();
+    }
+    if (back !== null) {
+      this.slides?.returnTo(back);
+      this.set({ activeSlide: back });
+      this.options.board.following = true;
+      const target = this.options.board.slideArea([back]);
+      if (target) this.camera.personMove(target, null);
+    }
   }
 
   private set(patch: Partial<Base>): void {
@@ -1150,16 +1178,26 @@ export class LessonController {
     return this.f.transcript.filter((line) => line.id !== hidden);
   }
 
+  private backChip(): ChipItem[] {
+    const side = this.f.side;
+    if (!side) return [];
+    const page = this.f.frames.find((frame) => frame.id === side.from);
+    const label = this.f.stage === "free" && page ? `Back to ${page.title}` : "Back to the lesson";
+    return [chipItem(0, { type: "back", label })];
+  }
+
   private build(): LessonUi {
     const { f } = this;
+    const chips = [...f.chips, ...this.backChip()];
     return {
       ...f,
+      chips,
       running: f.kind !== null,
       step: stepOf(f.stage),
       working: laneWorking(f.lane),
       playing: lanePlaying(f.lane),
       captionShown: f.caption !== null && (f.words === "quiet" || f.captions),
-      notice: notice(f.lane, f.chips, null, f.low),
+      notice: notice(f.lane, chips, null, f.low),
       canListen: this.canListen,
       composerPrompt: f.listening
         ? "Listening… or type"

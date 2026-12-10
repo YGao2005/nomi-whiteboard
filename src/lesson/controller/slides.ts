@@ -147,6 +147,13 @@ export class LessonSlides {
     });
   }
 
+  returnTo(slide: string): void {
+    if (!this.stored.has(slide)) return;
+    this.latest = slide;
+    this.picked = null;
+    this.display(slide);
+  }
+
   pick(slide: string): void {
     if (!this.stored.has(slide)) return;
     this.picked = slide === this.latest ? null : slide;

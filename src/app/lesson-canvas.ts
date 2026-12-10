@@ -6,6 +6,7 @@ import type { Cue, LessonBoard, SlideStage } from "../lesson/controller/ports";
 import type { Area, Move } from "../lesson/types";
 
 export const LABEL_H = 56;
+export const ROW_H = BOARD_SIZE.h + LABEL_H + SLOT_GAP / 2;
 const CUE_MARGIN = 12;
 const FIT_SHARE = 5 / 6;
 const GRID = 20;
@@ -15,7 +16,9 @@ interface Slot {
   id: string;
   n: number;
   title: string;
-  index: number;
+  x: number;
+  y: number;
+  side: boolean;
   label: HTMLElement;
   frame: HTMLElement;
   picture: HTMLImageElement | null;
@@ -144,7 +147,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   slideArea(slides: string[]): Area | null {
     const boxes = slides.flatMap((id) => {
       const slot = this.slots.get(id);
-      return slot ? [this.box(slot.index)] : [];
+      return slot ? [this.box(slot)] : [];
     });
     return boxes.reduce<Area | null>((all, box) => (all ? union(all, box) : box), null);
   }
@@ -160,10 +163,10 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     });
     this.viewport.world.append(card);
     this.title = card;
-    this.flyTo(this.box(0));
+    this.flyTo({ x: 0, y: 0, w: BOARD_SIZE.w, h: BOARD_SIZE.h });
   }
 
-  placeSlide(id: string, n: number, title: string): void {
+  placeSlide(id: string, n: number, title: string, under?: string): void {
     const known = this.slots.get(id);
     if (known) {
       known.n = n;
@@ -171,20 +174,31 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       known.label.textContent = `${n.toString()}. ${title}`;
       return;
     }
-    const index = this.slots.size;
+    const { x, y, side } = this.nextPlace(under);
     const label = document.createElement("div");
-    label.className = "slot-label";
+    label.className = side ? "slot-label slot-side" : "slot-label";
     label.textContent = `${n.toString()}. ${title}`;
-    label.style.left = `${(index * SLOT_W).toString()}px`;
+    Object.assign(label.style, { left: px(x), top: px(y) });
     const frame = document.createElement("div");
-    frame.className = "slot-frame";
+    frame.className = side ? "slot-frame slot-side" : "slot-frame";
     Object.assign(frame.style, {
-      left: `${(index * SLOT_W).toString()}px`,
-      width: `${BOARD_SIZE.w.toString()}px`,
-      height: `${BOARD_SIZE.h.toString()}px`,
+      left: px(x),
+      top: px(y),
+      width: px(BOARD_SIZE.w),
+      height: px(BOARD_SIZE.h),
     });
     this.viewport.world.append(label, frame);
-    this.slots.set(id, { id, n, title, index, label, frame, picture: null, strokes: [], sent: 0 });
+    this.slots.set(id, { id, n, title, x, y, side, label, frame, picture: null, strokes: [], sent: 0 });
+  }
+
+  private nextPlace(under?: string): { x: number; y: number; side: boolean } {
+    const from = under === undefined ? undefined : this.slots.get(under);
+    const all = [...this.slots.values()];
+    if (from) {
+      const below = all.filter((slot) => slot.x === from.x).map((slot) => slot.y);
+      return { x: from.x, y: Math.max(...below) + ROW_H, side: true };
+    }
+    return { x: all.filter((slot) => !slot.side).length * SLOT_W, y: 0, side: false };
   }
 
   run(move: Move): Promise<void> {
@@ -297,8 +311,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     const left = Math.min(...xs);
     const top = Math.min(...ys);
     return {
-      x: slot.index * SLOT_W + left,
-      y: top,
+      x: slot.x + left,
+      y: slot.y + top,
       w: Math.max(...xs) - left,
       h: Math.max(...ys) - top,
     };
@@ -315,11 +329,11 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.viewport.element.dataset["drag"] = on ? "pen" : "pan";
   }
 
-  private slidePoint(event: PointerEvent, index: number): [number, number] | null {
+  private slidePoint(event: PointerEvent, slot: Slot): [number, number] | null {
     const rect = this.viewport.element.getBoundingClientRect();
     const { x, y, zoom } = this.viewport.view;
-    const px = (event.clientX - rect.left - x) / zoom - index * SLOT_W;
-    const py = (event.clientY - rect.top - y) / zoom;
+    const px = (event.clientX - rect.left - x) / zoom - slot.x;
+    const py = (event.clientY - rect.top - y) / zoom - slot.y;
     if (px < 0 || py < 0 || px > BOARD_SIZE.w || py > BOARD_SIZE.h) return null;
     return [Math.round(px * 10) / 10, Math.round(py * 10) / 10];
   }
@@ -328,7 +342,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     if (!this.pen || event.button !== 0 || this.ink || this.shown === null) return;
     const slot = this.slots.get(this.shown);
     if (!slot) return;
-    const point = this.slidePoint(event, slot.index);
+    const point = this.slidePoint(event, slot);
     if (!point) return;
     event.preventDefault();
     this.viewport.element.setPointerCapture(event.pointerId);
@@ -337,8 +351,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     svg.setAttribute("class", "nomi-ink");
     Object.assign(svg.style, {
       position: "absolute",
-      left: `${(slot.index * SLOT_W).toString()}px`,
-      top: "0",
+      left: px(slot.x),
+      top: px(slot.y),
       width: `${BOARD_SIZE.w.toString()}px`,
       height: `${BOARD_SIZE.h.toString()}px`,
       pointerEvents: "none",
@@ -362,7 +376,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     if (!ink || ink.pointer !== event.pointerId || this.shown === null) return;
     const slot = this.slots.get(this.shown);
     if (!slot) return;
-    const point = this.slidePoint(event, slot.index);
+    const point = this.slidePoint(event, slot);
     if (!point) return;
     const last = ink.points[ink.points.length - 1];
     if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < 1.5) return;
@@ -406,7 +420,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.lastStep = -1;
     const slot = this.slots.get(id);
     if (slot) {
-      this.frame.style.left = `${(slot.index * SLOT_W).toString()}px`;
+      this.frame.style.left = px(slot.x);
+      this.frame.style.top = px(slot.y);
     }
     this.holding = this.shown === id;
     this.shown = id;
@@ -477,7 +492,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   refit(): void {
     const current = this.shown === null ? undefined : this.slots.get(this.shown);
-    if (current) this.flyTo(this.box(current.index));
+    if (current) this.flyTo(this.box(current));
   }
 
   private dropFollow(): void {
@@ -487,13 +502,15 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   private everything(onlyCurrent: boolean): Area {
     const current = this.shown === null ? undefined : this.slots.get(this.shown);
-    if (onlyCurrent && current) return this.box(current.index);
-    const last = Math.max(this.slots.size - 1, 0);
-    return { x: 0, y: -LABEL_H, w: last * SLOT_W + BOARD_SIZE.w, h: BOARD_SIZE.h + LABEL_H };
+    if (onlyCurrent && current) return this.box(current);
+    const slots = [...this.slots.values()];
+    const right = Math.max(0, ...slots.map((slot) => slot.x));
+    const bottom = Math.max(0, ...slots.map((slot) => slot.y));
+    return { x: 0, y: -LABEL_H, w: right + BOARD_SIZE.w, h: bottom + BOARD_SIZE.h + LABEL_H };
   }
 
-  private box(index: number): Area {
-    return { x: index * SLOT_W, y: 0, w: BOARD_SIZE.w, h: BOARD_SIZE.h };
+  private box(slot: Slot): Area {
+    return { x: slot.x, y: slot.y, w: BOARD_SIZE.w, h: BOARD_SIZE.h };
   }
 
   private flyTo(box: Area): void {
@@ -524,7 +541,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     picture.alt = slot.title;
     picture.className = "slot-picture";
     Object.assign(picture.style, {
-      left: `${(slot.index * SLOT_W).toString()}px`,
+      left: px(slot.x),
+      top: px(slot.y),
       width: `${BOARD_SIZE.w.toString()}px`,
       height: `${BOARD_SIZE.h.toString()}px`,
     });
@@ -541,6 +559,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     });
   }
 }
+
+const px = (value: number): string => `${value.toString()}px`;
 
 const decimate = (points: [number, number][], most: number): [number, number][] => {
   if (points.length <= most) return points;

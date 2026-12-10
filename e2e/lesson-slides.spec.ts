@@ -26,7 +26,7 @@ test.describe("the lesson controller plays slides on the stage in order, and kee
     });
     expect(got.calls).toEqual(["load 1", "play 0"]);
     expect(got.motions).toEqual([true]);
-    expect(got.frames).toEqual([{ id: "t1s1", n: 1, title: "Caching", stopped: false }]);
+    expect(got.frames).toEqual([{ id: "t1s1", n: 1, title: "Caching", stopped: false, under: null }]);
     expect(got.active).toBe("t1s1");
     expect(got.log).toEqual(["board.placeSlide t1s1 1 Caching"]);
     expect(got.reports).toEqual(["t1s1", "t1s1"]);

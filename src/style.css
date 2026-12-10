@@ -144,3 +144,7 @@ body {
     transparent calc(var(--nomi-grid-dot) + 0.3px)
   );
 }
+
+.slot-frame.slot-side {
+  border-style: dashed;
+}

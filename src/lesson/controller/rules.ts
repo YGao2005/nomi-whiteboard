@@ -40,7 +40,10 @@ export type Chip =
   | { chip: "check_this_step" };
 
 export type ChipKind =
-  { type: "engine"; chip: Chip } | { type: "xp"; amount: number } | { type: "circle_missed" };
+  | { type: "engine"; chip: Chip }
+  | { type: "xp"; amount: number }
+  | { type: "circle_missed" }
+  | { type: "back"; label: string };
 
 export type ChipAction = { type: "send"; event: Event } | { type: "voice" };
 
@@ -219,6 +222,18 @@ const chipAction = (chip: Chip): ChipAction | null => {
 };
 
 export const chipItem = (id: number, kind: ChipKind): ChipItem => {
+  if (kind.type === "back") {
+    return {
+      id,
+      kind,
+      text: "Side sketch",
+      button: kind.label,
+      action: { type: "send", event: { type: "back" } },
+      fades: false,
+      showsAsNotice: true,
+      help: false,
+    };
+  }
   const engine = kind.type === "engine" ? kind.chip : null;
   return {
     id,
@@ -290,9 +305,16 @@ export interface Open {
   options: string[] | null;
 }
 
+export interface SideView {
+  n: number;
+  from: string | null;
+  page: boolean;
+}
+
 export interface SnapView {
   lane: LessonLane;
   stage: string;
+  side: SideView | null;
   open: Open | null;
   canUndoTurn: boolean;
   touched: string[];
@@ -315,9 +337,11 @@ export const readSnapshot = (raw: Snapshot): SnapView => {
     turn: number;
     options?: string[] | null;
   } | null;
+  const side = raw["side"] as { n: number; from: string | null; page: boolean } | null | undefined;
   return {
     lane: laneOf(raw.lane.lane, raw.lane["why"]),
     stage: session.stage ?? session.phase ?? session.kind,
+    side: side ? { n: side.n, from: side.from, page: side.page } : null,
     open: open && { item: open.item, format: open.format, turn: open.turn, options: open.options ?? null },
     canUndoTurn: raw["turn"] != null || raw["last_turn"] != null,
     touched: (raw["touched"] as string[] | undefined) ?? [],

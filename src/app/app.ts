@@ -659,6 +659,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         onEnded: (outcome) => {
           void finish(outcome);
         },
+        onSketch: () => {
+          mark("pen");
+          setPen(true);
+        },
         onFatal: (error) => {
           mark("fatal", error.message);
           tell("Something went wrong. Try again in a moment.");
