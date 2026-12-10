@@ -56,7 +56,7 @@ const open = async (page: Page): Promise<string[]> => {
   const learner = new Learner(page);
   await learner.start("lesson.html?voice=none&topic=prices&gw=https://gateway.invalid/demo");
   await learner.waitQuestion();
-  await expect(page.locator(".nomi-dock").getByText("Your turn")).toBeVisible();
+  await expect(page.locator(".nomi-dock-mic")).toHaveAttribute("data-state", "turn");
   return bodies;
 };
 
@@ -181,7 +181,7 @@ test("a loop on the second slide uses that slide's own place", async ({ page }) 
   const bodies = await open(page);
   await loopAround(page, LEFT, 20);
   await expect(page.locator(".slot-label")).toHaveCount(2);
-  await expect(page.locator(".nomi-dock").getByText("Your turn")).toBeVisible();
+  await expect(page.locator(".nomi-dock-mic")).toHaveAttribute("data-state", "turn");
   const second = { x: SLOT + LEFT.x, y: LEFT.y, w: LEFT.w, h: LEFT.h };
   await bringToCentre(page, second);
   await loopAround(page, second, 20);

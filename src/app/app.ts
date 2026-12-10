@@ -176,7 +176,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         controller?.answer(option);
       },
       onHint: () => {
-        controller?.run("hint");
+        dockEvents()?.onHint();
       },
       onMute: (on) => {
         mark(on ? "mute" : "unmute");
@@ -245,14 +245,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     shell.corner.setPercent(zoom * 100);
   };
   canvas.insets = () => {
-    const stage = viewport.element.getBoundingClientRect();
-    const dock = shell.dock.element.hidden ? null : shell.dock.element.getBoundingClientRect();
     const covered =
       Number.parseFloat(getComputedStyle(shell.element).getPropertyValue("--nomi-covered")) || 0;
     return {
       top: 72,
       right: covered + (face.element.isConnected && face.element.dataset["state"] === "live" ? 192 : 0),
-      bottom: dock ? Math.max(stage.bottom - dock.top, 0) : 0,
+      bottom: shell.dockRoom(),
       left: 0,
     };
   };
@@ -456,7 +454,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       stepKey: ui.step,
       skipped: ui.skippedSteps,
     });
-    viewport.element.dataset["asked"] = String(ui.questionOpen && ui.lane === "waiting");
     root.dataset["lane"] = ui.lane;
     root.dataset["lines"] = String(lines.length);
     root.dataset["frames"] = String(ui.frames.length);

@@ -9,7 +9,13 @@ import {
 } from "../toolbar/properties";
 import { createBoardMenu, type BoardMenu } from "./board-menu";
 import { createCornerControls, type CornerControls, type CornerProps } from "./corner-controls";
-import { createLessonDock, type DockEvents, type DockState, type LessonDock } from "../dock/lesson-dock";
+import {
+  createLessonDock,
+  DOCK_WIDTH,
+  type DockEvents,
+  type DockState,
+  type LessonDock,
+} from "../dock/lesson-dock";
 import type { TimelineEvents } from "../dock/timeline";
 import { createTips, memoryStore, type TipStore, type Tips } from "../dock/tips";
 import { createLessonPanel, type LessonPanel, type PanelView } from "./lesson-panel";
@@ -43,6 +49,7 @@ export interface Shell {
   setDock: (state: Partial<DockState>) => void;
   setChrome: (state: Partial<ChromeState>) => void;
   setTitle: (text: string) => void;
+  dockRoom: () => number;
   toolbar: Toolbar | null;
   properties: Properties | null;
   slots: {
@@ -54,6 +61,9 @@ export interface Shell {
   };
   destroy: () => void;
 }
+
+const SIDE = 16;
+const RAISE = 52;
 
 const browserStore = (): TipStore => {
   try {
@@ -120,7 +130,6 @@ export const createShell = ({
   const bottom = el(
     "div",
     { class: "nomi-shell-bottom" },
-    dockSlot,
     el(
       "div",
       { class: "nomi-shell-row" },
@@ -139,11 +148,23 @@ export const createShell = ({
     properties ? el("div", { class: "nomi-shell-properties" }, properties.element) : null,
     toggle,
     bottom,
+    dockSlot,
   );
   const stage = el("div", { class: "nomi-shell-stage" }, canvas, controls, titlebar);
 
   const root = el("div", { class: "nomi-shell" });
   if (chrome) root.dataset["chrome"] = "true";
+  const dockBottom = () => {
+    const covered = Number.parseFloat(root.style.getPropertyValue("--nomi-covered")) || 0;
+    const room = root.clientWidth - covered;
+    const card = Math.min(DOCK_WIDTH, room - 2 * SIDE);
+    const raised = (room - card) / 2 < SIDE + corner.element.offsetWidth + SIDE / 2;
+    return raised ? SIDE + RAISE : SIDE;
+  };
+  const placeDock = () => {
+    root.style.setProperty("--nomi-dock-bottom", `${dockBottom().toString()}px`);
+  };
+  new ResizeObserver(placeDock).observe(root);
   const panel = createLessonPanel({
     drawing: stage,
     onSend,
@@ -151,6 +172,7 @@ export const createShell = ({
     onCovered: (width) => {
       root.style.setProperty("--nomi-covered", `${width.toString()}px`);
       root.dataset["covered"] = String(width > 0);
+      placeDock();
     },
   });
   root.append(panel.element);
@@ -224,6 +246,7 @@ export const createShell = ({
     setTitle: (text) => {
       title.textContent = text;
     },
+    dockRoom: () => (dock.element.hidden ? 0 : dockBottom() + dock.restHeight()),
     toolbar,
     properties,
     slots: { top, topRight, dock: dockSlot, center, right },

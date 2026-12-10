@@ -16,26 +16,51 @@ const open = async (page: Page, query: string) => {
 const events = (page: Page): Promise<string[]> =>
   page.evaluate(() => (window as unknown as { __dockEvents: string[] }).__dockEvents.slice());
 
-const STATUS_LABELS: [string, string][] = [
-  ["listening", "Listening"],
-  ["muted", "Muted"],
-  ["thinking", "Nomi is thinking"],
-  ["drawing", "Nomi is drawing"],
-  ["talking", "Nomi is talking"],
-  ["notice", "Your turn"],
+const MIC_STATES: [string, string, string][] = [
+  ["listening", "live", "Mute"],
+  ["muted", "muted", "Unmute"],
+  ["thinking", "rest", "Mute"],
+  ["drawing", "rest", "Mute"],
+  ["talking", "rest", "Mute"],
+  ["notice", "rest", "Mute"],
+  ["choice", "turn", "Your turn"],
 ];
 
 test.use({ viewport: { width: 1200, height: 800 } });
 
-for (const [scenario, label] of STATUS_LABELS) {
-  test(`the status pill says "${label}" (${scenario})`, async ({ page }) => {
+test("there is no status pill", async ({ page }) => {
+  await open(page, "dock=listening&tip=none");
+  await expect(page.locator(".nomi-status-pill")).toHaveCount(0);
+  await expect(page.locator(".nomi-dock").getByText("Listening")).toHaveCount(0);
+});
+
+for (const [scenario, look, label] of MIC_STATES) {
+  test(`the mic is ${look} and says "${label}" (${scenario})`, async ({ page }) => {
     const problems = await open(page, `dock=${scenario}&tip=none`);
-    await expect(page.locator(".nomi-status-pill")).toContainText(label);
+    const mic = page.locator(".nomi-dock-mic");
+    await expect(mic).toHaveAttribute("data-state", look);
+    await expect(mic).toHaveAttribute("aria-label", label);
     await expect(page.locator(".nomi-wave")).toHaveCount(scenario === "listening" ? 1 : 0);
-    await expect(page.locator(".nomi-status-pill .nomi-inline-key")).toHaveText("M");
     expect(problems).toEqual([]);
   });
 }
+
+test("the mic ring is the only blue: blue ring on your turn, a plain card border", async ({ page }) => {
+  await open(page, "dock=choice&tip=none");
+  const blue = "rgb(0, 122, 255)";
+  await expect(page.locator(".nomi-dock-mic")).toHaveCSS(
+    "box-shadow",
+    new RegExp(blue.replace(/[()]/g, "\\$&")),
+  );
+  await expect(page.locator(".nomi-dock")).toHaveCSS("border-top-width", "1px");
+  await expect(page.locator(".nomi-dock")).not.toHaveCSS("border-top-color", blue);
+});
+
+test("thinking shows one quiet line in the caption slot", async ({ page }) => {
+  await open(page, "dock=thinking&tip=none");
+  await expect(page.locator(".nomi-dock-working")).toHaveText("Nomi is thinking");
+  await expect(page.locator(".nomi-dock-caption")).toBeHidden();
+});
 
 test("the caption lights up the spoken words", async ({ page }) => {
   await open(page, "dock=talking&tip=none");
@@ -45,24 +70,49 @@ test("the caption lights up the spoken words", async ({ page }) => {
   await expect(page.locator(".nomi-dock-caption .nomi-unspoken")).toContainText("at the address");
 });
 
-test("answer chips answer, the hint asks, the dock border turns blue while a question is open", async ({
-  page,
-}) => {
+test("answer rows answer, each row is full width and wraps, the hint asks", async ({ page }) => {
   await open(page, "dock=question&tip=none");
-  await expect(page.locator(".nomi-chip")).toHaveCount(4);
-  await expect(page.locator(".nomi-dock")).toHaveCSS("border-top-width", "2px");
+  const rows = page.getByRole("group", { name: "Answers to pick" }).getByRole("button");
+  await expect(rows).toHaveCount(4);
+  const widths = await rows.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
+  expect(new Set(widths).size).toBe(1);
+  await expect(rows.first()).toHaveCSS("white-space", "normal");
   await page.getByRole("button", { name: "At a CDN" }).click();
+  await expect(page.getByRole("button", { name: "At a CDN" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "In the browser" }).click();
   await page.getByRole("button", { name: "Get a hint" }).click();
   expect(await events(page)).toEqual(["answer:At a CDN", "hint"]);
   await expect(page.getByRole("button", { name: "Get a hint" })).toHaveAttribute("title", "Get a hint");
   await expect(page.getByRole("button", { name: "Draw your answer" })).toBeHidden();
 });
 
-test("no chips, hint or draw controls while no question is open", async ({ page }) => {
+test("the number keys pick an answer while a choice question is open, and only then", async ({ page }) => {
+  await open(page, "dock=choice&tip=none");
+  await page.keyboard.press("4");
+  await page.keyboard.press("2");
+  expect(await events(page)).toEqual(["answer:At a CDN"]);
   await open(page, "dock=talking&tip=none");
-  await expect(page.locator(".nomi-chip")).toHaveCount(0);
+  await page.keyboard.press("1");
+  expect(await events(page)).toEqual([]);
+});
+
+test("a hint shows as a grey line under the question, and the question stays", async ({ page }) => {
+  await open(page, "dock=hint&tip=none");
+  await expect(page.locator(".nomi-dock-caption")).toHaveText(
+    "Where would you put a cache for a busy read API?",
+  );
+  const line = page.locator(".nomi-dock-hint-line");
+  await expect(line).toHaveText("Think about which hop is slowest when nothing is cached.");
+  await expect(line).toHaveCSS("color", "rgb(101, 100, 94)");
+  await expect(page.getByRole("button", { name: "Get a hint" })).toHaveAttribute("data-on", "true");
+  await expect(page.getByRole("group", { name: "Answers to pick" }).getByRole("button")).toHaveCount(3);
+});
+
+test("no answer rows, hint or draw controls while no question is open", async ({ page }) => {
+  await open(page, "dock=talking&tip=none");
+  await expect(page.locator(".nomi-option")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Get a hint" })).toBeHidden();
-  await expect(page.locator(".nomi-dock")).toHaveCSS("border-top-width", "1px");
+  await expect(page.locator(".nomi-dock-hint-line")).toBeHidden();
 });
 
 test("a draw question shows Draw (P) and Done, and Done waits for a drawing", async ({ page }) => {
@@ -79,7 +129,7 @@ test("a draw question shows Draw (P) and Done, and Done waits for a drawing", as
   expect(await events(page)).toEqual(["done", "draw"]);
 });
 
-test("M mutes and unmutes, the pill is the same control, a click does the same", async ({ page }) => {
+test("M mutes and unmutes, the mic is the same control, a click does the same", async ({ page }) => {
   await open(page, "dock=listening&tip=none");
   await page.keyboard.press("m");
   await page.evaluate(() => {
@@ -88,7 +138,7 @@ test("M mutes and unmutes, the pill is the same control, a click does the same",
   await page.keyboard.press("M");
   await page.getByRole("button", { name: "Unmute" }).click();
   expect(await events(page)).toEqual(["mute:true", "mute:false", "mute:false"]);
-  await expect(page.getByRole("button", { name: "Unmute" })).toHaveAttribute("title", "Unmute (M)");
+  await expect(page.getByRole("button", { name: "Unmute" })).toHaveAttribute("title", "Unmute — M");
 });
 
 test("the slash key jumps to the chat box, typing holds the floor, Enter sends, Escape returns to the board", async ({
@@ -96,7 +146,7 @@ test("the slash key jumps to the chat box, typing holds the floor, Enter sends, 
 }) => {
   await open(page, "dock=listening&tip=none");
   await page.keyboard.press("/");
-  const box = page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything");
+  const box = page.locator(".nomi-dock").getByPlaceholder("Ask Nomi…");
   await expect(box).toBeFocused();
   await page.keyboard.type("is it the cdn");
   await page.keyboard.press("Shift+Enter");
@@ -120,10 +170,35 @@ test("the slash key jumps to the chat box, typing holds the floor, Enter sends, 
   await expect(box).not.toBeFocused();
 });
 
+test("the chat box is always the last row of the card, C focuses it, its placeholder follows the question", async ({
+  page,
+}) => {
+  for (const [scenario, placeholder] of [
+    ["talking", "Ask Nomi…"],
+    ["thinking", "Ask Nomi…"],
+    ["notice", "Ask Nomi…"],
+    ["choice", "Type your answer…"],
+    ["draw", "Type your answer…"],
+  ] as const) {
+    await open(page, `dock=${scenario}&tip=none`);
+    const box = page.locator(".nomi-dock").getByPlaceholder(placeholder);
+    await expect(box).toBeVisible();
+    const last = await page.locator(".nomi-dock").evaluate((node) => {
+      const shown = [...node.children].filter((child) => getComputedStyle(child).display !== "none");
+      return shown.at(-1)?.classList.contains("nomi-composer") ?? false;
+    });
+    expect(last).toBe(true);
+    await expect(page.getByRole("button", { name: /^Type/ })).toHaveCount(0);
+    await page.keyboard.press("c");
+    await expect(box).toBeFocused();
+    await expect(box).toHaveValue("");
+  }
+});
+
 test("after a typed answer is sent, P reaches the pen and does not type into the box", async ({ page }) => {
   await open(page, "dock=draw&tip=none");
   await page.keyboard.press("/");
-  const box = page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything");
+  const box = page.locator(".nomi-dock").getByPlaceholder("Type your answer…");
   await expect(box).toBeFocused();
   await page.keyboard.type("the left one");
   await page.keyboard.press("Enter");
@@ -189,7 +264,7 @@ test("a tip goes away by itself after 6 seconds, and the next tip waits a quiet 
   await expect(tip).toHaveCount(0);
 });
 
-test("an answer by chip or by typing takes the shown tip away", async ({ page }) => {
+test("an answer by row or by typing takes the shown tip away", async ({ page }) => {
   await open(page, "dock=question&tip=listening");
   await page.evaluate(() => {
     (window as unknown as { __setDock: (s: object) => void }).__setDock({
@@ -237,4 +312,37 @@ test("the hint is disabled when the budget is low", async ({ page }) => {
     (window as unknown as { __setDock: (s: object) => void }).__setDock({ low: true });
   });
   await expect(page.getByRole("button", { name: "Get a hint" })).toBeDisabled();
+});
+
+test.describe("the card floats", () => {
+  for (const [width, height, bottom] of [
+    [1280, 800, 16],
+    [900, 600, 68],
+  ] as const) {
+    test(`at ${width.toString()}x${height.toString()} the card sits ${bottom.toString()} above the edge, at its rest height, and grows upward`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, "dock=talking&tip=none&chrome=1");
+      const card = page.locator(".nomi-dock");
+      const rest = await card.boundingBox();
+      expect(rest?.width).toBe(640);
+      expect(Math.round(height - (rest?.y ?? 0) - (rest?.height ?? 0))).toBe(bottom);
+      expect(rest?.height).toBe(106);
+      const zoom = await page.locator(".nomi-corner").boundingBox();
+      expect(
+        (rest?.y ?? 0) + (rest?.height ?? 0) <= (zoom?.y ?? 0) ||
+          (rest?.x ?? 0) >= (zoom?.x ?? 0) + (zoom?.width ?? 0),
+      ).toBe(true);
+      await page.evaluate(() => {
+        (window as unknown as { __setDock: (s: object) => void }).__setDock({
+          questionOpen: true,
+          options: ["a", "b", "c"],
+        });
+      });
+      const open3 = await card.boundingBox();
+      expect((open3?.y ?? 0) + (open3?.height ?? 0)).toBe((rest?.y ?? 0) + (rest?.height ?? 0));
+      expect(open3?.height ?? 0).toBeGreaterThan(rest?.height ?? 0);
+    });
+  }
 });

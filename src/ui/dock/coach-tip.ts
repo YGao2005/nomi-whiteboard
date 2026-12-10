@@ -7,7 +7,6 @@ export interface TipAnchor {
   name: TipName;
   target: HTMLElement;
   dismiss: () => void;
-  side?: "above" | "trailing";
 }
 
 export interface TipLayer {
@@ -30,7 +29,7 @@ export const createTipLayer = (anchors: readonly TipAnchor[]): TipLayer => {
         {
           class: "nomi-coach-tip",
           attrs: { type: "button", role: "status", "aria-label": `${text} Dismiss tip` },
-          data: { tip: anchor.name, side: anchor.side ?? "above" },
+          data: { tip: anchor.name },
           on: { click: anchor.dismiss },
         },
         el("span", { class: "nomi-coach-tip-text", text }),
@@ -41,7 +40,7 @@ export const createTipLayer = (anchors: readonly TipAnchor[]): TipLayer => {
       const rect = bubble.getBoundingClientRect();
       const over = rect.right - (window.innerWidth - MARGIN);
       const under = MARGIN - rect.left;
-      const shift = anchor.side === "trailing" ? 0 : over > 0 ? -over : under > 0 ? under : 0;
+      const shift = over > 0 ? -over : under > 0 ? under : 0;
       bubble.style.setProperty("--nomi-tip-shift", `${shift.toString()}px`);
     },
   };

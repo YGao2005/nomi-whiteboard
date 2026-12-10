@@ -110,10 +110,7 @@ const scenes: Scene[] = [
     name: "dock-typing",
     drive: async (page) => {
       await firstQuestion(page);
-      await page
-        .locator(".nomi-dock")
-        .getByPlaceholder("Answer, or ask anything")
-        .fill("In front of the database");
+      await page.locator(".nomi-dock").getByPlaceholder("Type your answer…").fill("In front of the database");
       return true;
     },
   },
@@ -122,7 +119,7 @@ const scenes: Scene[] = [
     drive: async (page) => {
       await firstQuestion(page);
       await answer(page, "It expires the entry");
-      await expect(page.locator(".nomi-status-pill")).toContainText("drawing", { timeout: 30_000 });
+      await expect.poll(async () => (await lessonState(page)).lane, { timeout: 30_000 }).toBe("writing");
       return true;
     },
   },

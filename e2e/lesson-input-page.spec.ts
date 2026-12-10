@@ -83,7 +83,7 @@ test("after a typed answer the answer box lets go of the focus, so P turns the p
 }) => {
   await page.goto(REPLAY);
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
-  const box = page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything");
+  const box = page.locator(".nomi-dock").getByPlaceholder("Type your answer…");
   await box.fill("In front of the database");
   await box.press("Enter");
   await expect(box).not.toBeFocused();

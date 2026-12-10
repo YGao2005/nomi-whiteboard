@@ -41,15 +41,10 @@ export const createComposer = ({
     { class: "nomi-send-button", attrs: { type: "button", "aria-label": "Send", title: "Send" } },
     icon("send"),
   );
-  const element =
-    variant === "dock"
-      ? el(
-          "div",
-          { class: "nomi-composer", data: { variant } },
-          el("div", { class: "nomi-composer-field" }, input),
-          send,
-        )
-      : el("div", { class: "nomi-composer", data: { variant } }, input, send);
+  const field = variant === "dock" ? el("div", { class: "nomi-composer-field" }, input, send) : null;
+  const element = field
+    ? el("div", { class: "nomi-composer", data: { variant } }, field)
+    : el("div", { class: "nomi-composer", data: { variant } }, input, send);
   let typing = false;
 
   const ready = () => input.value.trim() !== "" && !input.disabled;
@@ -94,7 +89,7 @@ export const createComposer = ({
   });
   send.addEventListener("click", submit);
   element.addEventListener("pointerdown", (event) => {
-    if (event.target === element) {
+    if (event.target === element || event.target === field) {
       event.preventDefault();
       input.focus();
     }
