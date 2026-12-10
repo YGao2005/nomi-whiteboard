@@ -1,0 +1,182 @@
+import type { DockEvents, DockNotice, DockState } from "./lesson-dock";
+import type { LessonStatus } from "./status";
+
+export type LaneLike =
+  | "off"
+  | "ready"
+  | "thinking"
+  | "writing"
+  | "waiting"
+  | "checking"
+  | "paused"
+  | "stopped"
+  | "failed_offline"
+  | "failed_limit"
+  | "failed_model";
+
+export interface LessonUiLike {
+  running: boolean;
+  lane: LaneLike;
+  caption: string | null;
+  said: number;
+  words: "voice" | "quiet";
+  captionShown: boolean;
+  questionOpen: boolean;
+  options: readonly string[];
+  drawQuestion: boolean;
+  drawn: boolean;
+  heard: string;
+  low: boolean;
+  listening: boolean;
+  notice: { text: string; button: string | null; disabled: boolean; action: unknown } | null;
+}
+
+export interface LessonControllerLike {
+  state: LessonUiLike;
+  subscribe: (listener: () => void) => () => void;
+  submit: (text: string) => void;
+  answer: (text: string) => void;
+  run: (name: "hint") => void;
+  finishDrawing: () => void;
+  dropHeard: () => void;
+  act: (action: never) => void;
+  typing?: (on: boolean) => void;
+  composing?: () => void;
+  key?: (key: string, editing: boolean) => boolean;
+}
+
+export interface EarsFlags {
+  hears: boolean;
+  muted: boolean;
+  speaking: boolean;
+}
+
+export const statusOf = (lane: LaneLike, flags: EarsFlags, listening: boolean): LessonStatus => {
+  switch (lane) {
+    case "thinking":
+    case "checking":
+      return "thinking";
+    case "writing":
+      return flags.speaking ? "talking" : "drawing";
+    case "paused":
+    case "stopped":
+      return "paused";
+    case "off":
+    case "failed_offline":
+    case "failed_limit":
+    case "failed_model":
+      return "none";
+    case "waiting":
+    case "ready":
+      break;
+  }
+  if (flags.muted) return "muted";
+  if (listening) return "listening";
+  return flags.hears ? "waiting" : "yourTurn";
+};
+
+export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags): DockState => {
+  const notice: DockNotice | null = ui.notice
+    ? { text: ui.notice.text, button: ui.notice.button, disabled: ui.notice.disabled }
+    : null;
+  return {
+    running: ui.running,
+    caption: ui.caption,
+    said: ui.said,
+    words: ui.words,
+    captionShown: ui.captionShown,
+    questionOpen: ui.questionOpen,
+    options: ui.options,
+    drawQuestion: ui.drawQuestion,
+    drawn: ui.drawn,
+    heard: ui.heard,
+    notice,
+    status: statusOf(ui.lane, flags, ui.listening),
+    hears: flags.hears,
+    low: ui.low,
+  };
+};
+
+export interface BindOptions {
+  controller: LessonControllerLike;
+  setDock: (state: DockState) => void;
+  hears?: boolean;
+  speaking?: () => boolean;
+  onMute?: (on: boolean) => void;
+  onTranscript?: () => void;
+  onDraw?: () => void;
+  onFocusBoard?: () => void;
+}
+
+export interface Binding {
+  events: DockEvents;
+  refresh: () => void;
+  setMuted: (on: boolean) => void;
+  destroy: () => void;
+}
+
+export const bindLessonUi = ({
+  controller,
+  setDock,
+  hears = true,
+  speaking = () => false,
+  onMute,
+  onTranscript,
+  onDraw,
+  onFocusBoard,
+}: BindOptions): Binding => {
+  let muted = false;
+  const refresh = () => {
+    setDock(dockStateOf(controller.state, { hears, muted, speaking: speaking() }));
+  };
+  const events: DockEvents = {
+    onSubmit: (text) => {
+      controller.submit(text);
+    },
+    onAnswer: (option) => {
+      controller.answer(option);
+    },
+    onHint: () => {
+      controller.run("hint");
+    },
+    onMute: (on) => {
+      muted = on;
+      onMute?.(on);
+      refresh();
+    },
+    onTranscript: () => {
+      onTranscript?.();
+    },
+    onDropHeard: () => {
+      controller.dropHeard();
+    },
+    onDraw: () => {
+      onDraw?.();
+    },
+    onDone: () => {
+      controller.finishDrawing();
+    },
+    onNotice: () => {
+      const action = controller.state.notice?.action;
+      if (action !== undefined && action !== null) controller.act(action as never);
+    },
+    onTyping: (on) => {
+      controller.typing?.(on);
+      if (on) controller.composing?.();
+    },
+    onFocusBoard: () => {
+      onFocusBoard?.();
+    },
+  };
+  const stop = controller.subscribe(refresh);
+  refresh();
+  return {
+    events,
+    refresh,
+    setMuted: (on) => {
+      muted = on;
+      refresh();
+    },
+    destroy: stop,
+  };
+};
