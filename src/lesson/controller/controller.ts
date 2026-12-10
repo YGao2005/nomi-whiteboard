@@ -1,3 +1,4 @@
+import type { Report } from "../../host/messages";
 import type { Clock } from "../clock";
 import { LessonHost, type LessonHostDeps } from "../host";
 import { defaultMode, speeds } from "../rules";
@@ -320,6 +321,30 @@ export class LessonController {
     this.batch(() => {
       this.personSaid(said);
       this.send({ type: "says", text: said });
+    });
+  }
+
+  boardChanged(): void {
+    this.batch(() => {
+      this.refresh();
+    });
+  }
+
+  inkReported(slide: string, report: Report): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.session?.slideReport(slide, JSON.stringify(report));
+      this.refresh();
+    });
+  }
+
+  finishDrawing(): void {
+    if (!this.running || !this.f.drawQuestion) return;
+    this.batch(() => {
+      const said = this.f.heard;
+      if (!this.session?.answerDrawing(said, true)) return;
+      this.personSaid(said === "" ? "Drew an answer" : said);
+      this.refresh();
     });
   }
 

@@ -202,3 +202,56 @@ test("a gateway failure shows a plain-words toast and the page does not break", 
   );
   await expect(page.locator(".nomi-app-toast")).toContainText("not available right now", { timeout: 60_000 });
 });
+
+test("a pen answer: Draw turns the pen on, a mouse stroke lands on the slide, Done sends it as the answer", async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await page.goto("/lesson.html?replay=caching-draw&voice=none&autostart=1");
+  await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
+  const answers = ["Next to the reader", "The data changes", "Put a cache in front of the database"];
+  const deadline = Date.now() + 120_000;
+  for (let round = 0; Date.now() < deadline; round++) {
+    const state = await page.evaluate(() => {
+      const ctl = window.__app.controller as unknown as {
+        state: { drawQuestion: boolean; questionOpen: boolean; lane: string };
+      };
+      return { draw: ctl.state.drawQuestion, open: ctl.state.questionOpen && ctl.state.lane === "waiting" };
+    });
+    if (state.draw) break;
+    if (state.open) {
+      await page.evaluate(
+        (text) => {
+          (window.__app.controller as unknown as { answer: (t: string) => void }).answer(text);
+        },
+        answers[round % answers.length] ?? "",
+      );
+    }
+    await page.waitForTimeout(1000);
+  }
+  const draw = page.getByRole("button", { name: "Draw your answer" });
+  await expect(draw).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Send your drawing" })).toBeDisabled();
+  await page.waitForTimeout(1500);
+  await draw.click();
+  await expect(draw).toHaveAttribute("aria-pressed", "true");
+  const frame = await page.locator(".viewport iframe").boundingBox();
+  if (!frame) throw new Error("no board");
+  await page.mouse.move(frame.x + frame.width * 0.3, frame.y + frame.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width * 0.5, frame.y + frame.height * 0.4, { steps: 8 });
+  await page.mouse.move(frame.x + frame.width * 0.7, frame.y + frame.height * 0.6, { steps: 8 });
+  await page.mouse.up();
+  const done = page.getByRole("button", { name: "Send your drawing" });
+  await expect(done).toBeEnabled();
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
+  await done.click();
+  await page.getByRole("button", { name: "Transcript" }).click();
+  await expect(page.locator('[data-thread="transcript"] [data-who="person"]').last()).toContainText(
+    "Drew an answer",
+    { timeout: 15_000 },
+  );
+  await expect(draw).toBeHidden();
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pan");
+  expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);
+});

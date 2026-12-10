@@ -1,6 +1,6 @@
 import type { Camera, Viewport } from "../canvas/viewport";
 import { BOARD_SIZE, type BoardHost, type Played } from "../host/board-host";
-import type { Report, Slide } from "../host/messages";
+import type { Report, Slide, Stroke } from "../host/messages";
 import type { Cue, LessonBoard, SlideStage } from "../lesson/controller/ports";
 import type { Area, Move } from "../lesson/types";
 
@@ -17,6 +17,8 @@ interface Slot {
   index: number;
   label: HTMLElement;
   picture: HTMLImageElement | null;
+  strokes: Stroke[];
+  sent: number;
 }
 
 export interface Insets {
@@ -39,6 +41,18 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   private mounted = false;
   private rings = new Set<HTMLElement>();
   private revealTimer: ReturnType<typeof setTimeout> | undefined;
+  private lastStep = -1;
+  private ink: {
+    svg: SVGSVGElement;
+    line: SVGPolylineElement;
+    points: [number, number][];
+    pointer: number;
+  } | null = null;
+  private strokeCount = 0;
+  pen = false;
+  onInk: ((slide: string, report: Report) => void) | null = null;
+  onPen: ((down: boolean) => void) | null = null;
+  onStroke: (() => void) | null = null;
 
   constructor(
     private readonly viewport: Viewport,
@@ -56,6 +70,18 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     viewport.element.dataset["drag"] = "pan";
     viewport.element.classList.add("nomi-grid");
     this.paintGrid();
+    viewport.element.addEventListener("pointerdown", (event) => {
+      this.inkDown(event);
+    });
+    viewport.element.addEventListener("pointermove", (event) => {
+      this.inkMove(event);
+    });
+    viewport.element.addEventListener("pointerup", (event) => {
+      this.inkUp(event);
+    });
+    viewport.element.addEventListener("pointercancel", (event) => {
+      this.inkUp(event);
+    });
     viewport.onUserMove = () => {
       this.following = false;
       this.onUserMove?.();
@@ -119,7 +145,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       top: `${(-LABEL_H).toString()}px`,
     });
     this.viewport.world.append(label);
-    this.slots.set(id, { id, n, title, index, label, picture: null });
+    this.slots.set(id, { id, n, title, index, label, picture: null, strokes: [], sent: 0 });
     if (this.following) this.flyTo(this.box(index));
   }
 
@@ -170,7 +196,115 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   drawnArea(): Area | null {
-    return null;
+    const slot = this.shown === null ? undefined : this.slots.get(this.shown);
+    const fresh = slot?.strokes.slice(slot.sent) ?? [];
+    if (!slot || fresh.length === 0) return null;
+    const points = fresh.flatMap((stroke) => stroke.pts);
+    const xs = points.map((point) => point[0]);
+    const ys = points.map((point) => point[1]);
+    const left = Math.min(...xs);
+    const top = Math.min(...ys);
+    return {
+      x: slot.index * SLOT_W + left,
+      y: top,
+      w: Math.max(...xs) - left,
+      h: Math.max(...ys) - top,
+    };
+  }
+
+  submitInk(): void {
+    const slot = this.shown === null ? undefined : this.slots.get(this.shown);
+    if (slot) slot.sent = slot.strokes.length;
+  }
+
+  setPen(on: boolean): void {
+    this.pen = on;
+    this.viewport.panOnDrag = !on;
+    this.viewport.element.dataset["drag"] = on ? "pen" : "pan";
+  }
+
+  private slidePoint(event: PointerEvent, index: number): [number, number] | null {
+    const rect = this.viewport.element.getBoundingClientRect();
+    const { x, y, zoom } = this.viewport.view;
+    const px = (event.clientX - rect.left - x) / zoom - index * SLOT_W;
+    const py = (event.clientY - rect.top - y) / zoom;
+    if (px < 0 || py < 0 || px > BOARD_SIZE.w || py > BOARD_SIZE.h) return null;
+    return [Math.round(px * 10) / 10, Math.round(py * 10) / 10];
+  }
+
+  private inkDown(event: PointerEvent): void {
+    if (!this.pen || event.button !== 0 || this.ink || this.shown === null) return;
+    const slot = this.slots.get(this.shown);
+    if (!slot) return;
+    const point = this.slidePoint(event, slot.index);
+    if (!point) return;
+    event.preventDefault();
+    this.viewport.element.setPointerCapture(event.pointerId);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", `0 0 ${BOARD_SIZE.w.toString()} ${BOARD_SIZE.h.toString()}`);
+    svg.setAttribute("class", "nomi-ink");
+    Object.assign(svg.style, {
+      position: "absolute",
+      left: `${(slot.index * SLOT_W).toString()}px`,
+      top: "0",
+      width: `${BOARD_SIZE.w.toString()}px`,
+      height: `${BOARD_SIZE.h.toString()}px`,
+      pointerEvents: "none",
+      overflow: "visible",
+    });
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    line.setAttribute("fill", "none");
+    line.setAttribute("stroke", "#1d2330");
+    line.setAttribute("stroke-width", "3");
+    line.setAttribute("stroke-linecap", "round");
+    line.setAttribute("stroke-linejoin", "round");
+    svg.append(line);
+    this.viewport.world.append(svg);
+    this.ink = { svg, line, points: [point], pointer: event.pointerId };
+    line.setAttribute("points", point.join(","));
+    this.onPen?.(true);
+  }
+
+  private inkMove(event: PointerEvent): void {
+    const ink = this.ink;
+    if (!ink || ink.pointer !== event.pointerId || this.shown === null) return;
+    const slot = this.slots.get(this.shown);
+    if (!slot) return;
+    const point = this.slidePoint(event, slot.index);
+    if (!point) return;
+    const last = ink.points[ink.points.length - 1];
+    if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < 1.5) return;
+    ink.points.push(point);
+    ink.line.setAttribute("points", ink.points.map((p) => p.join(",")).join(" "));
+  }
+
+  private inkUp(event: PointerEvent): void {
+    const ink = this.ink;
+    if (!ink || ink.pointer !== event.pointerId) return;
+    this.ink = null;
+    this.onPen?.(false);
+    const id = this.shown;
+    const slot = id === null ? undefined : this.slots.get(id);
+    if (!slot || id === null || ink.points.length < 2) {
+      ink.svg.remove();
+      return;
+    }
+    const pts = decimate(ink.points, 300);
+    const stroke: Stroke = {
+      id: `L${(++this.strokeCount).toString()}`,
+      before: Math.max(this.lastStep + 1, 0),
+      pts,
+    };
+    slot.strokes.push(stroke);
+    this.host.addInk([stroke]);
+    this.onStroke?.();
+    this.host
+      .show(Math.max(this.lastStep, 0))
+      .then((report) => {
+        ink.svg.remove();
+        this.onInk?.(id, report);
+      })
+      .catch(() => undefined);
   }
 
   async load(slide: Slide, options: { motion?: boolean; id?: string } = {}): Promise<Report> {
@@ -178,6 +312,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     if (!this.slots.has(id)) this.placeSlide(id, this.slots.size + 1, "");
     await this.keepPicture();
     this.cover();
+    this.lastStep = -1;
     const slot = this.slots.get(id);
     if (slot) {
       this.frame.style.left = `${(slot.index * SLOT_W).toString()}px`;
@@ -204,13 +339,16 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.host.add(parts);
   }
 
-  play(step: number, options: { speed?: number; within?: number } = {}): Promise<Played> {
+  async play(step: number, options: { speed?: number; within?: number } = {}): Promise<Played> {
     this.reveal();
-    return this.host.play(step, options);
+    const played = await this.host.play(step, options);
+    this.lastStep = step;
+    return played;
   }
 
   async show(step: number): Promise<Report> {
     const report = await this.host.show(step);
+    this.lastStep = step;
     this.reveal();
     return report;
   }
@@ -291,6 +429,12 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     slot.picture = picture;
   }
 }
+
+const decimate = (points: [number, number][], most: number): [number, number][] => {
+  if (points.length <= most) return points;
+  const step = (points.length - 1) / (most - 1);
+  return Array.from({ length: most }, (_, n) => points[Math.round(n * step)] as [number, number]);
+};
 
 const union = (a: Area, b: Area): Area => {
   const x = Math.min(a.x, b.x);

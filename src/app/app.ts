@@ -147,8 +147,17 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       onDropHeard: () => {
         controller?.dropHeard();
       },
+      onDraw: () => {
+        mark("pen");
+        canvas.setPen(!canvas.pen);
+        shell.setDock({ penOn: canvas.pen });
+      },
       onDone: () => {
         mark("done-drawing");
+        controller?.finishDrawing();
+        canvas.submitInk();
+        canvas.setPen(false);
+        shell.setDock({ penOn: false });
       },
       onNotice: () => {
         dockEvents()?.onNotice();
@@ -163,6 +172,15 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     controller?.setFollowing(false);
     shell.corner.setFollowing(false);
   };
+  canvas.onPen = (down) => {
+    relay?.floor("pen", down);
+  };
+  canvas.onStroke = () => {
+    controller?.boardChanged();
+  };
+  canvas.onInk = (slide, report) => {
+    controller?.inkReported(slide, report);
+  };
   canvas.onZoom = (zoom) => {
     shell.corner.setPercent(zoom * 100);
   };
@@ -173,7 +191,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       Number.parseFloat(getComputedStyle(shell.element).getPropertyValue("--nomi-covered")) || 0;
     return {
       top: 56,
-      right: covered,
+      right: covered + (face.element.isConnected && face.element.dataset["state"] === "live" ? 192 : 0),
       bottom: dock ? Math.max(stage.bottom - dock.top + 12, 0) : 0,
       left: 0,
     };
@@ -340,6 +358,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let insetBottom = 0;
   const syncPanel = () => {
     if (!controller) return;
+    if (canvas.pen && !controller.state.drawQuestion) {
+      canvas.setPen(false);
+      shell.setDock({ penOn: false });
+    }
     requestAnimationFrame(() => {
       const bottom = canvas.insets().bottom;
       if (Math.abs(bottom - insetBottom) < 24) return;
