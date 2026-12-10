@@ -386,7 +386,7 @@ export const createLessonDock = ({
     } else if (key === "b" && timeline.state().behind) {
       event.preventDefault();
       timelineEvents.onGoLive?.();
-    } else if (key === "p" && state.questionOpen && state.drawQuestion) {
+    } else if (key === "p" || key === "7") {
       event.preventDefault();
       events.onDraw();
     }

@@ -180,6 +180,16 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   canvas.onCue = () => {
     controller?.cueClicked();
   };
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Escape" || !canvas.pen) return;
+      event.stopImmediatePropagation();
+      canvas.setPen(false);
+      shell.setDock({ penOn: false });
+    },
+    true,
+  );
   canvas.onPen = (down) => {
     relay?.floor("pen", down);
     controller?.pen(down);
@@ -376,10 +386,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   new ResizeObserver(refitOnInsets).observe(viewport.element);
   const syncPanel = () => {
     if (!controller) return;
-    if (canvas.pen && !controller.state.drawQuestion) {
-      canvas.setPen(false);
-      shell.setDock({ penOn: false });
-    }
     refitOnInsets();
     const ui = controller.state;
     shell.corner.setFollowing(ui.following);

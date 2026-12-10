@@ -58,7 +58,6 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   } | null = null;
   private strokeCount = 0;
   pen = false;
-  ask = false;
   onPen: ((down: boolean) => void) | null = null;
   onStroke: ((slide: string, stroke: Stroke) => void) | null = null;
 
@@ -96,19 +95,6 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     });
     viewport.element.addEventListener("pointercancel", (event) => {
       this.inkUp(event);
-    });
-    window.addEventListener("keydown", (event) => {
-      if (event.key !== "Alt") return;
-      event.preventDefault();
-      this.setAsk(true);
-    });
-    window.addEventListener("keyup", (event) => {
-      if (event.key !== "Alt") return;
-      event.preventDefault();
-      this.setAsk(false);
-    });
-    window.addEventListener("blur", () => {
-      this.setAsk(false);
     });
     viewport.onDrift = (pan, zoomRatio) => {
       this.onDrift?.(pan, zoomRatio);
@@ -305,19 +291,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   setPen(on: boolean): void {
     this.pen = on;
-    this.dragMeans();
-  }
-
-  private setAsk(on: boolean): void {
-    if (this.ask === on) return;
-    this.ask = on;
-    this.dragMeans();
-  }
-
-  private dragMeans(): void {
-    const inking = this.pen || this.ask;
-    this.viewport.panOnDrag = !inking;
-    this.viewport.element.dataset["drag"] = inking ? "pen" : "pan";
+    this.viewport.panOnDrag = !on;
+    this.viewport.element.dataset["drag"] = on ? "pen" : "pan";
   }
 
   private slidePoint(event: PointerEvent, index: number): [number, number] | null {
@@ -330,7 +305,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   private inkDown(event: PointerEvent): void {
-    if (!(this.pen || this.ask) || event.button !== 0 || this.ink || this.shown === null) return;
+    if (!this.pen || event.button !== 0 || this.ink || this.shown === null) return;
     const slot = this.slots.get(this.shown);
     if (!slot) return;
     const point = this.slidePoint(event, slot.index);

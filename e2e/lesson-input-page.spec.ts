@@ -33,7 +33,6 @@ const loopAround = async (page: Page, box: Box, margin: number) => {
     cx + Math.cos((n / 24) * 2 * Math.PI) * rx,
     cy + Math.sin((n / 24) * 2 * Math.PI) * ry,
   ];
-  await page.keyboard.down("Alt");
   const [x0, y0] = at(0);
   await page.mouse.move(x0 ?? 0, y0 ?? 0);
   await page.mouse.down();
@@ -42,22 +41,39 @@ const loopAround = async (page: Page, box: Box, margin: number) => {
     await page.mouse.move(x ?? 0, y ?? 0);
   }
   await page.mouse.up();
-  await page.keyboard.up("Alt");
 };
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test("holding Alt and circling a thing on the slide asks about it", async ({ page }) => {
+test("the P key turns the pen on, a loop around a thing asks about it, a plain line is ink, and Escape turns the pen off", async ({
+  page,
+}) => {
   await page.goto(REPLAY);
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
   await page.waitForTimeout(1500);
   const box = await firstThing(page);
   if (!box) throw new Error("the slide has no thing to circle");
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pan");
+  await page.keyboard.press("p");
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
   await loopAround(page, box, 30);
   await expect(page.locator(".nomi-ring")).toBeVisible();
   await page.getByRole("button", { name: "Transcript" }).click();
-  await expect(
-    page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]').last(),
-  ).toContainText("I circled the");
+  const person = page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]');
+  await expect(person.last()).toContainText("I circled the");
+  const asked = await person.count();
   await expect(page.locator(".nomi-ink")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
+  const frame = await page.locator(".viewport iframe").boundingBox();
+  if (!frame) throw new Error("no slide");
+  await page.mouse.move(frame.x + 40, frame.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + 200, frame.y + 90, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  expect(await person.count()).toBe(asked);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pan");
+  await page.keyboard.press("7");
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
 });
