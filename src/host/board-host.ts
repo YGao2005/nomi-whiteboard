@@ -40,7 +40,7 @@ export class BoardHost {
 
   constructor(private readonly backing = 2) {
     this.element = document.createElement("iframe");
-    this.element.src = "/board/index.html";
+    this.element.src = `${import.meta.env.BASE_URL}board/index.html`;
     this.element.title = "Board";
     this.element.setAttribute("scrolling", "no");
     Object.assign(this.element.style, {

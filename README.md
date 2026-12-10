@@ -5,6 +5,31 @@ A tutor draws on an infinite canvas, one step at a time. The learner pans and zo
 
 This repository is private for now. It holds no secrets: never add a key, a token, or a `.env` file.
 
+## Try it (quick start)
+
+Open https://ygao2005.github.io/nomi-whiteboard/ in Chrome.
+
+1. Pick "Use an invite code" and type the invite you were given. An invite shares our gateway: you need no key. (A link of the form `...#code=<invite>` fills it in for you.)
+2. Pick a topic, or type your own. Eight topics that we tested:
+   - How do supply and demand set a price?
+   - How does probability work with two dice?
+   - How does binary search work?
+   - Explain how an electric circuit works with a battery and a bulb
+   - How does the internet route a packet from my laptop to a website?
+   - Why is the sky blue?
+   - How do plate tectonics cause earthquakes and volcanoes?
+   - How does the Moon cause the tides?
+3. Press Start lesson. Allow the microphone if you use the Tavus face: the tutor talks, you can speak, and it stops when you interrupt.
+
+What to expect: the first mark appears in about 4 to 6 seconds. Each turn adds a slide to the right of the last one. Answer a question with a chip, by typing, by voice, or by drawing. Drag or scroll to pan, pinch or Ctrl+scroll to zoom. M mutes the microphone. The lesson menu ends the lesson. The call has a time cap.
+Topics that need a map or a body diagram (the heart, history maps) are weaker.
+
+Own keys (Anthropic and Tavus) are on the start screen, but a lesson with your own keys is not wired on this page yet: use an invite.
+
+Privacy: the page is static. Your invite stays in this browser tab (sessionStorage). Your voice goes to Tavus for the face call only. Tutor words go through our gateway to zero-data-retention model providers. We keep no recording.
+
+Host it yourself: `pnpm deploy:pages` builds with the base path `/nomi-whiteboard/` and force-pushes `dist` to the `gh-pages` branch (nothing else). The root page opens `lesson.html`; the saved-lesson page is `replay.html`. Check a hosted site with `HOSTED_URL=<site> HOSTED_LIVE=1 pnpm exec playwright test -c playwright.hosted.config.ts`: the live part needs an invite (see `e2e/s6/kit.ts`) and costs a few cents.
+
 ## Run it locally
 
 ```sh
