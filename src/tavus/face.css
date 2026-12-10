@@ -1,7 +1,7 @@
 .nomi-face {
   position: absolute;
   top: 12px;
-  right: calc(12px + var(--nomi-covered, 0px));
+  right: 12px;
   z-index: 5;
   width: 176px;
   height: 176px;

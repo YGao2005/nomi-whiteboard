@@ -38,7 +38,6 @@ const shell = createShell({
   onSend: (text) => {
     const id = `person-${(shell.panel.transcript.lines().length + 1).toString()}`;
     shell.panel.transcript.set([...shell.panel.transcript.lines(), { id, who: "person", text }]);
-    shell.panel.chat.set([...shell.panel.chat.turns(), { id, who: "person", text }]);
   },
 });
 const notice = document.createElement("span");

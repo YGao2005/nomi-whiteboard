@@ -118,6 +118,8 @@ export const ICON_FILES = {
   sort: "line/sort-ascending",
   filter: "line/filter",
   menu: "tabler/menu-2",
+  lessonPause: "tabler/player-pause",
+  lessonPlay: "tabler/player-play",
   toolLock: "tabler/lock",
   toolUnlock: "tabler/lock-open",
   toolHand: "tabler/hand-stop",

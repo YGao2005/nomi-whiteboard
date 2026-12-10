@@ -231,16 +231,10 @@ test("a fault notice takes the caption slot with a warning glyph, and its button
   await expect(page.locator(".nomi-dock-notice-icon")).toBeHidden();
 });
 
-test("the Transcript button opens the side panel and the toggle is gone", async ({ page }) => {
+test("the card has no Transcript button and the toggle is hidden while the lesson runs", async ({ page }) => {
   await open(page, "dock=listening&tip=none");
   await expect(page.locator(".nomi-shell-toggle")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Transcript" })).toHaveAttribute(
-    "data-tip",
-    "Open the transcript",
-  );
-  await page.getByRole("button", { name: "Transcript" }).click();
-  await expect(page.locator(".nomi-board-panel")).toHaveAttribute("data-shown", "true");
-  await expect(page.locator(".nomi-dock")).toBeVisible();
+  await expect(page.locator(".nomi-dock").getByRole("button", { name: /Transcript|Chat/ })).toHaveCount(0);
 });
 
 test("first-run tips show one at a time and go away on a click or on use", async ({ page }) => {
@@ -251,8 +245,6 @@ test("first-run tips show one at a time and go away on a click or on use", async
   await tip.click();
   await expect(tip).toContainText("Type here instead of talking. Press / to jump here.");
   await page.keyboard.press("/");
-  await expect(tip).toContainText("Your transcript is here.");
-  await page.getByRole("button", { name: "Transcript" }).click();
   await expect(tip).toContainText("Circle anything on the board to ask about it.");
   await tip.click();
   await expect(tip).toHaveCount(0);

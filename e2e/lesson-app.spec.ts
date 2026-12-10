@@ -29,18 +29,13 @@ test("the page shows a start card, then runs a replayed lesson to its first ques
   expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);
 });
 
-test("a tip leaves after 6 seconds and stays away for the quiet time, and Show tips again brings it back at once", async ({
-  page,
-}) => {
+test("a tip leaves after 6 seconds and stays away for the quiet time", async ({ page }) => {
   await page.goto(`${REPLAY}&autostart=1`);
   const tip = page.locator(".nomi-coach-tip");
   await expect(tip).toBeVisible({ timeout: 60_000 });
   await expect(tip).toBeHidden({ timeout: 8_000 });
   await page.waitForTimeout(1500);
   await expect(tip).toHaveCount(0);
-  await page.getByRole("button", { name: "Lesson menu" }).click();
-  await page.getByRole("menuitem", { name: "Show tips again" }).click();
-  await expect(tip).toContainText("I'm listening", { timeout: 2_000 });
 });
 
 test("a typed answer becomes a lesson turn: it shows in the transcript and Nomi answers", async ({
@@ -52,7 +47,7 @@ test("a typed answer becomes a lesson turn: it shows in the transcript and Nomi 
   await box.fill("In front of the database");
   await box.press("Enter");
   await expect(page.locator("#app")).toHaveAttribute("data-lines", /^[1-9]/, { timeout: 30_000 });
-  await page.getByRole("button", { name: "Transcript" }).click();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
   await expect(page.locator(".nomi-board-panel")).toHaveAttribute("data-shown", "true");
   await expect(page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]')).toContainText(
     "In front of the database",
@@ -62,19 +57,30 @@ test("a typed answer becomes a lesson turn: it shows in the transcript and Nomi 
   ).toBeVisible();
 });
 
-test("the lesson menu pauses, and ends the lesson after a confirm", async ({ page }) => {
+test("the lesson bar pauses and continues, mutes Nomi's voice, opens the chat, and ends the lesson after a confirm", async ({
+  page,
+}) => {
   await page.goto(`${REPLAY}&autostart=1`);
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
-  await page.getByRole("button", { name: "Lesson menu" }).click();
-  const items = await page.getByRole("menuitem").allTextContents();
-  for (const name of ["Pause", "Speak aloud", "Show tips again", "End lesson"]) expect(items).toContain(name);
-  await page.getByRole("menuitem", { name: "End lesson" }).click();
-  await expect(page.getByRole("alertdialog", { name: "End this lesson?" })).toBeVisible();
+  const bar = page.getByRole("toolbar", { name: "Lesson" });
+  await expect(bar.getByRole("button")).toHaveCount(5);
+  await expect(page.getByRole("button", { name: "Lesson menu" })).toHaveCount(0);
+  await expect(page.locator(".nomi-dock-caption")).toBeVisible();
+  await bar.getByRole("button", { name: "Pause" }).click();
+  await expect(page.locator("#app")).toHaveAttribute("data-lane", /paused|stopped/);
+  await bar.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator("#app")).not.toHaveAttribute("data-lane", /paused|stopped/);
+  await bar.getByRole("button", { name: "Chat", exact: true }).click();
+  await expect(page.locator(".nomi-board-panel")).toHaveAttribute("data-shown", "true");
+  await expect(page.getByRole("region", { name: "Chat" }).getByRole("heading")).toHaveText("Chat");
+  await expect(page.locator(".nomi-side-panel-composer")).toHaveCount(0);
+  await bar.getByRole("button", { name: "End lesson" }).click();
+  await expect(page.getByRole("alertdialog", { name: "End the lesson?" })).toBeVisible();
   await page.getByRole("button", { name: "Keep going" }).click();
   await expect(page.getByRole("alertdialog")).toBeHidden();
-  await page.getByRole("button", { name: "Lesson menu" }).click();
-  await page.getByRole("menuitem", { name: "End lesson" }).click();
-  await page.getByRole("button", { name: "End lesson" }).click();
+  await expect(page.locator("#app")).toHaveAttribute("data-app", "running");
+  await bar.getByRole("button", { name: "End lesson" }).click();
+  await page.getByRole("button", { name: "End", exact: true }).click();
   await expect(page.locator("#app")).toHaveAttribute("data-app", "ended", { timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "Lesson ended" })).toBeVisible();
 });
@@ -261,7 +267,7 @@ test("a pen answer: Draw turns the pen on, a mouse stroke lands on the slide, Do
   await expect(done).toBeEnabled();
   await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
   await done.click();
-  await page.getByRole("button", { name: "Transcript" }).click();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
   await expect(page.locator('[data-thread="transcript"] [data-who="person"]').last()).toContainText(
     "Drew an answer",
     { timeout: 15_000 },

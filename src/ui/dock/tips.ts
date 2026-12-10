@@ -1,4 +1,4 @@
-export const TIP_ORDER = ["listening", "chat", "transcript", "circle", "hint"] as const;
+export const TIP_ORDER = ["listening", "chat", "circle", "hint"] as const;
 
 export type TipName = (typeof TIP_ORDER)[number];
 
@@ -11,7 +11,6 @@ export const TIP_TEXTS: Record<TipName, { listens: string; typed: string }> = {
     listens: "Type here instead of talking. Press / to jump here.",
     typed: "Type here instead of talking. Press / to jump here.",
   },
-  transcript: { listens: "Your transcript is here.", typed: "Your transcript is here." },
   circle: {
     listens: "Circle anything on the board to ask about it.",
     typed: "Circle anything on the board to ask about it.",

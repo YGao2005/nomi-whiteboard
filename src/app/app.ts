@@ -28,7 +28,8 @@ import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import { el } from "../ui/dom";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
-import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
+import { createLessonBar, type LessonBar } from "../ui/shell/lesson-bar";
+import { createLessonSteps } from "../ui/shell/lesson-steps";
 import { createShell, type Shell } from "../ui/shell/shell";
 import { BOARD_TOOLS } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
@@ -121,7 +122,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let speaker: Speaker | undefined;
   let tavusSpeaker: TavusSpeaker | null = null;
   let ears: BrowserEars | undefined;
-  let menu: LessonMenu | null = null;
+  let bar: LessonBar | null = null;
+  const steps = createLessonSteps();
   let idleTool = "selection";
   let begun = false;
   let ended = false;
@@ -245,11 +247,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     shell.corner.setPercent(zoom * 100);
   };
   canvas.insets = () => {
-    const covered =
-      Number.parseFloat(getComputedStyle(shell.element).getPropertyValue("--nomi-covered")) || 0;
     return {
       top: 72,
-      right: covered + (face.element.isConnected && face.element.dataset["state"] === "live" ? 192 : 0),
+      right: face.element.isConnected && face.element.dataset["state"] === "live" ? 192 : 0,
       bottom: shell.dockRoom(),
       left: 0,
     };
@@ -312,10 +312,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     await call?.end("leave");
     face.clear();
     relay?.dispose();
-    menu?.destroy();
+    bar?.destroy();
     ears?.stop();
     shell.setDock({ running: false });
-    menu?.element.remove();
+    bar?.element.remove();
+    steps.element.remove();
+    shell.boardMenu?.setUndoTurn(null);
     card.querySelector("h1")?.replaceChildren("Lesson ended");
     card.querySelector(".nomi-app-lede")?.replaceChildren(stopped?.text ?? "Thanks for learning with Nomi.");
     input.hidden = true;
@@ -433,7 +435,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   };
   const insetWatch = new MutationObserver(refitOnInsets);
   insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state"] });
-  insetWatch.observe(shell.element, { attributes: true, attributeFilter: ["data-covered"] });
   new ResizeObserver(refitOnInsets).observe(viewport.element);
   const syncPanel = () => {
     if (!controller) return;
@@ -444,12 +445,19 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const current = ui.caption !== null && ui.caption !== "";
     const all = current ? [...lines, { id: "now", who: "nomi" as const, text: ui.caption ?? "" }] : lines;
     shell.panel.transcript.set(all, current ? "now" : null);
-    shell.panel.chat.set(all.map((line) => ({ id: line.id, who: line.who, text: line.text })));
-    menu?.set({
+    bar?.set({
       paused: ui.lane === "paused" || ui.lane === "stopped",
       voice: ui.words === "voice",
       captions: ui.captions,
-      canUndoTurn: ui.canUndoTurn,
+    });
+    shell.boardMenu?.setUndoTurn(
+      ui.canUndoTurn
+        ? () => {
+            controller?.lane("undo_turn");
+          }
+        : null,
+    );
+    steps.set({
       step: ui.step === null ? null : (STEP_TITLES[ui.step] ?? ui.step),
       stepKey: ui.step,
       skipped: ui.skippedSteps,
@@ -511,14 +519,11 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         karaoke: options.voice !== "tavus",
         listening: () => call?.phase === "live" && tavusSpeaker?.speaking !== true,
         onMute: () => undefined,
-        onTranscript: () => {
-          shell.panel.open("transcript");
-        },
         onFocusBoard: () => {
           viewport.element.focus();
         },
       });
-      menu = createLessonMenu({
+      bar = createLessonBar({
         onPause: () => {
           wired.run("pause");
         },
@@ -531,17 +536,18 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         onCaptions: (on) => {
           wired.setCaptions(on);
         },
-        onShowTips: () => {
-          shell.tips.reset();
-        },
-        onUndoTurn: () => {
-          wired.lane("undo_turn");
+        onChat: () => {
+          shell.panel.toggle();
         },
         onEnd: () => {
           void endLesson();
         },
       });
-      shell.slots.topRight.append(menu.element);
+      shell.slots.lessonBar.append(bar.element);
+      shell.slots.topRight.append(steps.element);
+      shell.panel.model.subscribe(() => {
+        bar?.set({ chat: shell.panel.model.isOpen });
+      });
       wired.subscribe(syncPanel);
       cover.hidden = true;
       root.dataset["app"] = "running";

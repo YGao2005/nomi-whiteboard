@@ -47,9 +47,8 @@ const lessonThenRefusal = async (
 };
 
 const endLesson = async (page: import("@playwright/test").Page) => {
-  await page.getByRole("button", { name: "Lesson menu" }).click();
-  await page.getByRole("menuitem", { name: "End lesson" }).click();
   await page.getByRole("button", { name: "End lesson" }).click();
+  await page.getByRole("button", { name: "End", exact: true }).click();
   await expect(page.locator("#app")).toHaveAttribute("data-app", "ended", { timeout: 15_000 });
 };
 
@@ -68,7 +67,7 @@ test("a daily limit mid-lesson keeps the board and transcript and tells the rese
   await endLesson(page);
   await expect(page.locator(".nomi-app-limit")).toContainText(message);
   await expect(page.locator(".nomi-app-cover")).toBeHidden();
-  await page.getByRole("button", { name: "Transcript" }).click();
+  await page.getByRole("button", { name: "Open the transcript" }).click();
   await expect(page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]')).toContainText(
     "Lower the price",
   );
