@@ -1,10 +1,14 @@
 import { TavusCall, type CallOptions } from "../../src/tavus/call";
 import type { DailyFactory } from "../../src/tavus/daily";
 import type { TavusGateway } from "../../src/tavus/gateway";
+import { TavusRelay, type LessonSide, type RelayOptions } from "../../src/tavus/relay";
+import { TavusSpeaker, type SpeakerOptions } from "../../src/tavus/speaker";
 
 export interface RigOptions {
   maxSeconds?: number;
   capSeconds?: number;
+  speaker?: SpeakerOptions;
+  relay?: RelayOptions;
   call?: Partial<CallOptions>;
 }
 
@@ -13,6 +17,8 @@ type Message = { event_type: string; properties?: Record<string, unknown> };
 export const makeRig = (options: RigOptions = {}) => {
   const log: string[] = [];
   const sent: Message[] = [];
+  const lessonLog: string[] = [];
+  const speechLog: string[] = [];
   let deliver: (data: unknown) => void = () => undefined;
 
   const gateway: TavusGateway = {
@@ -55,6 +61,15 @@ export const makeRig = (options: RigOptions = {}) => {
     ...(options.capSeconds === undefined ? {} : { capSeconds: options.capSeconds }),
     ...options.call,
   });
+  const speaker = new TavusSpeaker(call, { ...options.speaker, onNote: (name) => speechLog.push(name) });
+  const lesson: LessonSide = {
+    talk: () => lessonLog.push("talk"),
+    hear: (settled, pending) => lessonLog.push(`hear:${settled}|${pending}`),
+    composing: () => lessonLog.push("composing"),
+    stuck: () => lessonLog.push("stuck"),
+  };
+  const relay = new TavusRelay(call, speaker, lesson, options.relay);
+
   const pal = (event: string, properties: Record<string, unknown> = {}, inference = "i1") => {
     deliver({
       message_type: "conversation",
@@ -79,7 +94,7 @@ export const makeRig = (options: RigOptions = {}) => {
     sent.filter((m) => m.event_type === "conversation.echo").map((m) => String(m.properties?.["text"]));
   const interrupts = () => sent.filter((m) => m.event_type === "conversation.interrupt").length;
 
-  return { call, log, sent, pal, user, raw, echoes, interrupts };
+  return { call, speaker, relay, log, sent, lessonLog, speechLog, pal, user, raw, echoes, interrupts };
 };
 
 export type Rig = ReturnType<typeof makeRig>;
