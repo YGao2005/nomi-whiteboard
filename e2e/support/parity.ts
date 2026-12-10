@@ -105,6 +105,34 @@ const blocks = (png: PNG): PNG => {
   return out;
 };
 
+const TITLE_BAR_HEIGHT = 53;
+const MAC_TITLE_FROM = 140;
+const WEB_TITLE_FROM = 16;
+const MAC_TITLE_WIDTH = 220;
+
+const moveTitleToWebPlace = (png: PNG): void => {
+  const rows = Math.min(png.height, TITLE_BAR_HEIGHT * SCALE);
+  const clear = (from: number, to: number, row: number) => {
+    for (let col = from * SCALE; col < to * SCALE; col++) {
+      const at = (row * png.width + col) * 4;
+      png.data[at] = 255;
+      png.data[at + 1] = 255;
+      png.data[at + 2] = 255;
+      png.data[at + 3] = 255;
+    }
+  };
+  for (let row = 0; row < rows; row++) {
+    const copy = Buffer.from(
+      png.data.subarray(
+        (row * png.width + MAC_TITLE_FROM * SCALE) * 4,
+        (row * png.width + (MAC_TITLE_FROM + MAC_TITLE_WIDTH) * SCALE) * 4,
+      ),
+    );
+    clear(0, MAC_TITLE_FROM + MAC_TITLE_WIDTH, row);
+    png.data.set(copy, (row * png.width + WEB_TITLE_FROM * SCALE) * 4);
+  }
+};
+
 export const compare = (state: string, webPng: Buffer, masks: Rect[]): Compared => {
   mkdirSync(OUT_DIR, { recursive: true });
   const mac = PNG.sync.read(readFileSync(join(REFERENCE_DIR, `${state}.png`)));
@@ -117,6 +145,7 @@ export const compare = (state: string, webPng: Buffer, masks: Rect[]): Compared 
     return out;
   };
   const a = crop(mac);
+  moveTitleToWebPlace(a);
   const b = crop(web);
   for (const rect of masks) {
     paint(a, rect);

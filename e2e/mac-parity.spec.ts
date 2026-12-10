@@ -8,7 +8,6 @@ test.setTimeout(600_000);
 const URL = "/lesson.html?replay=caching-draw&voice=none&topic=caching&autostart=1";
 const SLIDE_INSET = 8;
 
-const TITLE_BAR: Rect = [0, 0, 360, 53];
 const waitFonts = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => true));
 
 const lessonState = (page: Page) =>
@@ -166,7 +165,6 @@ test("the lesson page against the Mac reference pictures", async ({ page }) => {
     }
     await waitFonts(page);
     const masks: Rect[] = [
-      TITLE_BAR,
       ...referenceSlides(scene.name).map((rect) => inset(rect, SLIDE_INSET)),
       ...(await slideBoxes(page)).map((rect) => inset(rect, SLIDE_INSET)),
     ];

@@ -630,8 +630,11 @@
 }
 
 .nomi-shell-title {
+  align-self: flex-start;
+  margin-top: var(--nomi-titlebar-title-top);
   color: var(--nomi-text-primary);
   font: var(--nomi-type-body);
+  line-height: var(--nomi-titlebar-title-height);
 }
 
 .nomi-shell-titlebar .nomi-shell-top-right {
