@@ -845,4 +845,55 @@ test.describe("the lesson controller turns engine effects into UI state and UI a
     expect(got.second.xp).toBe(5);
     expect(got.unhandled).toEqual({});
   });
+  test("each chat line says how the person said it, the slide and the time, and tags Nomi's question and hint", async ({
+    page,
+  }) => {
+    const got = await page.evaluate(async () => {
+      const { scene, op, settle, playLoad } = window.kit.testkit;
+      const s = scene({ asked: "quiet" });
+      s.session.emit({ type: "narrate", turn: 1, unit: 1, text: "A cache keeps a copy." });
+      op(s, "m1", playLoad(0));
+      await settle();
+      s.clock.advance(1000);
+      s.session.open = { item: "q1", format: "open", turn: 1 };
+      s.session.emit({
+        type: "transcript",
+        turn: 1,
+        said: ["A cache keeps a copy.", "Why is it fast?"],
+        cut: false,
+      });
+      s.clock.advance(1000);
+      s.controller.submit("it is close by");
+      s.session.emit({ type: "spoke", text: "close to the CPU" });
+      s.controller.answer("Closer");
+      s.controller.run("hint");
+      s.session.emit({ type: "narrate", turn: 2, unit: 1, text: "Think of a desk." });
+      s.session.emit({ type: "transcript", turn: 2, said: ["Think of a desk."], cut: false });
+      const live = s.controller.state.liveLine;
+      s.session.emit({ type: "narrate", turn: 3, unit: 1, text: "Next." });
+      return { lines: s.controller.state.visibleTranscript, live };
+    });
+    expect(got.live).toMatchObject({ who: "nomi", text: "Think of a desk.", tag: "hint" });
+    expect(got.lines.map((line) => [line.who, line.via ?? line.tag ?? null, line.slide])).toEqual([
+      ["nomi", null, "t1s1"],
+      ["nomi", "question", "t1s1"],
+      ["person", "typed", "t1s1"],
+      ["person", "voice", "t1s1"],
+      ["person", "choice", "t1s1"],
+      ["nomi", "hint", "t1s1"],
+    ]);
+    expect(got.lines[0]?.at).toBe(0);
+    expect(got.lines[2]?.at).toBe(2000);
+  });
+
+  test("a failed turn leaves one note in the chat", async ({ page }) => {
+    const got = await page.evaluate(() => {
+      const s = window.kit.testkit.scene();
+      s.session.lane = { lane: "failed", why: "model" };
+      s.session.settle();
+      s.session.settle();
+      return s.controller.state.visibleTranscript.map((line) => [line.who, line.text]);
+    });
+    expect(got).toEqual([["note", "Nomi could not answer."]]);
+  });
 });

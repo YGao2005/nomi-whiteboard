@@ -84,3 +84,27 @@ test("a new slide pulls a learner who looked away back to it", async ({ page }) 
   await page.waitForTimeout(1500);
   expect(await slideInView(page, 1)).toBe(true);
 });
+
+test("a slide row in the Chat sends the board back to that slide, and Back to Nomi returns", async ({
+  page,
+}) => {
+  await page.goto(REPLAY);
+  await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
+  await page.waitForTimeout(800);
+  await page.mouse.move(640, 300);
+  await page.mouse.wheel(2400, 0);
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeVisible();
+  await expect.poll(() => slideInView(page, 0)).toBe(false);
+  await page
+    .getByRole("toolbar", { name: "Lesson" })
+    .getByRole("button", { name: "Chat", exact: true })
+    .click();
+  const row = page.locator(".nomi-transcript-slide").first();
+  await expect(row).toContainText("1");
+  await row.click();
+  await expect.poll(() => slideInView(page, 0), { timeout: 5_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  expect(await slideInView(page, 0)).toBe(true);
+  await page.getByRole("button", { name: "Back to Nomi" }).click();
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeHidden();
+});

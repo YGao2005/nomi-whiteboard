@@ -4,6 +4,7 @@ import { defaultMode, hit, speeds } from "../rules";
 import type { ModelTransport } from "../transport";
 import type {
   Action,
+  Area,
   Effect,
   Event,
   FakeLearner,
@@ -44,7 +45,8 @@ import {
   type Words,
 } from "./rules";
 import { LessonCamera } from "./camera";
-import { boxOf, circleQuestion, inWorld, loopOf, RING_MS } from "./circle";
+import { boxOf, circleQuestion, circleWords, inWorld, loopOf, RING_MS } from "./circle";
+import { chatLines, lineId, type LessonLine, type PersonVia } from "./lines";
 import { LessonSlides, playOf, slideOf, type PlayOp } from "./slides";
 import { LessonTimers } from "./timers";
 import { wordIndex, words as wordCount } from "./text";
@@ -53,12 +55,7 @@ export const CHIP_FADE_MS = 3000;
 export const NOTE_FADE_MS = 5000;
 export const PEN_WAIT_MS = 2000;
 
-export interface LessonLine {
-  id: string;
-  who: "nomi" | "person";
-  text: string;
-  cut?: boolean;
-}
+export type { LessonLine } from "./lines";
 
 export interface LessonFrame {
   id: string;
@@ -116,6 +113,7 @@ export interface LessonUi extends Base {
   composerPrompt: string;
   following: boolean;
   visibleTranscript: LessonLine[];
+  liveLine: LessonLine | null;
 }
 
 export interface LessonControllerOptions {
@@ -211,9 +209,12 @@ const opName = (json: string): string => {
   }
 };
 
-const key = (turn: number, part: number | string): string => `${String(turn)}/${String(part)}`;
+const FAILED_NOTES: Partial<Record<LessonLane, string>> = {
+  failed_model: "Nomi could not answer.",
+  failed_limit: "You used today's lessons.",
+};
 
-const lineId = (turn: number, index: number): string => `t${String(turn)}-${String(index)}`;
+const key = (turn: number, part: number | string): string => `${String(turn)}/${String(part)}`;
 
 export class LessonController {
   state: LessonUi;
@@ -228,6 +229,7 @@ export class LessonController {
   private readonly actions = new Map<string, string>();
   private readonly pictureWaits = new Map<string, Promise<void>>();
   private current: { turn: number; unit: number } | null = null;
+  private readonly unitAt = new Map<string, number>();
   private slides: LessonSlides | null = null;
   private readonly canvasMarks = new Map<string, { slide: string; step: number }>();
   private notes: string[] = [];
@@ -235,6 +237,12 @@ export class LessonController {
   private holding: { unit: number; total: number } | null = null;
   private chipCount = 0;
   private personCount = 0;
+  private noteCount = 0;
+  private hintAsked = false;
+  private answerInk: [number, number][][] = [];
+  private readonly asked = new Set<number>();
+  private readonly hinted = new Set<number>();
+  private readonly wrapped = new Set<number>();
   private attempts = 0;
   private sent: string[] = [];
   private unhandled: Record<string, number> = {};
@@ -340,10 +348,16 @@ export class LessonController {
       this.camera.reset();
       this.canvasMarks.clear();
       this.units.clear();
+      this.unitAt.clear();
       this.actions.clear();
       this.pictureWaits.clear();
       this.current = null;
       this.outcome = null;
+      this.hintAsked = false;
+      this.answerInk = [];
+      this.asked.clear();
+      this.hinted.clear();
+      this.wrapped.clear();
       this.attempts = 0;
       this.notes = [];
       this.sent = [];
@@ -357,7 +371,7 @@ export class LessonController {
     const said = text.trim();
     if (!this.running || !said) return;
     this.batch(() => {
-      this.personSaid(said);
+      this.personSaid(said, "typed");
       this.send({ type: "says", text: said });
     });
   }
@@ -393,6 +407,7 @@ export class LessonController {
       }
       this.personEdit({ added: [stroke.id], changed: [], removed: [] });
       const drawing = this.f.drawQuestion;
+      if (drawing) this.answerInk = [...this.answerInk, stroke.pts];
       if (!drawing && this.circled(slide, stroke)) {
         this.options.board.submitInk();
         return;
@@ -408,7 +423,12 @@ export class LessonController {
       const said = this.f.heard;
       if (!this.session?.answerDrawing(said, this.options.board.drawnArea() !== null)) return;
       this.options.board.submitInk();
-      this.personSaid(said === "" ? "Drew an answer" : said);
+      const area = this.options.board.drawnArea();
+      this.personSaid(said === "" ? "Drew an answer" : said, "drawing", {
+        ink: this.answerInk,
+        ...(area ? { area } : {}),
+      });
+      this.answerInk = [];
       this.refresh();
     });
   }
@@ -416,7 +436,7 @@ export class LessonController {
   answer(text: string): void {
     if (!this.running) return;
     this.batch(() => {
-      this.personSaid(text);
+      this.personSaid(text, "choice");
       this.send({ type: "submit", answer: text, grade: null });
     });
   }
@@ -493,11 +513,13 @@ export class LessonController {
     });
   }
 
-  show(slide: string): void {
+  show(slide: string, area?: Area): void {
     this.batch(() => {
+      this.setFollowing(false);
       this.slides?.pick(slide);
-      const target = this.options.board.slideArea([slide]);
+      const target = area ?? this.options.board.slideArea([slide]);
       if (target) this.camera.personMove(target, null);
+      if (area) this.options.board.ring(area, RING_MS, false);
     });
   }
 
@@ -718,8 +740,15 @@ export class LessonController {
     if (wait) this.pictureWaits.set(at, wait);
   }
 
+  private tagTurn(turn: number): void {
+    if (this.hintAsked) this.hinted.add(turn);
+    if (stepOf(this.f.stage) === "wrap") this.wrapped.add(turn);
+    this.hintAsked = false;
+  }
+
   private send(event: Event): void {
     if (!this.session) return;
+    if (event.type === "hint") this.hintAsked = true;
     this.sent = [...this.sent, JSON.stringify(event).slice(0, 60)].slice(-16);
     this.session.send(event);
   }
@@ -767,7 +796,7 @@ export class LessonController {
         this.setMic(effect["on"] as boolean);
         break;
       case "spoke":
-        this.personSaid(effect["text"] as string);
+        this.personSaid(effect["text"] as string, "voice");
         break;
       case "apply": {
         const turn = effect["turn"] as number;
@@ -841,9 +870,10 @@ export class LessonController {
       this.chip({ type: "circle_missed" });
       return true;
     }
-    if (origin) board.ring(inWorld(origin, found.area), RING_MS, false);
+    const area = origin ? inWorld(origin, found.area) : null;
+    if (area) board.ring(area, RING_MS, false);
     const question = circleQuestion(found);
-    this.personSaid(question);
+    this.personSaid(question, "circle", { ...circleWords(found), ...(area ? { area } : {}) });
     this.send({ type: "circled", text: question });
     return true;
   }
@@ -950,9 +980,11 @@ export class LessonController {
 
   private narrate(turn: number, unit: number, text: string): void {
     const before = this.current;
+    if (before?.turn !== turn) this.tagTurn(turn);
     if (before && before.turn === turn && before.unit !== unit) this.endUnit(before);
     this.units.set(key(turn, unit), text);
     this.current = { turn, unit };
+    if (!this.unitAt.has(key(turn, unit))) this.unitAt.set(key(turn, unit), this.options.clock.now());
     this.dirty = true;
     this.set({ caption: text, said: 0 });
     if (this.f.words !== "voice") return;
@@ -1041,29 +1073,60 @@ export class LessonController {
     const id = lineId(unit.turn, unit.unit - 1);
     const text = this.units.get(key(unit.turn, unit.unit));
     if (text === undefined || this.f.transcript.some((line) => line.id === id)) return;
-    this.set({ transcript: [...this.f.transcript, { id, who: "nomi", text }] });
+    this.set({ transcript: [...this.f.transcript, this.nomiLine(unit.turn, unit.unit - 1, text)] });
   }
 
   private fill(turn: number, said: string[], cut: boolean): void {
     const prefix = `t${String(turn)}-`;
     const at = this.f.transcript.findIndex((line) => line.id.startsWith(prefix));
+    const before = new Map(this.f.transcript.map((line) => [line.id, line]));
     const rest = this.f.transcript.filter((line) => !line.id.startsWith(prefix));
-    const lines = said.map((text, index): LessonLine => ({
-      id: lineId(turn, index),
-      who: "nomi",
-      text,
-      ...(cut && index === said.length - 1 ? { cut: true } : {}),
-    }));
+    const lines = said.map((text, index): LessonLine => {
+      const id = lineId(turn, index);
+      const old = before.get(id);
+      return {
+        ...(old ? { ...old, text } : this.nomiLine(turn, index, text)),
+        ...(cut && index === said.length - 1 ? { cut: true } : {}),
+      };
+    });
     rest.splice(Math.min(at < 0 ? rest.length : at, rest.length), 0, ...lines);
     this.set({ transcript: rest });
   }
 
-  private personSaid(text: string): void {
+  private nomiLine(turn: number, index: number, text: string): LessonLine {
+    const at = this.unitAt.get(key(turn, index + 1)) ?? this.options.clock.now();
+    return { id: lineId(turn, index), who: "nomi", text, at, slide: this.f.activeSlide };
+  }
+
+  private personSaid(
+    text: string,
+    via: PersonVia,
+    more: Pick<LessonLine, "thing" | "ask" | "area" | "ink"> = {},
+  ): void {
     this.clearChips();
     this.personCount++;
-    this.set({
-      transcript: [...this.f.transcript, { id: `p${String(this.personCount)}`, who: "person", text }],
-    });
+    const line: LessonLine = {
+      id: `p${String(this.personCount)}`,
+      who: "person",
+      text,
+      at: this.options.clock.now(),
+      slide: this.f.activeSlide,
+      via,
+      ...more,
+    };
+    this.set({ transcript: [...this.f.transcript, line] });
+  }
+
+  private note(text: string): void {
+    this.noteCount++;
+    const line: LessonLine = {
+      id: `n${String(this.noteCount)}`,
+      who: "note",
+      text,
+      at: this.options.clock.now(),
+      slide: this.f.activeSlide,
+    };
+    this.set({ transcript: [...this.f.transcript, line] });
   }
 
   private chip(kind: ChipKind): void {
@@ -1093,6 +1156,12 @@ export class LessonController {
     const snap = readSnapshot(this.session.snapshot());
     const { open } = snap;
     const drawQuestion = snap.lane === "waiting" && open?.format === "draw";
+    if (open && !this.asked.has(open.turn)) {
+      this.asked.add(open.turn);
+      this.dirty = true;
+    }
+    const failed = FAILED_NOTES[snap.lane];
+    if (failed && snap.lane !== this.f.lane) this.note(failed);
     this.set({
       lane: snap.lane,
       stage: snap.stage,
@@ -1130,15 +1199,20 @@ export class LessonController {
     for (const listener of [...this.listeners]) listener();
   }
 
-  private visibleTranscript(): LessonLine[] {
-    const { current } = this;
-    if (this.f.caption === null || !current) return this.f.transcript;
-    const hidden = lineId(current.turn, current.unit - 1);
-    return this.f.transcript.filter((line) => line.id !== hidden);
+  private chat(): { visible: LessonLine[]; live: LessonLine | null } {
+    const { current, f } = this;
+    const tags = { asked: this.asked, hinted: this.hinted, wrapped: this.wrapped };
+    if (f.caption === null || !current)
+      return { visible: chatLines(f.transcript, f.frames, tags), live: null };
+    const id = lineId(current.turn, current.unit - 1);
+    const now = this.nomiLine(current.turn, current.unit - 1, f.caption);
+    const lines = chatLines([...f.transcript.filter((line) => line.id !== id), now], f.frames, tags);
+    return { visible: lines.slice(0, -1), live: lines.at(-1) ?? null };
   }
 
   private build(): LessonUi {
     const { f } = this;
+    const chat = this.chat();
     return {
       ...f,
       running: f.kind !== null,
@@ -1150,7 +1224,8 @@ export class LessonController {
       canListen: this.canListen,
       composerPrompt: f.listening ? "Listening… or type" : "Answer, or ask anything",
       following: this.options.board.following,
-      visibleTranscript: this.visibleTranscript(),
+      visibleTranscript: chat.visible,
+      liveLine: chat.live,
     };
   }
 }

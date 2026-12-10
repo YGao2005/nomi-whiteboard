@@ -9,6 +9,7 @@ import { createLessonBar } from "./shell/lesson-bar";
 import { createLessonSteps } from "./shell/lesson-steps";
 import { createFace, type FaceLook, type FaceSize } from "../tavus/face";
 import { createShell, type ChromeState } from "./shell/shell";
+import type { TranscriptLine, TranscriptSlide } from "./panel/transcript";
 
 const POLICY: PanelPolicy = { width: 280, keptWidth: 480 };
 
@@ -112,6 +113,97 @@ const TURNS = [
   ["person", "Decode turns the bits into signals for the ALU"],
   ["nomi", "Right. Now watch the execute step."],
 ] as const;
+
+const LESSON_START = new Date(2026, 11, 10, 14, 14).getTime();
+const MINUTE = 60_000;
+const S1: TranscriptSlide = { id: "t1s1", n: 1, title: "Fetch, decode, execute" };
+const S2: TranscriptSlide = { id: "t3s1", n: 2, title: "Two boxes" };
+const S3: TranscriptSlide = { id: "t5s1", n: 3, title: "Slowest step sets speed" };
+const S4: TranscriptSlide = { id: "t8s1", n: 4, title: "Draw it" };
+const ADD_BOX = { x: 2200, y: 180, w: 420, h: 90 };
+const HALF_BEAT: [number, number][][] = [
+  [
+    [720, 120],
+    [720, 560],
+  ],
+  [
+    [600, 600],
+    [720, 640],
+    [840, 600],
+  ],
+];
+
+const said = (
+  id: string,
+  who: TranscriptLine["who"],
+  minute: number,
+  slide: TranscriptSlide,
+  text: string,
+  more: Partial<TranscriptLine> = {},
+): TranscriptLine => ({
+  id,
+  who,
+  text,
+  at: LESSON_START + minute * MINUTE,
+  slide,
+  target: { slide: slide.id },
+  ...more,
+});
+
+export const CHAT_LESSON: TranscriptLine[] = [
+  said("t1-0", "nomi", 0, S1, "A CPU runs one instruction per beat of its clock: fetch, decode, execute."),
+  said("t1-1", "nomi", 0, S1, "Each step has to finish inside one beat."),
+  said("p1", "person", 1, S1, "So the slowest step decides the beat?", { via: "voice" }),
+  said("t2-0", "nomi", 1, S1, "Yes. Hold that thought, we'll see it on the next slide."),
+  said("p2", "person", 2, S2, "I circled the green add box. What is it?", {
+    via: "circle",
+    thing: "the green add box",
+    ask: "What is it?",
+    target: { slide: S2.id, area: ADD_BOX },
+  }),
+  said(
+    "t3-0",
+    "nomi",
+    2,
+    S2,
+    "That's the add step. The ALU adds two numbers there, and it takes the longest.",
+  ),
+  said("t3-1", "nomi", 3, S2, "Now watch what happens when the clock ticks before the add step is", {
+    cut: true,
+  }),
+  said("p3", "person", 3, S2, "wait, what's the red X?", { via: "typed" }),
+  said("t4-0", "nomi", 3, S2, "The red X is where the beat ended too early, so the add step got cut off."),
+  said("t5-0", "nomi", 4, S3, "If the add step got faster, what would happen to the shortest safe beat?", {
+    tag: "question",
+  }),
+  said(
+    "t6-0",
+    "nomi",
+    5,
+    S3,
+    "Look at the green add box. The beat waits for it. What if it took half as long?",
+    {
+      tag: "hint",
+    },
+  ),
+  said("p4", "person", 5, S3, "It could get shorter", { via: "choice" }),
+  said("t7-0", "nomi", 5, S3, "Yes. The add step was holding the beat back, so the beat can shrink."),
+  said("n1", "note", 6, S3, "Nomi could not answer."),
+  said("t8-0", "nomi", 8, S4, "Draw where the beat would end if the add step took half as long.", {
+    tag: "question",
+  }),
+  said("p5", "person", 9, S4, "Drew an answer", { via: "drawing", ink: HALF_BEAT }),
+  said("t9-0", "nomi", 9, S4, "Good. The beat now ends in the middle of the old add box."),
+];
+
+export const CHAT_LIVE: TranscriptLine = said(
+  "t10-0",
+  "nomi",
+  10,
+  S4,
+  "Now one beat can be as short as the next slowest",
+  { live: true },
+);
 
 export const shellFixture = (): HTMLElement => {
   const canvas = el("div", { class: "fx-canvas" });
@@ -260,6 +352,7 @@ export const dockFixture = (
   timeline: string | null = null,
   chrome = false,
   faceFixture: FaceFixture | null = null,
+  chat: string | null = null,
 ): HTMLElement => {
   const store = memoryStore();
   const first = TIP_ORDER.indexOf((tip ?? "") as TipName);
@@ -370,7 +463,18 @@ export const dockFixture = (
     steps.set({ step: "Practice", stepKey: "practice", skipped: [] });
     shell.slots.topRight.append(steps.element);
     shell.setTitle("How CPUs run programs");
-    shell.panel.transcript.set(TURNS.map(([who, text], n) => ({ id: `t${n.toString()}`, who, text })));
+    const go: string[] = [];
+    shell.panel.transcript.onGo((target) => go.push(target.area ? `${target.slide}:area` : target.slide));
+    const lines =
+      chat === "empty"
+        ? []
+        : chat === "live"
+          ? [...CHAT_LESSON, CHAT_LIVE]
+          : chat === "short"
+            ? CHAT_LESSON.slice(0, 4)
+            : CHAT_LESSON;
+    shell.panel.transcript.set(lines, chat === "live" ? CHAT_LIVE.id : null);
+    Object.assign(window, { __chatGo: go, __transcript: shell.panel.transcript, __chatLesson: CHAT_LESSON });
     Object.assign(window, { __lessonBar: bar });
   }
   if (faceFixture) {

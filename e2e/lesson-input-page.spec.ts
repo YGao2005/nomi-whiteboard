@@ -60,7 +60,8 @@ test("the P key turns the pen on, a loop around a thing asks about it, a plain l
   await expect(page.locator(".nomi-ring")).toBeVisible();
   await page.getByRole("button", { name: "Chat", exact: true }).click();
   const person = page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]');
-  await expect(person.last()).toContainText("I circled the");
+  await expect(person.last()).toHaveAttribute("data-kind", "circle");
+  await expect(person.last().locator(".nomi-transcript-chip")).toHaveAttribute("aria-label", /^Show the \S+/);
   const asked = await person.count();
   await expect(page.locator(".nomi-ink")).toHaveCount(0, { timeout: 10_000 });
   await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
