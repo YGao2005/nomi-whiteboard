@@ -59,9 +59,16 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
   const query = `voice=none&topic=${encodeURIComponent(topic)}`;
   const url = hostedBase ? `${hostedBase}/lesson.html?${query}` : `lesson.html?${query}`;
   await learner.start(url);
-  await page.waitForFunction(() => document.querySelectorAll(".slot-label").length > 0, null, {
-    timeout: 90_000,
-  });
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll(".slot-label").length > 0 ||
+      /used up|daily limit|not available|could not answer/i.test(document.body.innerText),
+    null,
+    { timeout: 90_000 },
+  );
+  expect(await page.locator("body").innerText()).not.toMatch(
+    /used up|daily limit|not available|could not answer/i,
+  );
   marks["firstSlideMs"] = Date.now() - t0;
   await rec.shot("first-slide");
 
