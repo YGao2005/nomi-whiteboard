@@ -87,7 +87,7 @@ export class Learner {
     await this.page.mouse.move(cx, cy - 60, { steps: 8 });
     await this.page.mouse.move(cx + 80, cy, { steps: 8 });
     await this.page.mouse.up();
-    await this.page.getByRole("button", { name: "Send your drawing" }).click();
+    await this.page.getByRole("button", { name: "Send your drawing" }).click({ timeout: 5000 });
   }
 
   async transcript(): Promise<void> {
