@@ -373,7 +373,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     }
     const tavus = options.tavus ?? {};
     if (tavus.micFirst) say(MIC_FIRST_TEXT);
-    mic = typeof tavus.audioSource === "object" ? "ok" : await probeMic();
+    const video = tavus.micFirst ? false : (tavus.video ?? true);
+    mic = typeof tavus.audioSource === "object" ? "ok" : await probeMic(video);
     mark("mic", mic);
     if (mic !== "ok") {
       banner.textContent = NO_MIC_TEXT;
@@ -382,7 +383,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     say(GETTING_READY_TEXT);
     const media = {
       audioSource: mic === "ok" ? (tavus.audioSource ?? true) : false,
-      video: tavus.micFirst ? false : (tavus.video ?? true),
+      video,
     };
     if (tavus.route === "a") {
       await routeA(browser, media);

@@ -2,16 +2,31 @@ export type MicState = "ok" | "blocked" | "missing";
 
 type Devices = Pick<MediaDevices, "getUserMedia"> | undefined;
 
+const ask = async (devices: NonNullable<Devices>, video: boolean): Promise<void> => {
+  const stream = await devices.getUserMedia({ audio: true, video });
+  for (const track of stream.getTracks()) track.stop();
+};
+
+const nameOf = (error: unknown): string => (error instanceof DOMException ? error.name : "");
+
 export const probeMic = async (
+  video = false,
   devices: Devices = (navigator as { mediaDevices?: MediaDevices }).mediaDevices,
 ): Promise<MicState> => {
   if (devices === undefined) return "missing";
   try {
-    const stream = await devices.getUserMedia({ audio: true });
-    for (const track of stream.getTracks()) track.stop();
+    await ask(devices, video);
     return "ok";
   } catch (error) {
-    const name = error instanceof DOMException ? error.name : "";
+    const name = nameOf(error);
+    if (name === "NotAllowedError" || name === "SecurityError") return "blocked";
+    if (!video) return "missing";
+  }
+  try {
+    await ask(devices, false);
+    return "ok";
+  } catch (error) {
+    const name = nameOf(error);
     return name === "NotAllowedError" || name === "SecurityError" ? "blocked" : "missing";
   }
 };

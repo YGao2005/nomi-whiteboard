@@ -553,8 +553,8 @@ export class TalkerTransport implements ModelTransport {
       const start = anchor + spoken * msPerWord;
       starts.set(i, start);
       spoken += words(seg.text.replace(/^say(\[[^\]]*\])?:/, ""));
-      const name = SAY_NAME.exec(seg.text)?.[1]?.trim();
-      const block = ready.find((t) => t.name === name)?.block;
+      const name = SAY_NAME.exec(seg.text)?.[1]?.trim().toLowerCase();
+      const block = ready.find((t) => t.name.toLowerCase() === name)?.block;
       if (block === undefined) return;
       needs.set(i, block + 1);
       blockDue.set(block, Math.min(blockDue.get(block) ?? Infinity, start - LEAD_MS));
