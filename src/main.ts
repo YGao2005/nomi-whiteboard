@@ -73,6 +73,7 @@ const start = async () => {
   replay = new Replay(viewport, new BoardHost(), deck, { speed }, show);
   replay.follow = following;
   viewport.onUserMove = userMoved;
+  if (params.get("frames") === "1") Object.assign(window, { nomiFrames: replay.frames });
   await replay.run();
 };
 
