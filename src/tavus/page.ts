@@ -5,6 +5,9 @@ import { Viewport } from "../canvas/viewport";
 import { createShell } from "../ui/shell/shell";
 import { TavusCall } from "./call";
 import { realDaily, type DailyFactory } from "./daily";
+import { describeStartError } from "./errors";
+import { FallbackSpeaker } from "./fallback";
+import { BrowserSpeaker } from "./browser-speaker";
 import { createFace } from "./face";
 import { httpGateway } from "./gateway";
 import { TavusRelay, watchPen, type LessonSide } from "./relay";
@@ -84,12 +87,23 @@ const call = new TavusCall({
   onTrack: (kind, track) => {
     face.attach(kind, track);
   },
+  onEnd: (reason) => {
+    mark("call-ended", reason);
+    face.clear();
+    speaker.fallBack();
+    notice(
+      reason === "leave"
+        ? "Call ended. Voice from the browser."
+        : "The call dropped. Voice from the browser.",
+    );
+  },
 });
-const speaker = new TavusSpeaker(call, {
+const tavusSpeaker = new TavusSpeaker(call, {
   onNote: (name, detail) => {
     mark(name, detail);
   },
 });
+const speaker = new FallbackSpeaker(tavusSpeaker, new BrowserSpeaker());
 
 const lines: { id: string; who: "nomi" | "person"; text: string }[] = [];
 const addLine = (who: "nomi" | "person", text: string) => {
@@ -170,7 +184,7 @@ const lesson: LessonSide = {
     tutor.turn("(The learner looks confused. Explain the last point more simply, in two short sentences.)");
   },
 };
-const relay = new TavusRelay(call, speaker, lesson, {
+const relay = new TavusRelay(call, tavusSpeaker, lesson, {
   onNote: (name, detail) => {
     mark(name, detail);
   },
@@ -215,6 +229,17 @@ end.className = "nomi-pill";
 end.textContent = "End";
 shell.slots.top.append(start, end, status);
 
+const noticeEl = document.createElement("span");
+noticeEl.className = "nomi-pill";
+noticeEl.setAttribute("role", "alert");
+noticeEl.hidden = true;
+shell.slots.top.append(noticeEl);
+function notice(text: string) {
+  noticeEl.textContent = text;
+  noticeEl.hidden = text === "";
+  mark("notice", text);
+}
+
 const show = (phase: string) => {
   state.phase = phase;
   app.dataset["call"] = phase;
@@ -243,8 +268,12 @@ start.addEventListener("click", () => {
       window.setTimeout(begin, 6000);
     })
     .catch((error: unknown) => {
-      state.error = error instanceof Error ? error.message : String(error);
+      const described = describeStartError(error);
+      state.error = described.code;
       show("error");
+      speaker.fallBack();
+      notice(`${described.message} The lesson goes on with browser voice.`);
+      begin();
     });
 });
 end.addEventListener("click", () => {

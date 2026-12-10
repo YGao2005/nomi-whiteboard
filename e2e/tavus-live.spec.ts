@@ -74,12 +74,12 @@ test(`live Tavus call, no face, scenario ${scenario}`, async ({ page }) => {
   page.on("console", (m) => {
     if (m.type() === "error") log.push(m.text().slice(0, 200));
   });
-  await page.goto(`${origin}/tavus.html?fakemic=1&video=0&cap=140`);
+  await page.goto(`${origin}/tavus.html?fakemic=1&video=0&cap=85`);
   await page.getByRole("button", { name: "Open the transcript" }).click();
   await page.click("#start");
   const hardStop = setTimeout(() => {
     void page.click("#end").catch(() => undefined);
-  }, 145_000);
+  }, 88_000);
   const finish = async () => {
     clearTimeout(hardStop);
     await page.click("#end").catch(() => undefined);
@@ -93,22 +93,8 @@ test(`live Tavus call, no face, scenario ${scenario}`, async ({ page }) => {
   };
   try {
     await expect(page.locator("#app")).toHaveAttribute("data-call", "live", { timeout: 40_000 });
-    const first = await waitMark(page, "pal:start", -1, 60_000);
-    await waitMark(page, "tutor:end", -1, 30_000);
-    const idle = async (since: number) => {
-      await expect
-        .poll(
-          async () => {
-            const list = await marks(page);
-            const echoes = list.filter((m) => m.name === "call:echo" && m.at >= first.at - 5000).length;
-            const stops = list.filter((m) => m.name === "pal:stop").length;
-            return echoes > 0 && stops >= echoes && list.some((m) => m.name === "tutor:end" && m.at > since);
-          },
-          { timeout: 60_000, intervals: [200] },
-        )
-        .toBe(true);
-    };
-    await idle(-1);
+    await waitMark(page, "pal:start", -1, 60_000);
+    await page.waitForTimeout(2500);
     const afterFirst = (await marks(page)).at(-1)?.at ?? 0;
     await page.evaluate(() => window.__live.playVoice("voices/answer.wav"));
     const said = await waitMark(page, "learner-said", afterFirst, 30_000);

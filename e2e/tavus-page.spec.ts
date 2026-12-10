@@ -4,6 +4,7 @@ interface Room {
   sent: { event_type: string; properties?: Record<string, unknown> }[];
   emit: (data: unknown) => void;
   left: boolean;
+  drop: () => void;
 }
 
 declare global {
@@ -28,11 +29,19 @@ const sse = (text: string) =>
 
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
 
-const prepare = async (page: Page) => {
+const prepare = async (page: Page, startAs?: { status: number; body: object }) => {
   const ended: string[] = [];
   await page.route(`${GATEWAY}/**`, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    if (request.url().endsWith("/tavus/start") && startAs) {
+      return route.fulfill({
+        status: startAs.status,
+        headers: cors,
+        contentType: "application/json",
+        body: JSON.stringify(startAs.body),
+      });
+    }
     if (request.url().endsWith("/tavus/start")) {
       return route.fulfill({
         status: 200,
@@ -63,7 +72,25 @@ const prepare = async (page: Page) => {
     });
   });
   await page.addInitScript(() => {
-    const room = { sent: [] as unknown[], emit: () => undefined, left: false } as unknown as Room;
+    const spoken: string[] = [];
+    (window as unknown as { __spoken: string[] }).__spoken = spoken;
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        speak: (u: SpeechSynthesisUtterance) => {
+          spoken.push(u.text);
+          setTimeout(() => {
+            u.onend?.(new Event("end") as SpeechSynthesisEvent);
+          }, 30);
+        },
+        cancel: () => undefined,
+      },
+    });
+    const room = {
+      sent: [] as unknown[],
+      emit: () => undefined,
+      left: false,
+      drop: () => undefined,
+    } as unknown as Room;
     window.__room = room;
     (window as unknown as { __tavusDaily: unknown }).__tavusDaily = () =>
       Promise.resolve({
@@ -80,6 +107,9 @@ const prepare = async (page: Page) => {
         },
         onTrack: () => undefined,
         onError: () => undefined,
+        onLeft: (fn: () => void) => {
+          room.drop = fn;
+        },
       });
   });
   await page.goto(`/tavus.html?gw=${encodeURIComponent(GATEWAY)}&cap=140&video=0#code=test-code-0000000000`);
@@ -216,4 +246,51 @@ test("the end button ends the call at the gateway and leaves the room", async ({
   expect(ended).toHaveLength(1);
   expect(JSON.parse(ended[0] ?? "{}")).toEqual({ conversation_id: "c1" });
   expect(await page.evaluate(() => window.__room.left)).toBe(true);
+});
+
+const spoken = (page: Page) => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
+
+test("minutes used up: a clear notice, and the lesson goes on with browser voice", async ({ page }) => {
+  await prepare(page, { status: 429, body: { error: "rate_limited", limit: "tavus_cap" } });
+  await page.click("#start");
+  await expect(page.locator("#app")).toHaveAttribute("data-call", "error");
+  await expect(page.locator('[role="alert"]')).toContainText("video minutes for this invite are used up");
+  await expect
+    .poll(() => spoken(page))
+    .toEqual([
+      "Welcome to the lesson.",
+      "The colonists wanted a say in their own taxes.",
+      "Can you guess why they were angry?",
+    ]);
+  expect(await echoes(page)).toEqual([]);
+});
+
+test("a bad key or Tavus outage: a clear notice, browser voice", async ({ page }) => {
+  await prepare(page, { status: 502, body: { error: "tavus_error" } });
+  await page.click("#start");
+  await expect(page.locator('[role="alert"]')).toContainText("Check the Tavus key and plan");
+  await expect.poll(() => spoken(page).then((s) => s.length)).toBeGreaterThan(0);
+});
+
+test("the call drops mid-line: the line and the rest of the lesson continue with browser voice", async ({
+  page,
+}) => {
+  const ended = await prepare(page);
+  await page.click("#start");
+  await emit(page, "system.pal_present");
+  await expect.poll(() => echoes(page).then((e) => e.length)).toBe(1);
+  await emit(page, "conversation.started_speaking", { role: "pal" }, { inference_id: "a" });
+  await page.evaluate(() => {
+    window.__room.drop();
+  });
+  await expect(page.locator('[role="alert"]')).toContainText("The call dropped");
+  await expect
+    .poll(() => spoken(page))
+    .toEqual([
+      "Welcome to the lesson.",
+      "The colonists wanted a say in their own taxes.",
+      "Can you guess why they were angry?",
+    ]);
+  expect(await echoes(page)).toEqual(["Welcome to the lesson."]);
+  await expect.poll(() => ended.length).toBe(1);
 });

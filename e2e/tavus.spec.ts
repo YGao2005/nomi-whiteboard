@@ -149,6 +149,7 @@ test.describe("call object", () => {
               onMessage: () => undefined,
               onTrack: () => undefined,
               onError: () => undefined,
+              onLeft: () => undefined,
             }),
         });
         await call.start();

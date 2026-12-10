@@ -10,6 +10,7 @@ export interface CallOptions {
   audioSource?: MediaStreamTrack | boolean;
   video?: boolean;
   capSeconds?: number;
+  onEnd?: (reason: EndReason) => void;
   onTrack?: (kind: "video" | "audio", track: MediaStreamTrack) => void;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -80,6 +81,9 @@ export class TavusCall {
       port.onTrack((kind, track) => {
         this.mark(`track:${kind}`);
         this.options.onTrack?.(kind, track);
+      });
+      port.onLeft(() => {
+        void this.end("gone");
       });
       port.onError((message) => {
         this.mark("daily-error", message);
@@ -171,5 +175,6 @@ export class TavusCall {
       this.port ? this.port.leave() : Promise.resolve(),
     ]);
     this.mark("ended");
+    this.options.onEnd?.(this.endedBy ?? "leave");
   }
 }
