@@ -66,6 +66,13 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       pointerEvents: "none",
       visibility: "hidden",
     });
+    let sized = viewport.element.getBoundingClientRect();
+    new ResizeObserver(() => {
+      const next = viewport.element.getBoundingClientRect();
+      if (next.width === sized.width && next.height === sized.height) return;
+      sized = next;
+      if (this.following) this.refit();
+    }).observe(viewport.element);
     viewport.panOnDrag = true;
     viewport.element.dataset["drag"] = "pan";
     viewport.element.classList.add("nomi-grid");
