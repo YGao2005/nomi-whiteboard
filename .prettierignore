@@ -7,3 +7,4 @@ pnpm-lock.yaml
 packages/*/pkg
 packages/*/target
 packages/lesson-wasm/test/fixtures
+e2e/mac-reference

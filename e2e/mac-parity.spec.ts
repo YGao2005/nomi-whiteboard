@@ -1,0 +1,155 @@
+import { expect, test, type Page } from "@playwright/test";
+import { compare, inset, referenceSlides, report, type Compared, type Rect } from "./support/parity";
+
+test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+test.setTimeout(600_000);
+
+const URL = "/lesson.html?replay=caching&voice=none&topic=caching&autostart=1";
+const TITLE_BAR: Rect = [0, 0, 190, 53];
+const SLIDE_INSET = 8;
+
+const waitFonts = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => true));
+
+const lessonState = (page: Page) =>
+  page.evaluate(() => {
+    const ctl = (
+      window as unknown as { __app: { controller: { state: { questionOpen: boolean; lane: string } } } }
+    ).__app.controller;
+    return { open: ctl.state.questionOpen, lane: ctl.state.lane };
+  });
+
+const answer = (page: Page, text: string) =>
+  page.evaluate((value) => {
+    (window as unknown as { __app: { controller: { answer: (t: string) => void } } }).__app.controller.answer(
+      value,
+    );
+  }, text);
+
+const firstQuestion = async (page: Page) => {
+  await page.goto(URL);
+  await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { __app: { controller: { state: { lane: string } } } }).__app.controller.state
+        .lane === "waiting",
+    undefined,
+    { timeout: 60_000 },
+  );
+  await page.waitForTimeout(1500);
+};
+
+const slideBoxes = async (page: Page): Promise<Rect[]> =>
+  page.evaluate(() => {
+    const view = document.querySelector<HTMLElement>(".viewport");
+    if (!view) return [];
+    const x = Number(view.dataset["x"]);
+    const y = Number(view.dataset["y"]);
+    const zoom = Number(view.dataset["zoom"]);
+    const count = document.querySelectorAll(".slot-label").length;
+    const pitch = 1280 + 240;
+    return Array.from({ length: count }, (_, index): [number, number, number, number] => [
+      x + index * pitch * zoom,
+      y,
+      1280 * zoom,
+      720 * zoom,
+    ]);
+  });
+
+const untilSlides = async (page: Page, count: number) => {
+  const answers = ["It expires the entry", "It expires the entry", "It expires the entry"];
+  const deadline = Date.now() + 120_000;
+  for (let round = 0; Date.now() < deadline; round++) {
+    if ((await page.locator(".slot-label").count()) >= count) break;
+    const now = await lessonState(page);
+    if (now.open && now.lane === "waiting") await answer(page, answers[round % answers.length] ?? "");
+    await page.waitForTimeout(700);
+  }
+  await page.waitForTimeout(2500);
+};
+
+interface Scene {
+  name: string;
+  drive: (page: Page) => Promise<boolean>;
+}
+
+const scenes: Scene[] = [
+  {
+    name: "lesson-first-slide",
+    drive: async (page) => {
+      await firstQuestion(page);
+      return true;
+    },
+  },
+  {
+    name: "dock-typing",
+    drive: async (page) => {
+      await firstQuestion(page);
+      await page
+        .locator(".nomi-dock")
+        .getByPlaceholder("Answer, or ask anything")
+        .fill("In front of the database");
+      return true;
+    },
+  },
+  {
+    name: "status-pill-drawing",
+    drive: async (page) => {
+      await firstQuestion(page);
+      await answer(page, "It expires the entry");
+      await expect(page.locator(".nomi-status-pill")).toContainText("drawing", { timeout: 30_000 });
+      return true;
+    },
+  },
+  {
+    name: "lesson-two-slides",
+    drive: async (page) => {
+      await firstQuestion(page);
+      await untilSlides(page, 2);
+      return true;
+    },
+  },
+  {
+    name: "tools-tray-open",
+    drive: async (page) => {
+      await firstQuestion(page);
+      const more = page.getByRole("button", { name: "More tools" });
+      if ((await more.count()) === 0) return false;
+      await untilSlides(page, 2);
+      await more.click();
+      await page.waitForTimeout(400);
+      return true;
+    },
+  },
+  {
+    name: "lesson-ended",
+    drive: async (page) => {
+      await firstQuestion(page);
+      await page.getByRole("button", { name: "Lesson menu" }).click();
+      await page.getByRole("menuitem", { name: "End lesson" }).click();
+      await page.getByRole("button", { name: "End lesson" }).click();
+      await expect(page.locator("#app")).toHaveAttribute("data-app", "ended", { timeout: 15_000 });
+      await page.waitForTimeout(800);
+      return true;
+    },
+  },
+];
+
+test("the lesson page against the Mac reference pictures", async ({ page }) => {
+  const rows: Compared[] = [];
+  const missing: string[] = [];
+  for (const scene of scenes) {
+    const built = await scene.drive(page);
+    if (!built) {
+      missing.push(scene.name);
+      continue;
+    }
+    await waitFonts(page);
+    const masks: Rect[] = [
+      TITLE_BAR,
+      ...referenceSlides(scene.name).map((rect) => inset(rect, SLIDE_INSET)),
+      ...(await slideBoxes(page)).map((rect) => inset(rect, SLIDE_INSET)),
+    ];
+    rows.push(compare(scene.name, await page.screenshot(), masks));
+  }
+  report(rows, missing);
+});

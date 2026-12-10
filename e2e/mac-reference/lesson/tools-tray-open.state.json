@@ -1,0 +1,445 @@
+{
+ "activeHtml": null,
+ "back": false,
+ "bench": {},
+ "camera": {
+  "x": 746.1224489795917,
+  "y": -213.06122448979593,
+  "zoom": 0.5104166666666666
+ },
+ "canRedo": false,
+ "canUndo": false,
+ "canvasOrigin": 0,
+ "canvasTop": 53,
+ "clear": {
+  "bottom": 234,
+  "right": 0,
+  "top": 72
+ },
+ "cue": null,
+ "cursor": null,
+ "editing": false,
+ "events": [],
+ "following": true,
+ "fps": null,
+ "id": "lesson-ref",
+ "imageNotes": {},
+ "kinds": [
+  {
+   "box": [
+    0,
+    0,
+    1280,
+    720
+   ],
+   "id": "prime-1",
+   "kind": "slide"
+  },
+  {
+   "box": [
+    64,
+    48,
+    1152,
+    47
+   ],
+   "id": "01M9GSX6QNV8GAK53GEBW09SHY",
+   "kind": "text"
+  },
+  {
+   "box": [
+    64,
+    119,
+    1152,
+    32
+   ],
+   "id": "01M9GSXQH642N3PE3CZ3504S2W",
+   "kind": "text"
+  },
+  {
+   "box": [
+    64,
+    163,
+    1152,
+    96
+   ],
+   "id": "01M9GSXQH6W12X86J67PV08MWW",
+   "kind": "answer-free"
+  },
+  {
+   "box": [
+    1360,
+    0,
+    1280,
+    720
+   ],
+   "id": "ex-1",
+   "kind": "slide"
+  },
+  {
+   "box": [
+    1424,
+    48,
+    1152,
+    47
+   ],
+   "id": "01M9GSXTK58SKC3M409WRS2KGH",
+   "kind": "text"
+  },
+  {
+   "box": [
+    1424,
+    119,
+    1152,
+    32
+   ],
+   "id": "01M9GSXXCK9M0Z4S70JN34EWSS",
+   "kind": "text"
+  },
+  {
+   "box": [
+    1424,
+    175,
+    1152,
+    32
+   ],
+   "id": "01M9GSXXGDAF8K4GFQ0S51Y8S2",
+   "kind": "text"
+  }
+ ],
+ "lastRun": {},
+ "layersAttached": 8,
+ "layersMade": 8,
+ "lesson": {
+  "active": "ex-1",
+  "ahead": 1,
+  "always": false,
+  "asks": 2,
+  "attempts": 2,
+  "behind": false,
+  "cameraBackShown": false,
+  "canUndoTurn": true,
+  "canvasWidth": 1280,
+  "caption": "Step one: check the cache. Step two: on a miss, read the database.",
+  "captions": true,
+  "captionShown": true,
+  "chapters": 2,
+  "chips": [],
+  "clips": 6,
+  "closed": false,
+  "cue": null,
+  "draft": "",
+  "drawn": false,
+  "drawQuestion": false,
+  "ended": null,
+  "events": [
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "cameraReady(unit: 1)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "cameraReady(unit: 2)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)",
+   "timerFired(timer: NomiKit.LessonTimer.pace)"
+  ],
+  "firstResponderIsCanvas": false,
+  "follow": true,
+  "frames": [
+   "prime-1",
+   "ex-1"
+  ],
+  "goal": null,
+  "head": null,
+  "heard": "",
+  "held": false,
+  "helpOff": false,
+  "hidden": 0,
+  "lane": "writing",
+  "leaveTitle": null,
+  "listening": false,
+  "low": false,
+  "mode": "quiet",
+  "muted": false,
+  "nomiRecords": [
+   "prime-1",
+   "01M9GSX6QNV8GAK53GEBW09SHY",
+   "01M9GSXQH642N3PE3CZ3504S2W",
+   "01M9GSXQH6W12X86J67PV08MWW",
+   "ex-1",
+   "01M9GSXTK58SKC3M409WRS2KGH",
+   "01M9GSXXCK9M0Z4S70JN34EWSS",
+   "01M9GSXXGDAF8K4GFQ0S51Y8S2"
+  ],
+  "nomiTexts": [
+   "01M9GSX6QNV8GAK53GEBW09SHY",
+   "01M9GSXQH642N3PE3CZ3504S2W",
+   "01M9GSXTK58SKC3M409WRS2KGH",
+   "01M9GSXXCK9M0Z4S70JN34EWSS",
+   "01M9GSXXGDAF8K4GFQ0S51Y8S2"
+  ],
+  "notes": [],
+  "notice": null,
+  "onCanvas": null,
+  "options": [],
+  "outcomes": [],
+  "panel": false,
+  "peek": null,
+  "playing": true,
+  "question": false,
+  "quiet": null,
+  "resume": null,
+  "running": true,
+  "session": "lesson",
+  "skippedSteps": [
+   "warmup"
+  ],
+  "speed": 1,
+  "stage": "learn_first",
+  "status": "drawing",
+  "timeline": [
+   {
+    "d": "",
+    "e": "hush",
+    "ms": 0,
+    "wall": 1796934110.129962
+   },
+   {
+    "d": "",
+    "e": "hush",
+    "ms": 1915.9,
+    "wall": 1796934112.045882
+   },
+   {
+    "d": "",
+    "e": "hush",
+    "ms": 3853.5,
+    "wall": 1796934113.983468
+   },
+   {
+    "d": "waiting",
+    "e": "lane",
+    "ms": 3857,
+    "wall": 1796934113.986978
+   },
+   {
+    "d": "",
+    "e": "request",
+    "ms": 3906.5,
+    "wall": 1796934114.036439
+   },
+   {
+    "d": "t1u1 quiet Guess first: where would you put a cache for a busy read API?",
+    "e": "say",
+    "ms": 3906.8,
+    "wall": 1796934114.03679
+   },
+   {
+    "d": "t1 prime-1 after 0 for 300",
+    "e": "apply",
+    "ms": 3907,
+    "wall": 1796934114.0369391
+   },
+   {
+    "d": "It expires the entry",
+    "e": "answers",
+    "ms": 18634.6,
+    "wall": 1796934128.76466
+   },
+   {
+    "d": "writing",
+    "e": "lane",
+    "ms": 18635.8,
+    "wall": 1796934128.7658
+   },
+   {
+    "d": "",
+    "e": "request",
+    "ms": 18666.5,
+    "wall": 1796934128.796577
+   },
+   {
+    "d": "t2u1 quiet Good. That is right.",
+    "e": "say",
+    "ms": 18671,
+    "wall": 1796934128.8010402
+   },
+   {
+    "d": "",
+    "e": "request",
+    "ms": 18671.4,
+    "wall": 1796934128.801419
+   },
+   {
+    "d": "waiting",
+    "e": "lane",
+    "ms": 21105.2,
+    "wall": 1796934131.2352772
+   },
+   {
+    "d": "t3u1 quiet And what could go wrong when the data changes?",
+    "e": "say",
+    "ms": 21108.4,
+    "wall": 1796934131.2384372
+   },
+   {
+    "d": "t3 t3u1m1 after 0 for 300",
+    "e": "apply",
+    "ms": 21108.6,
+    "wall": 1796934131.238632
+   },
+   {
+    "d": "It expires the entry",
+    "e": "answers",
+    "ms": 21753.9,
+    "wall": 1796934131.883997
+   },
+   {
+    "d": "writing",
+    "e": "lane",
+    "ms": 21755.1,
+    "wall": 1796934131.885108
+   },
+   {
+    "d": "",
+    "e": "request",
+    "ms": 21793.9,
+    "wall": 1796934131.923985
+   },
+   {
+    "d": "t4u1 quiet Good. That is right.",
+    "e": "say",
+    "ms": 21822,
+    "wall": 1796934131.952019
+   },
+   {
+    "d": "",
+    "e": "request",
+    "ms": 21822.5,
+    "wall": 1796934131.952501
+   },
+   {
+    "d": "t5u1 quiet Here is a worked example.",
+    "e": "say",
+    "ms": 24243.5,
+    "wall": 1796934134.373605
+   },
+   {
+    "d": "t5 ex-1 after 0 for 300",
+    "e": "apply",
+    "ms": 24243.8,
+    "wall": 1796934134.373866
+   },
+   {
+    "d": "t5u2 quiet Step one: check the cache. Step two: on a miss, read the database.",
+    "e": "say",
+    "ms": 27105.5,
+    "wall": 1796934137.235534
+   },
+   {
+    "d": "t5 t5u2m1 after 0 for 300",
+    "e": "apply",
+    "ms": 27105.8,
+    "wall": 1796934137.2358541
+   },
+   {
+    "d": "t5 t5u2m2 after 120 for 300",
+    "e": "apply",
+    "ms": 27106.6,
+    "wall": 1796934137.2367
+   }
+  ],
+  "timers": {
+   "engine/pace": 722,
+   "sound": 523
+  },
+  "tip": "listening",
+  "touched": [],
+  "transcript": [
+   "nomi: And what could go wrong when the data changes?",
+   "you: It expires the entry",
+   "nomi: Good. That is right.",
+   "nomi: Here is a worked example."
+  ],
+  "working": true,
+  "xp": 10,
+  "zoom": 0.5104166666666666
+ },
+ "live": 8,
+ "moves": [],
+ "notice": null,
+ "outputScroll": {},
+ "panning": false,
+ "percent": 51,
+ "person": "idle",
+ "records": 8,
+ "rings": 0,
+ "saves": 13,
+ "selection": [],
+ "selectionBox": [],
+ "size": [
+  1280,
+  747
+ ],
+ "slide": {
+  "ax": [],
+  "capped": [],
+  "covered": false,
+  "errors": 0,
+  "failures": [],
+  "inWindow": true,
+  "liveID": null,
+  "liveRect": [
+   0,
+   0,
+   1280,
+   720
+  ],
+  "loads": 0,
+  "motion": true,
+  "shown": false,
+  "state": "ready",
+  "step": null,
+  "stills": {},
+  "things": [],
+  "turnEnds": 0,
+  "turns": 0,
+  "webFrame": [
+   -380.83333333333326,
+   108.75,
+   653.3333333333333,
+   367.5
+  ],
+  "webgl": true,
+  "webHidden": true,
+  "webInWindow": [
+   -380.83333333333326,
+   161.75,
+   653.3333333333333,
+   367.5,
+   1280,
+   800
+  ]
+ },
+ "still": false,
+ "texts": [
+  "Guess",
+  "What goes wrong?",
+  "Worked example",
+  "1. Check cache",
+  "2. Miss: read DB"
+ ],
+ "title": "caching",
+ "titleScale": 1.7959183673469388,
+ "tool": "select",
+ "windowSize": [
+  1280,
+  800
+ ]
+}
