@@ -89,8 +89,6 @@ export class FakeBoard implements LessonBoard {
 
 export class FakeStage implements SlideStage {
   webgl = true;
-  penOpen = false;
-  onPenEnded: (() => void) | null = null;
 
   constructor(private readonly log: CallLog) {}
 

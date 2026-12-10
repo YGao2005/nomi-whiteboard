@@ -76,12 +76,12 @@ test.describe("the lesson controller speaks, listens, and paces the engine", () 
     expect(got.said).toBe(12);
   });
 
-  test("with a slide pen open the last pacer event is held until the pen lifts or 2000 ms pass", async ({
+  test("with a slide pen open the last pacer event is held until the last pen ends or 2000 ms pass", async ({
     page,
   }) => {
     const got = await page.evaluate(() => {
       const s = window.kit.testkit.scene({ asked: "voice", speaker: "system" });
-      s.stage.penOpen = true;
+      s.controller.penStarted("s1");
       s.session.emit({ type: "narrate", turn: 1, unit: 1, text: "Copy near the reader" });
       s.speaker?.finish();
       const held = { events: s.session.events.length, pending: s.controller.debugState()["timers"] };
@@ -91,22 +91,29 @@ test.describe("the lesson controller speaks, listens, and paces the engine", () 
       const timed = { events: s.session.events.slice(), pending: s.controller.debugState()["timers"] };
       s.session.emit({ type: "narrate", turn: 1, unit: 2, text: "Then a miss" });
       s.speaker?.finish();
-      s.stage.onPenEnded?.();
+      s.controller.penEnded("s1");
       const lifted = { events: s.session.events.slice(-1), pending: s.controller.debugState()["timers"] };
       s.clock.advance(5000);
       const once = s.session.events.length;
+      s.controller.penStarted("s1");
+      s.controller.penStarted("s2");
       s.session.emit({ type: "narrate", turn: 1, unit: 3, text: "Last one" });
       s.speaker?.finish();
+      s.controller.penEnded("s1");
+      const twoPens = s.session.events.length;
       s.session.emit({ type: "hush", turn: 1 });
+      s.controller.penEnded("s2");
       s.clock.advance(5000);
+      s.session.emit({ type: "narrate", turn: 1, unit: 4, text: "Nothing open" });
+      s.speaker?.finish();
       return {
+        twoPens,
         held,
         early,
         timed,
         lifted,
         once,
         final: s.session.events.length,
-        penHooked: s.stage.onPenEnded !== null,
       };
     });
     expect(got.held).toEqual({ events: 0, pending: { pen: 2000 } });
@@ -114,8 +121,8 @@ test.describe("the lesson controller speaks, listens, and paces the engine", () 
     expect(got.timed).toEqual({ events: [{ type: "pacer_reached", unit: 1, word: 4 }], pending: {} });
     expect(got.lifted).toEqual({ events: [{ type: "pacer_reached", unit: 2, word: 3 }], pending: {} });
     expect(got.once).toBe(2);
-    expect(got.final).toBe(2);
-    expect(got.penHooked).toBe(true);
+    expect(got.twoPens).toBe(2);
+    expect(got.final).toBe(3);
   });
 
   test("choosing quiet silences the speaker, choosing voice does not, and the speed reaches the speaker", async ({
@@ -131,13 +138,12 @@ test.describe("the lesson controller speaks, listens, and paces the engine", () 
       s.controller.setSpeed(1.4);
       const speed = s.speaker?.speed;
       s.controller.quit();
-      return { quiet, voice, speed, reset: s.speaker?.speed, penHook: s.stage.onPenEnded };
+      return { quiet, voice, speed, reset: s.speaker?.speed };
     });
     expect(got.quiet).toEqual({ stops: 1, event: { type: "set_words", pace: "quiet" } });
     expect(got.voice).toEqual({ stops: 1, event: { type: "set_words", pace: "speech" } });
     expect(got.speed).toBe(1.5);
     expect(got.reset).toBe(1);
-    expect(got.penHook).toBeNull();
   });
 
   test("the mic button asks the engine, and only the engine turns the mic on and off", async ({ page }) => {

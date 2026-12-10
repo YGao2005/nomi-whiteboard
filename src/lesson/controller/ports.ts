@@ -67,8 +67,6 @@ export interface Ears {
 
 export interface SlideStage {
   readonly webgl: boolean;
-  readonly penOpen: boolean;
-  onPenEnded: (() => void) | null;
   load(slide: unknown, motion: "full" | "reduced"): void;
   add(parts: unknown[]): Promise<void>;
   play(step: SlideStep, speed: number): Promise<void>;

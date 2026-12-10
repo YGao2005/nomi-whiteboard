@@ -201,6 +201,7 @@ export class LessonController {
   private readonly units = new Map<string, string>();
   private readonly actions = new Map<string, string>();
   private current: { turn: number; unit: number } | null = null;
+  private readonly pens = new Set<string>();
   private spoken = 0;
   private holding: { unit: number; total: number } | null = null;
   private chipCount = 0;
@@ -239,11 +240,6 @@ export class LessonController {
     return this.batch(() => {
       this.quit();
       this.outcome = this.options.onEnded ? { skipped: [] } : null;
-      this.options.stage.onPenEnded = () => {
-        this.batch(() => {
-          this.letGo();
-        });
-      };
       const goal = options.plan?.goal as { title?: unknown } | null | undefined;
       this.set({
         words: this.prefs.words,
@@ -278,9 +274,9 @@ export class LessonController {
 
   quit(): void {
     this.batch(() => {
-      const { speaker, ears, stage } = this.options;
+      const { speaker, ears } = this.options;
       if (speaker) speaker.speed = 1;
-      stage.onPenEnded = null;
+      this.pens.clear();
       this.timers.stopAll();
       this.hush();
       if (this.f.listening) ears?.stop();
@@ -385,6 +381,17 @@ export class LessonController {
       if (this.options.speaker) this.options.speaker.speed = speed;
       this.set({ speed });
       this.send({ type: "speed", speed });
+    });
+  }
+
+  penStarted(slide: string): void {
+    this.pens.add(slide);
+  }
+
+  penEnded(slide: string): void {
+    if (!this.pens.delete(slide) || this.pens.size > 0) return;
+    this.batch(() => {
+      this.letGo();
     });
   }
 
@@ -677,7 +684,7 @@ export class LessonController {
   }
 
   private endSpeech(unit: number, total: number): void {
-    if (!this.options.stage.penOpen) {
+    if (this.pens.size === 0) {
       this.send({ type: "pacer_reached", unit, word: total });
       return;
     }
