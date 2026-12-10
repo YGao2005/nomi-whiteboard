@@ -89,6 +89,7 @@ const call = new TavusCall({
   },
   onEnd: (reason) => {
     mark("call-ended", reason);
+    show("ended");
     face.clear();
     speaker.fallBack();
     notice(
@@ -277,17 +278,8 @@ start.addEventListener("click", () => {
     });
 });
 end.addEventListener("click", () => {
-  void call.end("leave").then(() => {
-    show("ended");
-  });
+  void call.end("leave");
 });
-
-const watchEnd = window.setInterval(() => {
-  if (call.phase === "ended" && state.phase !== "ended" && state.phase !== "error") {
-    show("ended");
-    window.clearInterval(watchEnd);
-  }
-}, 250);
 
 Object.assign(window, {
   __live: {
