@@ -7,6 +7,7 @@ import type { Area, Move } from "../lesson/types";
 export const SLOT_GAP = 240;
 export const SLOT_W = BOARD_SIZE.w + SLOT_GAP;
 export const LABEL_H = 56;
+const FIT_MARGIN = 12;
 const GRID = 20;
 const GRID_SMALLEST = 12;
 
@@ -151,7 +152,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   run(move: Move): Promise<void> {
     return new Promise((resolve) => {
-      this.viewport.flyTo(this.camera(move.target, 24), resolve);
+      this.viewport.flyTo(this.camera(move.target, FIT_MARGIN), resolve);
     });
   }
 
@@ -358,7 +359,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     const x = rect.width / 2;
     const y = rect.height / 2;
     if (move === "fit" || move === "selection") {
-      this.viewport.flyTo(this.camera(this.everything(move === "selection"), 24));
+      this.viewport.flyTo(this.camera(this.everything(move === "selection"), FIT_MARGIN));
     } else if (move === "actual") {
       this.viewport.zoomAt(1 / this.viewport.view.zoom, x, y);
     } else {
@@ -394,7 +395,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   private flyTo(box: Area): void {
-    this.viewport.flyTo(this.camera(box, 24));
+    this.viewport.flyTo(this.camera(box, FIT_MARGIN));
   }
 
   private camera(box: Area, margin: number): Camera {
