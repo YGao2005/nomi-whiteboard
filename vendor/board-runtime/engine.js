@@ -8,8 +8,8 @@ Board.engine = (() => {
   const HOME = { cx: 640, cy: 366, z: 1 }, STAGE = { x0: 40, y0: 92, x1: 1240, y1: 640 };
   const WORLD = { x: -1280, y: -720, w: 5120, h: 2880 }, MS = 8, FINE_MAX = 2048, FINE_PAD = 8;
   const PAD_NAMED = 40, REACH = 6, HOLLOW = 0.2, BOUND = 0.6, TITLE_BAND = 86, ZCLOSE = 0.4, CLOSE_ROUNDS = 6, SLACK = 12;
-  const HELPERS = ["part", "thing", "remove", "slide", "view"];
-  const IGNORED = Object.fromEntries(HELPERS.map((name) => [name, () => {}]));
+  const HELPERS = ["part", "thing", "remove", "slide", "view", "keep", "clear"];
+  const CARRY_T = 0.05;
   const { late } = Board;
 
   const MAX_CANVAS = 4096;
@@ -76,7 +76,21 @@ Board.engine = (() => {
     try { late.during(() => e.fn(handOf(g, e.step), t)); } finally { g.restore(); }
   };
 
-  const helpersFor = (i, ops, composing) => {
+  const replay = () => {
+    let scene = new Map(), before = new Map();
+    const helpers = {
+      part: () => {},
+      thing: (name, T, fn) => { scene.set(String(name), { T: Number(T) || 0, fn }); },
+      remove: (...names) => names.forEach((name) => scene.delete(String(name))),
+      slide: () => { before = scene; scene = new Map(); },
+      keep: (...names) => { for (const name of names.length ? names.map(String) : [...before.keys()]) if (before.has(name)) scene.set(name, before.get(name)); },
+      clear: () => scene.clear(),
+      view: () => {},
+    };
+    return { helpers, lib: () => scene };
+  };
+
+  const helpersFor = (i, ops, composing, lib, miss) => {
     let unnamed = 0;
     const next = () => (unnamed++ ? `part-${i}-${unnamed}` : `part-${i}`);
     const draw = (f) => { if (typeof f !== "function") throw new TypeError("the last argument must be a draw function"); return f; };
@@ -91,6 +105,14 @@ Board.engine = (() => {
       part: top("part", (T, f) => made({ kind: "draw", name: next(), T: time(T), fn: draw(f) })),
       thing: top("thing", (name, T, f) => made({ kind: "draw", name: String(name), T: time(T), fn: draw(f) })),
       remove: top("remove", (...names) => names.forEach((name) => ops[i].push({ kind: "remove", name: String(name) }))),
+      keep: top("keep", (...names) => {
+        for (const name of names.length ? names.map(String) : [...lib.keys()]) {
+          const old = lib.get(name);
+          if (old) ops[i].push({ kind: "draw", name, T: CARRY_T, fn: (g) => old.fn(g, old.T) });
+          else miss(i, `keep: the earlier frame has no thing named ${name}`);
+        }
+      }),
+      clear: top("clear", () => ops[i].push({ kind: "clear" })),
       slide: top("slide", (title, T, f) => made({ kind: "slide", title: String(title), name: next(), T: time(T), fn: f == null ? null : draw(f) })),
       view: top("view", (target, ...rest) => {
         const named = typeof target === "string" || Array.isArray(target);
@@ -124,6 +146,9 @@ Board.engine = (() => {
       s.blank.add(i);
       fail(i, "skipped", `step ${i} was not run: an earlier step stopped the board`);
     }
+    const miss = (step, text) => {
+      if (!s.setup.some((e) => e.step === step && e.message === text)) s.setup.push({ step, kind: "throw", message: text });
+    };
     codes.forEach((code, i) => {
       if (s.blank.has(i)) return;
       try { new Function(code); } catch (error) {
@@ -140,13 +165,14 @@ Board.engine = (() => {
       run.made.canvases = 0;
       const ops = codes.map(() => []);
       let current = -1, composing = true;
+      const carry = replay();
       const head = before.map((code) => `{const {${HELPERS.join(",")}}=__H(-1);{\n${code}\n`).join("");
       const body = head + codes.map((code, i) => `__at(${i});{const {${HELPERS.join(",")}}=__H(${i});{\n${s.blank.has(i) ? "" : code}\n`).join("") + "}}".repeat(before.length + codes.length);
       try {
         late.during(() => new Function("K", "THREE", "Math", "Date", "performance", "OffscreenCanvas", "__at", "__H", body)(
           K, scene3d.three, clock.Math, clock.Date, clock.performance, PartCanvas,
           (i) => { current = i; run.step = i; Board.progress({ part: i }); },
-          (i) => (i < 0 ? IGNORED : helpersFor(i, ops, () => composing)),
+          (i) => (i < 0 ? carry.helpers : helpersFor(i, ops, () => composing, carry.lib(), miss)),
         ));
         composing = false;
         s.steps = ops.map((list) => ({ ops: list }));
@@ -206,11 +232,17 @@ Board.engine = (() => {
       } else if (op.kind === "draw") {
         if (next.has(op.name) && !born.has(op.name)) gone.push(next.get(op.name));
         next.delete(op.name); next.set(op.name, entry(op, index)); born.add(op.name);
+      } else if (op.kind === "clear") {
+        for (const [name, e] of [...next]) {
+          if (name === "#title") continue;
+          if (!born.has(name)) gone.push(e);
+          next.delete(name); born.delete(name);
+        }
       } else if (op.kind === "remove" && next.has(op.name)) {
         if (!born.has(op.name)) gone.push(next.get(op.name));
         next.delete(op.name);
       } else if (op.kind === "view" && looks.length < caps.LIMIT.views) { look = op; looks.push(op); }
-      T = Math.max(T, op.T || 0, op.kind === "remove" ? FADE_OUT : 0);
+      T = Math.max(T, op.T || 0, op.kind === "remove" || op.kind === "clear" ? FADE_OUT : 0);
     }
     if (gone.length) T = Math.max(T, FADE_OUT);
     return { next, born: [...born].filter((n) => next.has(n)), gone, T, slide, look, looks };
@@ -236,12 +268,25 @@ Board.engine = (() => {
     const plain = pen.tool(probe, null);
     setCam(HOME);
     run.mode = "record";
-    const failures = [];
-    for (const e of things) {
-      run.rec = e.rec;
-      try { drawThing(s, e, plain, e.T); } catch (error) { throw new StepFailure([{ kind: kindOf(error), message: describe(e, error) }]); } finally { run.rec = null; }
-      for (const miss of e.rec.misses) failures.push({ kind: "unknown-asset", message: miss.message, near: miss.near });
-      if (e.rec.noWebgl) failures.push({ kind: "no-webgl", message: `${e.name}: this board has no WebGL` });
+    const record = () => {
+      const failures = [], web = [];
+      for (const e of things) {
+        run.rec = e.rec;
+        try { drawThing(s, e, plain, e.T); } catch (error) { throw new StepFailure([{ kind: kindOf(error), message: describe(e, error) }]); } finally { run.rec = null; }
+        for (const miss of e.rec.misses) {
+          failures.push({ kind: "unknown-asset", message: miss.message, near: miss.near });
+          if (miss.web) web.push(miss.web);
+        }
+        if (e.rec.noWebgl) failures.push({ kind: "no-webgl", message: `${e.name}: this board has no WebGL` });
+      }
+      return { failures, web };
+    };
+    assets.freshen();
+    let { failures, web } = record();
+    if (web.length) {
+      await assets.loadWeb(web);
+      for (const e of things) e.rec = kit.newRecord();
+      ({ failures } = record());
     }
     if (failures.length) throw new StepFailure(failures);
     const used = new Map();
@@ -751,6 +796,8 @@ Board.engine = (() => {
     const lit = visible.filter((e) => e.rec.view3d).map((e) => ({ e, bad: e.rec.view3d.spheres.filter((sp) => !sp.ok) }));
     const failing = lit.find((x) => x.bad.length);
     const crowded = visible.find((e) => e.rec.cutTags);
+    const pictureGap = visible.find((e) => e.rec.pictureMisses.length);
+    const partGap = visible.find((e) => e.rec.partMisses.length);
     const top = [...visible].reverse().find((e) => e.rec.view3d);
     const credits = new Map();
     for (const e of visible) for (const item of e.rec.assets.values()) if (item.credit) credits.set(`${item.key}|${item.credit}`, { text: item.credit, pack: item.key });
@@ -771,6 +818,12 @@ Board.engine = (() => {
         s.smallTag === Infinity
           ? { id: "tag-size", ok: true }
           : { id: "tag-size", ok: false, detail: `a tag asked for ${r1(s.smallTag)} px; tags draw at ${r1(pen.tagPx())} px or more` },
+        pictureGap
+          ? { id: "picture-missing", ok: false, step: pictureGap.step, detail: caps.text(`${pictureGap.name}: no picture "${pictureGap.rec.pictureMisses[0]}" was found; the board shows a frame, draw it by hand`, "detail") }
+          : { id: "picture-missing", ok: true },
+        partGap
+          ? { id: "picture-part-missing", ok: false, step: partGap.step, detail: caps.text(`${partGap.name}: ${partGap.rec.partMisses[0]}; its tag sits at the middle of the picture, draw it by hand or drop it`, "detail") }
+          : { id: "picture-part-missing", ok: true },
         failing
           ? { id: "lit-side", ok: false, step: failing.e.step, detail: caps.text(`${failing.e.name}: the lit side points away from the light`, "detail") }
           : { id: "lit-side", ok: true },

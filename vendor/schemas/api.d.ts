@@ -7,6 +7,8 @@ declare function slide(title: string, T: number, draw?: Draw): void;
 declare function part(T: number, draw: Draw): void;
 declare function thing(name: string, T: number, draw: Draw): void;
 declare function remove(...names: string[]): void;
+declare function keep(...names: string[]): void;
+declare function clear(): void;
 declare function view(box?: Box, T?: number, at?: number): void;
 declare function view(target: "new" | "joined" | string | string[], pad?: number, T?: number, at?: number): void;
 
@@ -68,6 +70,7 @@ declare const K: {
   head(g: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number): void;
   icon(g: CanvasRenderingContext2D | null, words: string, cx: number, cy: number, size?: "s" | "m" | "l", color?: string): Box;
   image(g: CanvasRenderingContext2D | null, name: string, cx: number, cy: number, h: number): Picture;
+  picture(g: CanvasRenderingContext2D | null, what: string, parts: string[], cx: number, cy: number, h: number): Picture;
   readonly ink: readonly Stroke[] & { nearest(p: Point): { stroke: Stroke; u: number; p: Point; d: number } | null };
   scene: unknown;
   light: unknown;

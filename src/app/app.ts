@@ -137,6 +137,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onMute: (on) => {
         mark(on ? "mute" : "unmute");
+        controller?.mute(on);
         call?.setMic(!on);
         if (ears) {
           ears.muted = on;
@@ -164,6 +165,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onTyping: (on) => {
         relay?.floor("typing", on);
+        controller?.typing(on);
         if (on) controller?.composing();
       },
     },

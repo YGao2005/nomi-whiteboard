@@ -97,7 +97,8 @@ impl Canvas {
             .replace("<!-- canvas: api -->", api.trim_end())
             .replace("<!-- canvas: packs -->", &packs);
         let text = with_block(&text, THREE_D_BLOCK, gates.webgl);
-        with_block(&text, INK_BLOCK, gates.ink)
+        let text = with_block(&text, INK_BLOCK, gates.ink);
+        with_block(&text, HELP_BLOCK, true)
     }
 }
 
@@ -232,6 +233,7 @@ const INK: Cut = Cut {
 };
 const THREE_D_BLOCK: (&str, &str) = ("<!-- 3d -->", "<!-- /3d -->");
 const INK_BLOCK: (&str, &str) = ("<!-- ink -->", "<!-- /ink -->");
+const HELP_BLOCK: (&str, &str) = ("<!-- help -->", "<!-- /help -->");
 
 fn is_member(line: &str, names: &[&str]) -> bool {
     let Some(member) = line.strip_prefix("  ").filter(|m| !m.starts_with(' ')) else {
