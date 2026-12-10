@@ -283,6 +283,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
     });
     tavusSpeaker = new TavusSpeaker(call, {
+      wordMs: 380,
       onNote: (name, detail) => {
         mark(name, detail);
       },
