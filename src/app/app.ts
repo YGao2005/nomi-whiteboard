@@ -193,9 +193,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const covered =
       Number.parseFloat(getComputedStyle(shell.element).getPropertyValue("--nomi-covered")) || 0;
     return {
-      top: 56,
+      top: 40,
       right: covered + (face.element.isConnected && face.element.dataset["state"] === "live" ? 192 : 0),
-      bottom: dock ? Math.max(stage.bottom - dock.top + 12, 0) : 0,
+      bottom: dock ? Math.max(stage.bottom - dock.top + 8, 0) : 0,
       left: 0,
     };
   };
