@@ -3,6 +3,7 @@ import { icon } from "./icons";
 import { createBoardSidePanel, createSidePanelCard } from "./panel/board-side-panel";
 import { PanelModel, type PanelPolicy } from "./panel/model";
 import { IDLE_DOCK, type DockState } from "./dock/lesson-dock";
+import type { TimelineState } from "./dock/timeline";
 import { TIP_ORDER, createTips, memoryStore, TIP_KEY, type TipName } from "./dock/tips";
 import { createShell } from "./shell/shell";
 
@@ -181,7 +182,49 @@ export const DOCK_SCENARIOS: Record<string, Partial<DockState>> = {
   },
 };
 
-export const dockFixture = (scenario: string, tip: string | null): HTMLElement => {
+const SENTENCES = [
+  "A CPU repeats three steps for every instruction.",
+  "First it fetches the instruction from memory.",
+  "Then the control unit decodes the bits into signals.",
+  "Decode turns the bits into signals for the ALU.",
+  "Now watch the execute step.",
+  "The result goes back to a register.",
+  "A cache keeps the busy reads close to the CPU.",
+  "It answers in one cycle when it holds the data.",
+  "Otherwise memory answers, and it is slower.",
+];
+
+export const TIMELINE_SCENARIOS: Record<string, Partial<TimelineState>> = {
+  live: {
+    clips: SENTENCES.map((text) => ({ words: text.split(" ").length, ms: 3400, text })),
+    chapters: [
+      { id: 0, start: 0, end: 3, asks: [1] },
+      { id: 1, start: 3, end: 6, asks: [] },
+      { id: 2, start: 6, end: 9, asks: [8] },
+    ],
+    ahead: 2,
+    head: null,
+    caretWord: 4,
+  },
+  behind: {
+    clips: SENTENCES.map((text) => ({ words: text.split(" ").length, ms: 3400, text })),
+    chapters: [
+      { id: 0, start: 0, end: 3, asks: [1] },
+      { id: 1, start: 3, end: 6, asks: [] },
+      { id: 2, start: 6, end: 9, asks: [8] },
+    ],
+    ahead: 0,
+    head: { clip: 4, word: 2 },
+    behind: true,
+    playing: false,
+  },
+};
+
+export const dockFixture = (
+  scenario: string,
+  tip: string | null,
+  timeline: string | null = null,
+): HTMLElement => {
   const store = memoryStore();
   const first = TIP_ORDER.indexOf((tip ?? "") as TipName);
   const seen = tip === "none" || first < 0 ? [...TIP_ORDER] : TIP_ORDER.slice(0, first);
@@ -200,6 +243,22 @@ export const dockFixture = (scenario: string, tip: string | null): HTMLElement =
   const shell = createShell({
     canvas,
     tips: createTips(store),
+    timeline: {
+      onPlayPause: note("play"),
+      onBack: note("back"),
+      onForward: note("forward"),
+      onScrub: (at) => {
+        events.push(`scrub:${at.clip.toString()}.${at.word.toString()}`);
+      },
+      onRelease: note("release"),
+      onGoLive: note("live"),
+      onSpeed: (speed) => {
+        events.push(`speed:${speed.toString()}`);
+      },
+      onPeek: (at) => {
+        events.push(at ? `peek:${at.clip.toString()}` : "peek:none");
+      },
+    },
     dock: {
       onAnswer: (option) => {
         events.push(`answer:${option}`);
@@ -226,5 +285,6 @@ export const dockFixture = (scenario: string, tip: string | null): HTMLElement =
     onSend: () => undefined,
   });
   shell.setDock({ ...IDLE_DOCK, ...(DOCK_SCENARIOS[scenario] ?? {}) });
+  if (timeline !== null) shell.dock.timeline.set(TIMELINE_SCENARIOS[timeline] ?? {});
   return el("div", { class: "fx-shell" }, shell.element);
 };
