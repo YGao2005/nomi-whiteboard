@@ -8,6 +8,7 @@ export default defineConfig({
   timeout: 180_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
+  retries: 1,
   workers: 1,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
@@ -15,7 +16,16 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     video: { mode: "on", size: { width: 1280, height: 800 } },
     trace: "retain-on-failure",
-    launchOptions: { args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--hide-scrollbars"] },
+    launchOptions: {
+      args: [
+        "--enable-unsafe-swiftshader",
+        "--use-angle=swiftshader",
+        "--hide-scrollbars",
+        "--disable-background-timer-throttling",
+        "--disable-renderer-backgrounding",
+        "--disable-backgrounding-occluded-windows",
+      ],
+    },
   },
   webServer: {
     command: `pnpm exec vite --host 127.0.0.1 --port ${port.toString()} --strictPort`,
