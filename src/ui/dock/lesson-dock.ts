@@ -5,6 +5,7 @@ import { createComposer, type Composer } from "../panel/composer";
 import { createTipLayer, watchTips } from "./coach-tip";
 import { createStatusPill, type StatusPill } from "./status-pill";
 import type { LessonStatus } from "./status";
+import { createTimeline, type Timeline, type TimelineEvents } from "./timeline";
 import type { TipName, Tips } from "./tips";
 
 export interface DockNotice {
@@ -63,12 +64,14 @@ export interface DockEvents {
 
 export interface LessonDockProps extends DockEvents {
   tips: Tips;
+  timeline?: Partial<TimelineEvents>;
 }
 
 export interface LessonDock {
   element: HTMLElement;
   slots: { timeline: HTMLElement };
   composer: Composer;
+  timeline: Timeline;
   set: (state: Partial<DockState>) => void;
   state: () => DockState;
   focusChat: () => void;
@@ -80,7 +83,11 @@ const isEditable = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || target.tagName === "INPUT" || target.tagName === "TEXTAREA");
 
-export const createLessonDock = ({ tips, ...events }: LessonDockProps): LessonDock => {
+export const createLessonDock = ({
+  tips,
+  timeline: timelineEvents = {},
+  ...events
+}: LessonDockProps): LessonDock => {
   let state: DockState = IDLE_DOCK;
 
   const caption = el("p", { class: "nomi-dock-caption", attrs: { "aria-live": "off" } });
@@ -225,7 +232,20 @@ export const createLessonDock = ({ tips, ...events }: LessonDockProps): LessonDo
     questionControls,
     transcript,
   );
-  const timeline = el("div", { class: "nomi-dock-timeline" });
+  const timelineSlot = el("div", { class: "nomi-dock-timeline" });
+  const none = () => undefined;
+  const timeline = createTimeline({
+    onPlayPause: none,
+    onBack: none,
+    onForward: none,
+    onScrub: none,
+    onRelease: none,
+    onGoLive: none,
+    onSpeed: none,
+    onPeek: none,
+    ...timelineEvents,
+  });
+  timelineSlot.append(timeline.element);
   const element = el(
     "section",
     { class: "nomi-dock", attrs: { "aria-label": "Nomi says" }, data: { open: "false" } },
@@ -235,7 +255,7 @@ export const createLessonDock = ({ tips, ...events }: LessonDockProps): LessonDo
     notice,
     composer.element,
     controls,
-    timeline,
+    timelineSlot,
   );
 
   const layer = createTipLayer([
@@ -356,6 +376,9 @@ export const createLessonDock = ({ tips, ...events }: LessonDockProps): LessonDo
     } else if (key === "/") {
       event.preventDefault();
       composer.focus();
+    } else if (key === "l" && timeline.state().behind) {
+      event.preventDefault();
+      timelineEvents.onGoLive?.();
     } else if (key === "p" && state.questionOpen && state.drawQuestion) {
       event.preventDefault();
       events.onDraw();
@@ -365,8 +388,9 @@ export const createLessonDock = ({ tips, ...events }: LessonDockProps): LessonDo
 
   return {
     element,
-    slots: { timeline },
+    slots: { timeline: timelineSlot },
     composer,
+    timeline,
     set: (next) => {
       const previous = state;
       state = { ...state, ...next };
@@ -382,6 +406,7 @@ export const createLessonDock = ({ tips, ...events }: LessonDockProps): LessonDo
     destroy: () => {
       window.removeEventListener("keydown", keydown);
       watcher.stop();
+      timeline.destroy();
     },
   };
 };

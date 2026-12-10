@@ -2,6 +2,7 @@ import { el } from "../dom";
 import { icon } from "../icons";
 import { createCornerControls, type CornerControls, type CornerProps } from "./corner-controls";
 import { createLessonDock, type DockEvents, type DockState, type LessonDock } from "../dock/lesson-dock";
+import type { TimelineEvents } from "../dock/timeline";
 import { createTips, memoryStore, type TipStore, type Tips } from "../dock/tips";
 import { createLessonPanel, type LessonPanel, type PanelView } from "./lesson-panel";
 
@@ -10,6 +11,7 @@ export interface ShellProps extends CornerProps {
   onSend: (text: string, view: PanelView) => void;
   onTyping?: (typing: boolean) => void;
   dock?: Partial<DockEvents>;
+  timeline?: Partial<TimelineEvents>;
   tips?: Tips;
 }
 
@@ -40,6 +42,7 @@ export const createShell = ({
   onSend,
   onTyping,
   dock: dockEvents = {},
+  timeline = {},
   tips = createTips(browserStore()),
 }: ShellProps): Shell => {
   const corner = createCornerControls({ onFollow, onZoom, onBack });
@@ -90,6 +93,7 @@ export const createShell = ({
   root.dataset["covered"] = "false";
   const dock = createLessonDock({
     tips,
+    timeline,
     onSubmit: (text) => {
       onSend(text, "chat");
     },
