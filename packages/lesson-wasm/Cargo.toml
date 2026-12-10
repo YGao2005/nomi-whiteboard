@@ -1,0 +1,22 @@
+[package]
+name = "nomi-lesson-wasm"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nomi-lesson = { path = "nomi-core/crates/nomi-lesson" }
+getrandom = { version = "0.4", features = ["wasm_js"] }
+serde_json = "1"
+wasm-bindgen = "=0.2.129"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+[workspace]
+exclude = ["nomi-core"]

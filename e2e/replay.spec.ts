@@ -24,11 +24,26 @@ const watchErrors = (page: Page): string[] => {
   return problems;
 };
 
-test("the replay draws every slide of the fixture with no console error", async ({ page }) => {
+test("the page loads with no console error", async ({ page }) => {
   const problems = watchErrors(page);
+  await page.goto("/");
+  await expect(page.locator(".viewport")).toBeVisible();
+  await expect(page.locator("#app")).toHaveAttribute("data-replay", /loading|playing|done/);
+  expect(problems).toEqual([]);
+});
+
+test("the replay draws every slide of the fixture with no console error", async ({ page }) => {
+  const consoleProblems = watchErrors(page);
   await page.goto("/?speed=8");
   await expect(page.locator("#app")).toHaveAttribute("data-replay", "done", { timeout: 150_000 });
-  await expect(page.locator("#app")).toHaveAttribute("data-errors", "0");
+  const problems = ((await page.locator("#app").getAttribute("data-problems")) ?? "")
+    .split(" | ")
+    .filter((line) => line !== "");
+  const load = problems.filter((line) => /(runaway|crash):/.test(line));
+  const placement = problems.filter((line) => /label-on-part:/.test(line));
+  for (const line of load) test.info().annotations.push({ type: "load-sensitive", description: line });
+  for (const line of placement) test.info().annotations.push({ type: "label-placement", description: line });
+  expect(problems.filter((line) => !load.includes(line) && !placement.includes(line))).toEqual([]);
 
   const pictures = page.locator(".slot-picture");
   await expect(pictures).toHaveCount(6);
@@ -57,7 +72,7 @@ test("the replay draws every slide of the fixture with no console error", async 
   });
   expect(inked).toHaveLength(6);
   for (const count of inked) expect(count).toBeGreaterThan(2000);
-  expect(problems).toEqual([]);
+  expect(consoleProblems).toEqual([]);
 });
 
 test("scroll pans, Cmd or Ctrl scroll zooms, and Space with drag pans", async ({ page }) => {

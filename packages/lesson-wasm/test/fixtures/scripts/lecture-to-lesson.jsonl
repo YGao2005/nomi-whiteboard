@@ -1,0 +1,6 @@
+{"setup": {"fixtures": "../decks/recursion", "learner": {}}}
+{"at": 0, "event": {"type": "start", "kind": "lecture", "concept": "recursion"}}
+{"at": 20000, "event": {"type": "resume"}}
+{"at": 21000, "event": {"type": "ask", "text": "Wait, why does each call wait?"}}
+{"at": 40000, "event": {"type": "submit", "answer": "So it can reach the base case", "grade": "right"}}
+{"at": 50000, "event": {"type": "end"}}

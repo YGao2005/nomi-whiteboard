@@ -5,3 +5,5 @@ test-results
 playwright-report
 pnpm-lock.yaml
 packages/*/pkg
+packages/*/target
+packages/lesson-wasm/test/fixtures

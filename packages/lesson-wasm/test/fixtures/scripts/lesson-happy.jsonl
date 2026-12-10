@@ -1,0 +1,12 @@
+{"setup": {"fixtures": "../decks/caching", "learner": {"background": ["caching"], "due": ["card-ttl"]}}}
+{"at": 0, "event": {"type": "start", "kind": "lesson", "concept": "caching", "conceptual": true}}
+{"at": 1000, "event": {"type": "next"}}
+{"at": 5000, "event": {"type": "submit", "answer": "It expires the entry", "grade": "right"}}
+{"at": 9000, "event": {"type": "submit", "answer": "In front of the database", "grade": "partly"}}
+{"at": 13000, "event": {"type": "submit", "answer": "Old data", "grade": "wrong"}}
+{"at": 20000, "event": {"type": "submit", "answer": "Put a cache in front of the database", "grade": "right"}}
+{"at": 30000, "event": {"type": "submit", "answer": "Read the database, then fill the cache", "grade": "right"}}
+{"at": 40000, "event": {"type": "submit", "answer": "One hour, it changes hourly", "grade": "right"}}
+{"at": 50000, "event": {"type": "submit", "answer": "Every read goes to the database", "grade": "right"}}
+{"at": 60000, "event": {"type": "submit", "answer": "Cache the story page for a minute", "grade": "right"}}
+{"at": 70000, "event": {"type": "next"}}
