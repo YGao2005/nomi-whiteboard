@@ -91,10 +91,13 @@ const launch = async (choice: Chosen | null, inviteCode: string, startNow: boole
   if (startNow || params.get("autostart") === "1") void app.start();
 };
 
-if (!replayName && code === "" && chosen?.mode !== "keys") {
+const linkWithoutTopic = hashCode !== null && !params.has("topic") && params.get("autostart") !== "1";
+
+if (!replayName && ((code === "" && chosen?.mode !== "keys") || linkWithoutTopic)) {
   document.body.classList.add("start-page");
   mountStart(root, {
     probes: { gateway },
+    initialCode: hashCode ?? undefined,
     onReady: (choice) => {
       remember(choice);
       document.body.classList.remove("start-page");
