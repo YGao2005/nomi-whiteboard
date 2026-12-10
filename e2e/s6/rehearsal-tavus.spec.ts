@@ -15,7 +15,9 @@ const reportDir = join("/Users/yang/Nomi/local/design/demo/overnight/browser-sho
 test.skip(!run, "set S6_TAVUS=1 to run the real Tavus rehearsal (costs Tavus minutes)");
 test.use({
   viewport: { width: 1280, height: 800 },
-  launchOptions: { args: browserArgs },
+  launchOptions: {
+    args: process.env["S6_NOCORS"] === "1" ? [...browserArgs, "--disable-web-security"] : browserArgs,
+  },
   permissions: ["microphone", "camera"],
 });
 
