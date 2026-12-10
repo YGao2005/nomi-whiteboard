@@ -1,5 +1,7 @@
 import type { Fixtures } from "../lesson/types";
 import type { DailyFactory } from "../tavus/daily";
+import { DirectTransport } from "../direct/anthropic";
+import { DirectTavus, OWN_KEYS_MAX_SECONDS } from "../direct/tavus";
 import { GATEWAY_URL } from "../keys/providers";
 import { recall, remember, type Chosen } from "../start/handoff";
 import "../start/start.css";
@@ -16,7 +18,12 @@ if (hashCode) {
   history.replaceState(null, "", location.pathname + location.search);
 }
 const code =
-  hashCode ?? (chosen?.mode === "invite" ? chosen.code : (sessionStorage.getItem("nomi.invite") ?? ""));
+  hashCode ??
+  (chosen?.mode === "invite"
+    ? chosen.code
+    : chosen?.mode === "keys"
+      ? ""
+      : (sessionStorage.getItem("nomi.invite") ?? ""));
 
 const voiceOf = (value: string | null): VoiceMode =>
   value === "browser" || value === "none" || value === "tavus" ? value : "tavus";
@@ -53,18 +60,18 @@ const launch = async (choice: Chosen | null, inviteCode: string, startNow: boole
         })
       : null;
   const replay = replayName ? await replayDeck(replayName) : null;
+  const own = choice?.mode === "keys" && inviteCode === "" && !replay ? choice.keys : null;
   const app = mountLesson({
     root,
     code: inviteCode,
     gateway,
     topic: params.get("topic") ?? choice?.topic ?? "How a cache speeds up reads",
-    ...(choice?.mode === "keys" && inviteCode === "" && !replayName
-      ? { blocked: "Lessons with your own keys are not on this page yet. Use an invite code." }
-      : {}),
+    ...(own ? { transport: new DirectTransport(own.anthropic) } : {}),
     voice: replayName ? voiceOf(params.get("voice") ?? "none") : voiceOf(params.get("voice")),
     ...(replay ? { replay } : {}),
     tavus: {
-      capSeconds: Number(params.get("cap") ?? "140"),
+      capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : "140")),
+      ...(own ? { gateway: new DirectTavus(own.tavus) } : {}),
       video: params.get("video") !== "0",
       ...(fakeMic ? { audioSource: fakeMic.track } : {}),
       ...((window as { __tavusDaily?: DailyFactory }).__tavusDaily

@@ -49,7 +49,6 @@ export interface LessonAppOptions {
     gateway?: TavusGateway;
   };
   onNote?: (name: string, detail?: string) => void;
-  blocked?: string;
 }
 
 export interface LessonApp {
@@ -262,10 +261,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   const cover = el("div", { class: "nomi-app-cover" }, card);
   shell.element.append(cover);
   root.dataset["app"] = "idle";
-  if (options.blocked) {
-    say(options.blocked);
-    begin.disabled = true;
-  }
 
   const finish = async (outcome: LessonOutcome | null) => {
     if (ended) return;

@@ -128,6 +128,22 @@ const PLAIN: {
     fix: /Plans and Billing/,
   },
   {
+    name: "Anthropic usage limit",
+    keys: true,
+    anthropic: () => ({
+      status: 400,
+      json: {
+        type: "error",
+        error: {
+          type: "invalid_request_error",
+          message: "You have reached your specified API usage limits. You will regain access on 2027-01-01.",
+        },
+      },
+    }),
+    title: /no credit left or has reached its usage limit/,
+    fix: /raise the limit/,
+  },
+  {
     name: "Anthropic rate limit",
     keys: true,
     anthropic: () => ({

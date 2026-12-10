@@ -12,11 +12,11 @@ const has = (detail: string, ...words: string[]): boolean => {
 };
 
 const anthropic = ({ status, detail }: Problem): Explained => {
-  if (has(detail, "credit balance")) {
+  if (has(detail, "credit balance", "usage limit")) {
     return {
       kind: "credit",
-      title: "Your Anthropic account has no credit left.",
-      fix: "Add credit at console.anthropic.com under Plans and Billing, then press Start again.",
+      title: "Your Anthropic account has no credit left or has reached its usage limit.",
+      fix: "Add credit or raise the limit at console.anthropic.com under Plans and Billing, then try again.",
     };
   }
   if (status === 401 || status === 403) {
@@ -30,7 +30,7 @@ const anthropic = ({ status, detail }: Problem): Explained => {
     return {
       kind: "limit",
       title: "Anthropic says you are sending too many requests.",
-      fix: "Wait one minute, then press Start again.",
+      fix: "Wait one minute, then try again.",
     };
   }
   if (status === 529 || status >= 500) {
@@ -59,14 +59,14 @@ const tavus = ({ status, detail }: Problem): Explained => {
     return {
       kind: "limit",
       title: "Your Tavus account is already in a video call or at its limit.",
-      fix: "End other Tavus calls (or wait one minute), then press Start again.",
+      fix: "End other Tavus calls (or wait one minute), then try again.",
     };
   }
   if (has(detail, "credit", "minutes", "quota", "usage limit", "plan")) {
     return {
       kind: "credit",
       title: "Your Tavus account has no video minutes left.",
-      fix: "Add minutes or upgrade your plan at platform.tavus.io, then press Start again.",
+      fix: "Add minutes or upgrade your plan at platform.tavus.io, then try again.",
     };
   }
   if (status >= 500) {
