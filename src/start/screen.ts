@@ -50,6 +50,7 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
   const prompts = options.prompts ?? DEMO_PROMPTS;
   const saved = loadKeys(storage);
 
+  const fromLink = (options.initialCode ?? "") !== "";
   const code = textInput("start-code", "invite", true, "Paste your invite code");
   code.value = options.initialCode ?? session.getItem(CODE_KEY) ?? "";
   const anthropic = textInput("start-anthropic", "anthropic", true, "sk-ant-...");
@@ -96,7 +97,12 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
       "div",
       { class: "start-panel", attrs: { role: "tabpanel" } },
       field("start-code", "Invite code", code),
-      el("p", { class: "start-note", text: "The invite covers the AI and the video tutor." }),
+      el("p", {
+        class: "start-note",
+        text: fromLink
+          ? "Your invite link filled this in. Now pick a topic."
+          : "The invite covers the AI and the video tutor.",
+      }),
     ),
     keys: el(
       "div",
@@ -128,8 +134,9 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
   };
 
   const remembered = session.getItem(MODE_KEY);
-  let mode: Mode =
-    remembered === "keys" || remembered === "invite"
+  let mode: Mode = fromLink
+    ? "invite"
+    : remembered === "keys" || remembered === "invite"
       ? remembered
       : hasKeys(saved) && code.value === ""
         ? "keys"
@@ -148,6 +155,9 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
       showMode(name);
     });
   }
+
+  const tablist = el("div", { class: "start-tabs", attrs: { role: "tablist" } }, tabs.invite, tabs.keys);
+  tablist.hidden = fromLink;
 
   const chips = el(
     "div",
@@ -237,7 +247,7 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
       class: "start-lede",
       text: "Nomi is a tutor that talks with you and draws as it explains. Pick a way in, then pick a topic.",
     }),
-    el("div", { class: "start-tabs", attrs: { role: "tablist" } }, tabs.invite, tabs.keys),
+    tablist,
     panels.invite,
     panels.keys,
     el(
