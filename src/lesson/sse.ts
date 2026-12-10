@@ -71,3 +71,19 @@ export class MessagesSse {
     if (event) events.push(event);
   }
 }
+
+export async function* deltas(
+  body: ReadableStream<Uint8Array>,
+  live: () => boolean = () => true,
+): AsyncGenerator<string> {
+  const reader = body.getReader();
+  const parser = new MessagesSse();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (!live()) return;
+    for (const event of done ? parser.finish() : parser.push(value)) {
+      if (event.kind === "delta") yield event.text;
+    }
+    if (done) return;
+  }
+}
