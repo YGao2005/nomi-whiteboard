@@ -86,6 +86,10 @@ export class LessonSlides {
     return slide === null ? null : (this.reports.get(slide) ?? null);
   }
 
+  reportOf(slide: string): string | null {
+    return this.reports.get(slide) ?? null;
+  }
+
   has(slide: string): boolean {
     return this.stored.has(slide);
   }

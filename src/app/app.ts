@@ -157,7 +157,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       onDone: () => {
         mark("done-drawing");
         controller?.finishDrawing();
-        canvas.submitInk();
         canvas.setPen(false);
         shell.setDock({ penOn: false });
       },
@@ -183,13 +182,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   };
   canvas.onPen = (down) => {
     relay?.floor("pen", down);
+    controller?.pen(down);
   };
-  canvas.onStroke = () => {
-    controller?.boardChanged();
-  };
-  canvas.onInk = (slide, report, stroke) => {
-    controller?.inkReported(slide, report);
-    controller?.drew([stroke]);
+  canvas.onStroke = (slide, stroke) => {
+    controller?.stroke(slide, stroke);
   };
   canvas.onZoom = (zoom) => {
     shell.corner.setPercent(zoom * 100);

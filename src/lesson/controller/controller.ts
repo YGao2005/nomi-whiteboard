@@ -1,9 +1,17 @@
-import type { Report } from "../../host/messages";
 import type { Clock } from "../clock";
 import { LessonHost, type LessonHostDeps } from "../host";
-import { defaultMode, speeds } from "../rules";
+import { defaultMode, hit, speeds } from "../rules";
 import type { ModelTransport } from "../transport";
-import type { Action, Effect, Event, FakeLearner, LessonStartWeb, Plan, PromptAssets } from "../types";
+import type {
+  Action,
+  Effect,
+  Event,
+  FakeLearner,
+  LessonStartWeb,
+  PersonDiff,
+  Plan,
+  PromptAssets,
+} from "../types";
 import type { Slide, Stroke } from "../../host/messages";
 import type { Ears, LessonBoard, LessonSession, SlideStage, Speaker } from "./ports";
 import {
@@ -36,6 +44,7 @@ import {
   type Words,
 } from "./rules";
 import { LessonCamera } from "./camera";
+import { boxOf, circleQuestion, inWorld, loopOf, RING_MS } from "./circle";
 import { LessonSlides, playOf, slideOf, type PlayOp } from "./slides";
 import { LessonTimers } from "./timers";
 import { wordIndex, words as wordCount } from "./text";
@@ -343,17 +352,36 @@ export class LessonController {
     });
   }
 
-  boardChanged(): void {
+  pen(down: boolean): void {
+    if (!this.running) return;
     this.batch(() => {
-      this.refresh();
+      this.camera.person = down ? "gesture" : "idle";
+      this.send({ type: "pen", down });
     });
   }
 
-  inkReported(slide: string, report: Report): void {
+  personEdit(diff: PersonDiff): void {
     if (!this.running) return;
     this.batch(() => {
-      this.session?.slideReport(slide, JSON.stringify(report));
+      this.session?.personDid(diff);
       this.refresh();
+      const slide = (id: string) => this.f.frames.some((frame) => frame.id === id);
+      for (const id of diff.changed.filter(slide)) this.send({ type: "touched", record: id });
+      for (const id of diff.removed.filter(slide)) this.send({ type: "slide_deleted", slide: id });
+    });
+  }
+
+  stroke(slide: string, stroke: Stroke): void {
+    if (!this.running) return;
+    this.batch(() => {
+      this.personEdit({ added: [stroke.id], changed: [], removed: [] });
+      const drawing = this.f.drawQuestion;
+      if (!drawing && this.circled(slide, stroke)) {
+        this.options.board.submitInk();
+        return;
+      }
+      this.send({ type: "drew", strokes: [stroke] });
+      if (!drawing) this.options.board.submitInk();
     });
   }
 
@@ -361,7 +389,8 @@ export class LessonController {
     if (!this.running || !this.f.drawQuestion) return;
     this.batch(() => {
       const said = this.f.heard;
-      if (!this.session?.answerDrawing(said, true)) return;
+      if (!this.session?.answerDrawing(said, this.options.board.drawnArea() !== null)) return;
+      this.options.board.submitInk();
       this.personSaid(said === "" ? "Drew an answer" : said);
       this.refresh();
     });
@@ -520,21 +549,6 @@ export class LessonController {
     if (!this.running) return;
     this.batch(() => {
       this.send({ type: "always_listen", on });
-    });
-  }
-
-  drew(strokes: Stroke[]): void {
-    if (!this.running || strokes.length === 0) return;
-    this.batch(() => {
-      this.send({ type: "drew", strokes });
-    });
-  }
-
-  circled(text: string): void {
-    const said = text.trim();
-    if (!this.running || said === "") return;
-    this.batch(() => {
-      this.send({ type: "circled", text: said });
     });
   }
 
@@ -793,6 +807,25 @@ export class LessonController {
       default:
         if (!IGNORED.has(effect.type)) this.unhandled[effect.type] = (this.unhandled[effect.type] ?? 0) + 1;
     }
+  }
+
+  private circled(slide: string, stroke: Stroke): boolean {
+    const ring = loopOf(stroke.pts);
+    if (!ring) return false;
+    const { board } = this.options;
+    const origin = board.slideArea([slide]);
+    const report = this.slides?.reportOf(slide) ?? null;
+    const found = report === null ? null : hit(ring, report);
+    if (!found) {
+      if (origin) board.ring(inWorld(origin, boxOf(stroke.pts)), RING_MS, true);
+      this.chip({ type: "circle_missed" });
+      return true;
+    }
+    if (origin) board.ring(inWorld(origin, found.area), RING_MS, false);
+    const question = circleQuestion(found);
+    this.personSaid(question);
+    this.send({ type: "circled", text: question });
+    return true;
   }
 
   private openSlides(): LessonSlides {

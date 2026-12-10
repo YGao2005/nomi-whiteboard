@@ -155,6 +155,10 @@ export class PlainBoard implements LessonBoard {
   drawnArea(): Area | null {
     return null;
   }
+
+  submitInk(): void {
+    return;
+  }
 }
 
 export interface PlayedStep {

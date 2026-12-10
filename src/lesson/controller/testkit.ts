@@ -1,7 +1,18 @@
 import { ManualClock } from "../clock";
 import type { LessonHostDeps } from "../host";
 import type { ModelTransport } from "../transport";
-import type { Action, Area, Effect, Event, LessonStartWeb, Move, Plan, SlideDrawn, Snapshot } from "../types";
+import type {
+  Action,
+  Area,
+  Effect,
+  Event,
+  LessonStartWeb,
+  Move,
+  PersonDiff,
+  Plan,
+  SlideDrawn,
+  Snapshot,
+} from "../types";
 import { LessonController, type LessonOutcome } from "./controller";
 import type { Played } from "../../host/board-host";
 import type { Report, Slide } from "../../host/messages";
@@ -36,6 +47,8 @@ export class FakeBoard implements LessonBoard {
   areas = new Map<string, Area>();
   drawn: Area | null = null;
   moves: Move[] = [];
+  rings: { area: Area; muted: boolean }[] = [];
+  inkSubmitted = 0;
   cues: (Cue | null)[] = [];
   holdRun = false;
   private runs: (() => void)[] = [];
@@ -78,7 +91,8 @@ export class FakeBoard implements LessonBoard {
     this.log.add(`board.showCue ${cue?.label ?? "none"}`);
   }
 
-  ring(_area: Area, _ms: number, muted: boolean): void {
+  ring(area: Area, _ms: number, muted: boolean): void {
+    this.rings.push({ area, muted });
     this.log.add(`board.ring ${muted ? "muted" : "loud"}`);
   }
 
@@ -97,15 +111,21 @@ export class FakeBoard implements LessonBoard {
   drawnArea(): Area | null {
     return this.drawn;
   }
+
+  submitInk(): void {
+    this.inkSubmitted++;
+    this.drawn = null;
+    this.log.add("board.submitInk");
+  }
 }
 
-export const fakeReport = (step = 0): Report => ({
+export const fakeReport = (step = 0, things: unknown[] = []): Report => ({
   v: 1,
   step,
   size: { w: 1280, h: 720 },
   view: { x: 0, y: 0, w: 1280, h: 720 },
   views: [],
-  things: [],
+  things: things as Report["things"],
   errors: [],
   checks: [],
   webgl: true,
@@ -119,6 +139,7 @@ export class FakeStage implements SlideStage {
   holdLoad = false;
   holdPlay = false;
   failLoad = false;
+  things: unknown[] = [];
   private gates: (() => void)[] = [];
   private plays: (() => void)[] = [];
 
@@ -130,7 +151,7 @@ export class FakeStage implements SlideStage {
     this.motions.push(options.motion ?? true);
     if (this.failLoad) throw new Error("the board is gone");
     if (this.holdLoad) await new Promise<void>((resolve) => this.gates.push(resolve));
-    return fakeReport();
+    return fakeReport(0, this.things);
   }
 
   add(parts: string[]): void {
@@ -141,12 +162,12 @@ export class FakeStage implements SlideStage {
     this.note(`play ${String(step)}`);
     this.speeds.push(options.speed ?? 1);
     if (this.holdPlay) await new Promise<void>((resolve) => this.plays.push(resolve));
-    return { report: fakeReport(step), step };
+    return { report: fakeReport(step, this.things), step };
   }
 
   show(step: number): Promise<Report> {
     this.note(`show ${String(step)}`);
-    return Promise.resolve(fakeReport(step));
+    return Promise.resolve(fakeReport(step, this.things));
   }
 
   release(): void {
@@ -244,6 +265,8 @@ export class FakeSession implements LessonSession {
   disposed = 0;
   drawn: SlideDrawn[] = [];
   reports: [string, string][] = [];
+  diffs: PersonDiff[] = [];
+  drawings: string[] = [];
 
   constructor(private readonly log: CallLog) {}
 
@@ -290,7 +313,8 @@ export class FakeSession implements LessonSession {
     };
   }
 
-  personDid(): void {
+  personDid(diff: PersonDiff): void {
+    this.diffs.push(diff);
     this.log.add("session.personDid");
   }
 
@@ -303,8 +327,10 @@ export class FakeSession implements LessonSession {
     this.deps?.onAction(action);
   }
 
-  answerDrawing(): boolean {
-    return false;
+  answerDrawing(said: string, drawn: boolean): boolean {
+    if (!drawn) return false;
+    this.drawings.push(said);
+    return true;
   }
 
   slides(): SlideDrawn[] {
