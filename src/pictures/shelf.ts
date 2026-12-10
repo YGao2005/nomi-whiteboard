@@ -12,13 +12,17 @@ import {
 
 const CACHE = "nomi-web-pictures";
 const BASE = import.meta.env.BASE_URL;
+const READY_MS = 3000;
 
 export const installPictureServer = async (): Promise<boolean> => {
   if (!("serviceWorker" in navigator) || !("caches" in globalThis)) return false;
   try {
     await navigator.serviceWorker.register(`${BASE}pack-sw.js`, { scope: BASE });
-    await navigator.serviceWorker.ready;
-    return true;
+    const ready = await Promise.race([
+      navigator.serviceWorker.ready.then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(resolve, READY_MS, false)),
+    ]);
+    return ready;
   } catch {
     return false;
   }
