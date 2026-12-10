@@ -17,6 +17,15 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "e2e", "scripts", "vite", "vite.config.ts", "playwright.config.ts", "eslint.config.js"],
+  "include": [
+    "src",
+    "e2e",
+    "scripts",
+    "vite",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "playwright.hosted.config.ts",
+    "eslint.config.js"
+  ],
   "exclude": ["vendor", "packages/*/pkg", "node_modules"]
 }

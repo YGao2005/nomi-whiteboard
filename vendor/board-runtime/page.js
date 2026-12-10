@@ -10,7 +10,7 @@
   look(document.body, { margin: "0" });
   look(stage, { position: "fixed", inset: "0" });
   const watchdog = new Worker("watchdog.js");
-  const packBase = location.protocol === "nomi-run:" ? "nomi-run://pack/" : new URL("/pack/", location.href).href;
+  const packBase = location.protocol === "nomi-run:" ? "nomi-run://pack/" : new URL("../pack/", location.href).href;
 
   const run = { worker: null, armed: false, webgl: false, refs: 0, pending: new Map(), at: null, sentAt: 0, load: null, slideId: null, loaded: false, parts: 0, strokes: 0, skips: [], stopAfter: null, loadReply: null, report: null, turnable: false, shown: null, busy: 0, gap: 0, heard: 0, began: 0, lag: 0, workerGap: 0 };
   const stats = { starts: 0, stops: [], prepMs: 0, reportMs: 0, gaps: [] };
