@@ -152,6 +152,6 @@ test.describe("the prompt the wasm lesson fills is the prompt native fills", () 
         lesson.free();
       }
     });
-    expect(message).toContain("version 13");
+    expect(message).toContain("version 17");
   });
 });
