@@ -15,6 +15,7 @@ export interface SpeakerCall {
 export interface SpeakerOptions {
   startTimeoutMs?: number;
   longestLineMs?: number;
+  wordMs?: number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (id: unknown) => void;
   onNote?: (name: string, detail?: string) => void;
@@ -164,5 +165,17 @@ export class TavusSpeaker {
       this.finish("line-timeout", false);
     });
     line.on.word?.(0, line.text.length);
+    const wordMs = this.options.wordMs ?? 0;
+    if (wordMs > 0 && line.on.word) {
+      const on = line.on;
+      let count = 0;
+      for (const match of line.text.matchAll(WORDS)) {
+        if (count++ === 0) continue;
+        const at = match.index;
+        this.timer(count * wordMs - wordMs, () => {
+          on.word?.(at, match[0].length);
+        });
+      }
+    }
   }
 }

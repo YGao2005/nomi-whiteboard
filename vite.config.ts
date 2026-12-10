@@ -7,7 +7,13 @@ export default defineConfig({
   build: {
     target: "es2022",
     rolldownOptions: {
-      input: { main: "index.html", ui: "ui.html", tavus: "tavus.html", lesson: "lesson.html" },
+      input: {
+        main: "index.html",
+        ui: "ui.html",
+        tavus: "tavus.html",
+        lesson: "lesson.html",
+        start: "start.html",
+      },
     },
   },
 });
