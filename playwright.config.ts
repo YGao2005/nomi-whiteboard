@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import { defineConfig } from "@playwright/test";
+import { loadDotEnv } from "./e2e/support/env";
+
+loadDotEnv(import.meta.dirname);
 
 const checkoutPort = (path: string): number =>
   4200 + (createHash("sha256").update(path).digest().readUInt16BE(0) % 800);

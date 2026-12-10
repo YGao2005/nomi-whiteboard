@@ -9,3 +9,4 @@ target
 .tools
 packages/lesson-wasm/nomi-core
 .target-wasm
+!.env.example

@@ -21,6 +21,7 @@ const levers = readFileSync(
 
 const gateway = process.env["NOMI_GATEWAY_URL"] ?? "";
 const code = process.env["NOMI_INVITE_CODE"] ?? "";
+const live = process.env["SMOKE_LIVE"] === "1";
 
 const state = async (page: Page) =>
   page.locator("#app").evaluate((app) => Object.fromEntries(Object.entries((app as HTMLElement).dataset)));
@@ -59,7 +60,10 @@ test.describe("the live page (?live=1) on a mock gateway", () => {
 });
 
 test.describe("the live smoke against the deployed gateway", () => {
-  test.skip(!gateway || !code, "set NOMI_GATEWAY_URL and NOMI_INVITE_CODE to run against the gateway");
+  test.skip(
+    !live || !gateway || !code,
+    "set SMOKE_LIVE=1, NOMI_GATEWAY_URL and NOMI_INVITE_CODE to run against the gateway",
+  );
 
   test("one real turn draws at least one part and ends", async ({ page }) => {
     await page.goto(`/?live=1&gateway=${encodeURIComponent(gateway)}&code=${encodeURIComponent(code)}`);

@@ -1,4 +1,7 @@
 import { defineConfig } from "@playwright/test";
+import { loadDotEnv } from "./e2e/support/env";
+
+loadDotEnv(import.meta.dirname);
 
 export default defineConfig({
   testDir: "e2e/hosted",
