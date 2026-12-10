@@ -19,14 +19,19 @@ export class GatewayError extends Error {
   constructor(
     readonly status: number,
     readonly reason: string,
+    readonly limit: string = "",
   ) {
     super(`demo gateway ${status.toString()} ${reason}`);
   }
 }
 
-const reasonOf = async (response: Response): Promise<string> => {
-  const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
-  return typeof body?.error === "string" ? body.error : "";
+const failure = async (response: Response): Promise<GatewayError> => {
+  const body = (await response.json().catch(() => null)) as { error?: unknown; limit?: unknown } | null;
+  return new GatewayError(
+    response.status,
+    typeof body?.error === "string" ? body.error : "",
+    typeof body?.limit === "string" ? body.limit : "",
+  );
 };
 
 export const httpGateway = ({ url, code, fetch: send }: GatewayOptions): TavusGateway => {
@@ -41,7 +46,7 @@ export const httpGateway = ({ url, code, fetch: send }: GatewayOptions): TavusGa
   return {
     async start() {
       const response = await post("/tavus/start", {});
-      if (!response.ok) throw new GatewayError(response.status, await reasonOf(response));
+      if (!response.ok) throw await failure(response);
       const body = (await response.json()) as {
         conversation_id?: unknown;
         conversation_url?: unknown;
@@ -55,8 +60,7 @@ export const httpGateway = ({ url, code, fetch: send }: GatewayOptions): TavusGa
     },
     async end(conversationId) {
       const response = await post("/tavus/end", { conversation_id: conversationId });
-      if (!response.ok && response.status !== 404)
-        throw new GatewayError(response.status, await reasonOf(response));
+      if (!response.ok && response.status !== 404) throw await failure(response);
     },
   };
 };

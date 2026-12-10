@@ -20,6 +20,7 @@ export const makeRig = (options: RigOptions = {}) => {
   const lessonLog: string[] = [];
   const speechLog: string[] = [];
   let deliver: (data: unknown) => void = () => undefined;
+  let drop: () => void = () => undefined;
 
   const gateway: TavusGateway = {
     start: () => {
@@ -53,6 +54,9 @@ export const makeRig = (options: RigOptions = {}) => {
       },
       onTrack: () => undefined,
       onError: () => undefined,
+      onLeft: (fn) => {
+        drop = fn;
+      },
     });
 
   const call = new TavusCall({
@@ -94,7 +98,23 @@ export const makeRig = (options: RigOptions = {}) => {
     sent.filter((m) => m.event_type === "conversation.echo").map((m) => String(m.properties?.["text"]));
   const interrupts = () => sent.filter((m) => m.event_type === "conversation.interrupt").length;
 
-  return { call, speaker, relay, log, sent, lessonLog, speechLog, pal, user, raw, echoes, interrupts };
+  return {
+    drop: () => {
+      drop();
+    },
+    call,
+    speaker,
+    relay,
+    log,
+    sent,
+    lessonLog,
+    speechLog,
+    pal,
+    user,
+    raw,
+    echoes,
+    interrupts,
+  };
 };
 
 export type Rig = ReturnType<typeof makeRig>;

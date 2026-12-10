@@ -10,6 +10,7 @@ export interface DailyPort {
   onMessage(fn: (data: unknown) => void): void;
   onTrack(fn: (kind: "video" | "audio", track: MediaStreamTrack) => void): void;
   onError(fn: (message: string) => void): void;
+  onLeft(fn: () => void): void;
 }
 
 export type DailyFactory = (options: DailyOptions) => Promise<DailyPort>;
@@ -51,6 +52,14 @@ export const realDaily: DailyFactory = async ({ audioSource, video }) => {
         };
         if (participant?.local) return;
         if (track.kind === "video" || track.kind === "audio") fn(track.kind, track);
+      });
+    },
+    onLeft(fn) {
+      call.on("left-meeting", () => {
+        fn();
+      });
+      call.on("participant-left", (event) => {
+        if (!(event as { participant?: { local?: boolean } }).participant?.local) fn();
       });
     },
     onError(fn) {
