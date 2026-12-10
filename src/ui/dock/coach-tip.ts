@@ -46,12 +46,33 @@ export const createTipLayer = (anchors: readonly TipAnchor[]): TipLayer => {
   };
 };
 
+export const TIP_MS = 6000;
+
 export const watchTips = (tips: Tips, layer: TipLayer, context: () => Parameters<Tips["current"]>[0]) => {
+  let showing: TipName | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const render = () => {
     const ctx = context();
     const name = tips.current(ctx);
     layer.show(name, name ? tips.text(name, ctx.hears) : "");
+    if (name === showing) return;
+    showing = name;
+    clearTimeout(timer);
+    if (name === null) return;
+    timer = setTimeout(() => {
+      tips.see(name);
+    }, TIP_MS);
   };
   render();
-  return { render, stop: tips.subscribe(render) };
+  const unsubscribe = tips.subscribe(render);
+  return {
+    render,
+    dismiss: () => {
+      if (showing !== null) tips.see(showing);
+    },
+    stop: () => {
+      clearTimeout(timer);
+      unsubscribe();
+    },
+  };
 };

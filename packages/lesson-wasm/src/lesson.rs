@@ -13,7 +13,7 @@ use crate::json::{parse, write};
 use crate::out::{Chat, Out};
 use crate::prompt::{topic_of, Assets, Canvas, Gates};
 
-const PROMPT_VERSION: u32 = 16;
+const PROMPT_VERSION: u32 = 17;
 
 #[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
