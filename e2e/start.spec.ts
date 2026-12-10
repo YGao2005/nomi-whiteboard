@@ -91,13 +91,20 @@ test("invite: the code is checked on the gateway and handed over", async ({ page
   expect(await page.evaluate(() => sessionStorage.getItem("nomi.invite"))).toBe("code-123");
 });
 
-test("invite: with no next, Start opens the lesson page beside the start page", async ({ page }) => {
+test("invite: with no next, Start opens the lesson page beside the start page under a base path", async ({
+  page,
+  baseURL,
+}) => {
   await mock(page, GATEWAY, () => ({ status: 200, json: { ai: true, tavus: true, lessons_left: 5 } }));
-  await page.goto("/start.html");
+  await page.route("https://site.test/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/nomi-whiteboard/, "");
+    await route.fulfill({ response: await route.fetch({ url: `${baseURL ?? ""}${path}` }) });
+  });
+  await page.goto("https://site.test/nomi-whiteboard/start.html");
   await page.getByLabel("Invite code").fill("code-123");
   await page.getByLabel("Topic", { exact: true }).fill("the water cycle");
   await page.getByRole("button", { name: "Start the lesson" }).click();
-  await page.waitForURL((url) => url.pathname === "/lesson.html");
+  await page.waitForURL((url) => url.pathname === "/nomi-whiteboard/lesson.html");
 });
 
 const PLAIN: {
