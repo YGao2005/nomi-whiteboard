@@ -1,6 +1,10 @@
+import { createHash } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 
-const port = 4173;
+const checkoutPort = (path: string): number =>
+  4200 + (createHash("sha256").update(path).digest().readUInt16BE(0) % 800);
+
+const port = Number(process.env.E2E_PORT ?? checkoutPort(import.meta.dirname));
 
 export default defineConfig({
   testDir: "e2e",
