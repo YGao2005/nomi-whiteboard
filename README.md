@@ -45,6 +45,7 @@ NOMI_CORE=~/Nomi/core pnpm build:wasm
 ## Layout
 
 - `src/`: the browser code (TypeScript, strict).
+- `src/lesson/`: the lesson host. It runs the WebAssembly lesson brain with an injected clock and a model transport (`ReplayTransport` for tests).
 - `vendor/board-runtime/`: the drawing runtime, copied one time from the Nomi repository. `SOURCE` names the commit.
 - `vendor/packs/`: the pictures and icons that the runtime can load.
 - `public/fixtures/`: saved lessons for the replay page.

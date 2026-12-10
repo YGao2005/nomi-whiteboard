@@ -1,41 +1,20 @@
 import init, * as wasm from "../../packages/lesson-wasm/pkg/nomi_lesson_wasm.js";
-
-export interface Effect {
-  type: string;
-  [field: string]: unknown;
-}
-
-export interface LogLine {
-  t: number;
-  from: "person" | "model" | "timer";
-  event: { type: string; [field: string]: unknown };
-  lane: unknown;
-  session: string;
-  effects: Effect[];
-}
-
-export type Out =
-  | { step: { event: LogLine["event"]; lane: unknown; session: string; t: number } }
-  | { action: { turn: number; mark: string; json: string } }
-  | {
-      call: {
-        turn: number;
-        brief: { kind: string; [field: string]: unknown };
-        request: unknown;
-        chat: unknown;
-      };
-    }
-  | { effect: Effect };
-
-export type Fixtures = [kind: string, text: string][];
+import type { Fixtures, LogLine } from "./types";
 
 export type Wasm = typeof wasm;
 
 let started: Promise<unknown> | null = null;
+let loaded = false;
 
 export const load = async (): Promise<Wasm> => {
   started ??= init();
   await started;
+  loaded = true;
+  return wasm;
+};
+
+export const facade = (): Wasm => {
+  if (!loaded) throw new Error("the lesson wasm is not loaded: await load() first");
   return wasm;
 };
 
