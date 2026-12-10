@@ -269,6 +269,7 @@ export const createLessonDock = ({
     {
       name: "listening",
       target: ears,
+      side: "trailing",
       dismiss: () => {
         tips.see("listening");
       },

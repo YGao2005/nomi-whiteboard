@@ -42,7 +42,7 @@
     1152,
     47
    ],
-   "id": "01M9GSX6QNV8GAK53GEBW09SHY",
+   "id": "01M9GZ61C0Q4D72E1WYJ9774EB",
    "kind": "text"
   }
  ],
@@ -52,7 +52,7 @@
  "lesson": {
   "active": "prime-1",
   "ahead": 0,
-  "always": false,
+  "always": true,
   "asks": 1,
   "attempts": 0,
   "behind": false,
@@ -73,7 +73,7 @@
   "ended": null,
   "events": [
    "speed(speed: 1.0)",
-   "alwaysListen(on: false)",
+   "alwaysListen(on: true)",
    "cameraGate(on: true)"
   ],
   "firstResponderIsCanvas": true,
@@ -89,16 +89,16 @@
   "hidden": 0,
   "lane": "waiting",
   "leaveTitle": null,
-  "listening": false,
+  "listening": true,
   "low": false,
   "mode": "quiet",
   "muted": false,
   "nomiRecords": [
    "prime-1",
-   "01M9GSX6QNV8GAK53GEBW09SHY"
+   "01M9GZ61C0Q4D72E1WYJ9774EB"
   ],
   "nomiTexts": [
-   "01M9GSX6QNV8GAK53GEBW09SHY"
+   "01M9GZ61C0Q4D72E1WYJ9774EB"
   ],
   "notes": [],
   "notice": null,
@@ -118,53 +118,53 @@
   ],
   "speed": 1,
   "stage": "prime",
-  "status": "yourTurn",
+  "status": "listening",
   "timeline": [
    {
     "d": "",
     "e": "hush",
     "ms": 0,
-    "wall": 1796934110.129962
+    "wall": 1796939641.421742
    },
    {
     "d": "",
     "e": "hush",
-    "ms": 1915.9,
-    "wall": 1796934112.045882
+    "ms": 1917.1,
+    "wall": 1796939643.338828
    },
    {
     "d": "",
     "e": "hush",
-    "ms": 3853.5,
-    "wall": 1796934113.983468
+    "ms": 4786.2,
+    "wall": 1796939646.2079449
    },
    {
     "d": "waiting",
     "e": "lane",
-    "ms": 3857,
-    "wall": 1796934113.986978
+    "ms": 4819,
+    "wall": 1796939646.2407498
    },
    {
     "d": "",
     "e": "request",
-    "ms": 3906.5,
-    "wall": 1796934114.036439
+    "ms": 4911.1,
+    "wall": 1796939646.332827
    },
    {
     "d": "t1u1 quiet Guess first: where would you put a cache for a busy read API?",
     "e": "say",
-    "ms": 3906.8,
-    "wall": 1796934114.03679
+    "ms": 4911.5,
+    "wall": 1796939646.333209
    },
    {
     "d": "t1 prime-1 after 0 for 300",
     "e": "apply",
-    "ms": 3907,
-    "wall": 1796934114.0369391
+    "ms": 4911.6,
+    "wall": 1796939646.333363
    }
   ],
   "timers": {
-   "sound": 455
+   "sound": 1775
   },
   "tip": "listening",
   "touched": [],

@@ -31,7 +31,7 @@
  "lesson": {
   "active": null,
   "ahead": 0,
-  "always": false,
+  "always": true,
   "asks": 0,
   "attempts": 0,
   "behind": false,
@@ -90,13 +90,13 @@
     "d": "",
     "e": "hush",
     "ms": 0,
-    "wall": 1796934110.129962
+    "wall": 1796939641.421742
    },
    {
     "d": "",
     "e": "hush",
-    "ms": 1915.9,
-    "wall": 1796934112.045882
+    "ms": 1917.1,
+    "wall": 1796939643.338828
    }
   ],
   "timers": {},
