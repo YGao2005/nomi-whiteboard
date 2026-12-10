@@ -318,20 +318,27 @@ export class LessonController {
     });
   }
 
+  stop(): void {
+    this.batch(() => {
+      this.timers.stopAll();
+      this.hush();
+      if (this.f.listening) this.options.ears?.stop();
+      const session = this.session;
+      this.session = null;
+      session?.dispose();
+      this.dirty = true;
+    });
+  }
+
   quit(): void {
     this.batch(() => {
-      const { speaker, ears } = this.options;
+      this.stop();
+      const { speaker } = this.options;
       if (speaker) speaker.speed = 1;
       this.slides?.reset();
       this.slides = null;
       this.camera.reset();
       this.canvasMarks.clear();
-      this.timers.stopAll();
-      this.hush();
-      if (this.f.listening) ears?.stop();
-      const session = this.session;
-      this.session = null;
-      session?.dispose();
       this.units.clear();
       this.actions.clear();
       this.pictureWaits.clear();

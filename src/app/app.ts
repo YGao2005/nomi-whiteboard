@@ -310,6 +310,11 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     cover.hidden = false;
   };
 
+  const endLesson = (): Promise<void> => {
+    controller?.stop();
+    return finish(null);
+  };
+
   const speakerFor = async (): Promise<void> => {
     if (options.voice === "none") return;
     const browser = new BrowserSpeaker();
@@ -507,8 +512,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
           wired.lane("undo_turn");
         },
         onEnd: () => {
-          wired.run("end");
-          void finish(null);
+          void endLesson();
         },
       });
       shell.slots.topRight.append(menu.element);
@@ -558,7 +562,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     },
     canvas,
     start: run,
-    end: () => finish(null),
+    end: endLesson,
     get call() {
       return call;
     },
