@@ -294,4 +294,62 @@ test.describe("the TS host runs the lesson brain with a replayed model", () => {
     expect(Object.keys(got.tune).length).toBeGreaterThan(3);
     expect(got.hit).toBeNull();
   });
+  test("a part whose report fails gets one repair through the transport and the fix comes back as a fix action", async ({
+    page,
+  }) => {
+    const got = await page.evaluate(async () => {
+      const { clock: c, host: h } = window.lesson;
+      const clock = new c.ManualClock();
+      const fixed = 'slide("Frog", 3, (g, t) => { K.tag(g, "head", [640, 300]); });';
+      const reply = [
+        "say: A frog has a head.",
+        "```js",
+        'slide("Frog", 3, (g, t) => { K.picture(g, "a long sentence about a frog", ["head"], 640, 360, 500); });',
+        "```",
+        "say: Look at it.",
+        '<done grade="null" finished="false"/>',
+        "",
+      ].join("\n");
+      const asked: string[] = [];
+      const actions: { mark: string; json: string }[] = [];
+      let slide = "";
+      const host = new h.LessonHost({
+        clock,
+        transport: {
+          open: (_call, sink) => {
+            sink.delta(reply);
+            sink.end();
+            return () => undefined;
+          },
+          complete: (chat) => {
+            asked.push(chat.role);
+            return Promise.resolve(["```js", fixed, "```"].join("\n"));
+          },
+        },
+        view: () => ({ view: [0, 0, 1280, 720], focus: null }),
+        onEffect: () => undefined,
+        onAction: (action) => {
+          actions.push({ mark: action.mark, json: action.json });
+          const play = JSON.parse(action.json) as { op: string; slide?: string };
+          if (play.op === "play" && play.slide) slide = play.slide;
+        },
+      });
+      host.start({ kind: "lesson", concept: "frog", conceptual: true, pace: "now" });
+      clock.run();
+      const report = { step: 0, errors: [{ step: 0, kind: "unknown-asset", message: "no picture" }] };
+      const known = host.slideReport(slide, JSON.stringify(report));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const again = host.slideReport(slide, JSON.stringify(report));
+      host.dispose();
+      return { slide, known, again, asked, fixes: actions.filter((a) => a.mark.startsWith("fix-")) };
+    });
+    expect(got.slide).not.toBe("");
+    expect(got.known).toBe(true);
+    expect(got.asked).toEqual(["fast"]);
+    expect(got.fixes).toHaveLength(1);
+    const fix = JSON.parse(got.fixes[0]?.json ?? "{}") as { op: string; step: number; part: string };
+    expect(fix.op).toBe("fix");
+    expect(fix.step).toBe(0);
+    expect(fix.part).toContain("K.tag");
+  });
 });

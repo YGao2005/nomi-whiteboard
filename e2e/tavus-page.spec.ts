@@ -211,7 +211,7 @@ test("typing in the chat box holds the floor: Tavus is cut and the next line wai
   await emit(page, "system.pal_present");
   await expect.poll(() => echoes(page).then((e) => e.length)).toBe(1);
   await emit(page, "conversation.started_speaking", { role: "pal" }, { inference_id: "a" });
-  await page.locator("textarea").first().fill("one second");
+  await page.locator(".nomi-side-panel-composer textarea").fill("one second");
   expect(await interrupts(page)).toBeGreaterThanOrEqual(1);
   await emit(
     page,
@@ -221,7 +221,7 @@ test("typing in the chat box holds the floor: Tavus is cut and the next line wai
   );
   await page.waitForTimeout(400);
   expect(await echoes(page)).toEqual(["Welcome to the lesson."]);
-  await page.locator("textarea").first().press("Enter");
+  await page.locator(".nomi-side-panel-composer textarea").press("Enter");
   await expect.poll(() => echoes(page)).toEqual(["Welcome to the lesson.", "Good answer."]);
 });
 

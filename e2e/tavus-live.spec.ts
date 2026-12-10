@@ -111,13 +111,13 @@ test(`live Tavus call, no face, scenario ${scenario}`, async ({ page }) => {
       await waitMark(page, "pal:start", said2.at, 30_000);
       await page.waitForTimeout(1000);
       const before = (await marks(page)).filter((m) => m.name === "call:echo").length;
-      await page.locator("textarea").first().fill("hold on a moment");
+      await page.locator(".nomi-side-panel-composer textarea").fill("hold on a moment");
       await waitMark(page, "call:interrupt", cut.at, 10_000);
       await page.waitForTimeout(4000);
       const during = (await marks(page)).filter((m) => m.name === "call:echo").length;
       const stray = (await marks(page)).filter((m) => m.name === "stray-speech").length;
       expect({ echoesWhileTyping: during - before, stray }).toEqual({ echoesWhileTyping: 0, stray: 0 });
-      await page.locator("textarea").first().fill("");
+      await page.locator(".nomi-side-panel-composer textarea").fill("");
     }
   } finally {
     await finish();

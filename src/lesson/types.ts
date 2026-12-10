@@ -161,6 +161,21 @@ export interface ModelCall {
 export type Out =
   { step: Omit<Step, "from"> } | { action: Action } | { call: ModelCall } | { effect: Effect };
 
+export interface Repair {
+  slide: string;
+  step: number;
+  turn: number;
+  system: string;
+  user: string;
+  before: number;
+}
+
+export interface Reported {
+  known: boolean;
+  out: Out[];
+  repair: { ask: Repair; chat: Chat } | null;
+}
+
 export interface Pushed {
   out: Out[];
   open: boolean;

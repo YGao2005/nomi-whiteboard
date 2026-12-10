@@ -137,6 +137,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onMute: (on) => {
         mark(on ? "mute" : "unmute");
+        controller?.mute(on);
         call?.setMic(!on);
         if (ears) {
           ears.muted = on;
@@ -164,6 +165,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onTyping: (on) => {
         relay?.floor("typing", on);
+        controller?.typing(on);
         if (on) controller?.composing();
       },
     },
@@ -178,8 +180,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   canvas.onStroke = () => {
     controller?.boardChanged();
   };
-  canvas.onInk = (slide, report) => {
+  canvas.onInk = (slide, report, stroke) => {
     controller?.inkReported(slide, report);
+    controller?.drew([stroke]);
   };
   canvas.onZoom = (zoom) => {
     shell.corner.setPercent(zoom * 100);
@@ -296,6 +299,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         mark("call-ended", reason);
         if (reason !== "leave" && !ended) {
           fallback?.fallBack();
+          controller?.alwaysListen(false);
           tell("The video call ended. The lesson goes on with voice only.");
         }
       },
@@ -478,6 +482,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         learner: { background: [input.value.trim() || topic] },
       });
       if (!speaker) wired.choose("quiet");
+      if (call || ears) wired.alwaysListen(true);
       syncPanel();
     } catch (error) {
       begun = false;

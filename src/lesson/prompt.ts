@@ -1,4 +1,4 @@
-import template from "../../vendor/prompts/board-lesson/v12.md?raw";
+import template from "../../vendor/prompts/board-lesson/v16.md?raw";
 import api from "../../vendor/schemas/api.d.ts?raw";
 import type { PromptAssets } from "./types";
 

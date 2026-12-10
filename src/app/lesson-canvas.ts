@@ -50,7 +50,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   } | null = null;
   private strokeCount = 0;
   pen = false;
-  onInk: ((slide: string, report: Report) => void) | null = null;
+  onInk: ((slide: string, report: Report, stroke: Stroke) => void) | null = null;
   onPen: ((down: boolean) => void) | null = null;
   onStroke: (() => void) | null = null;
 
@@ -309,7 +309,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       .show(Math.max(this.lastStep, 0))
       .then((report) => {
         ink.svg.remove();
-        this.onInk?.(id, report);
+        this.onInk?.(id, report, stroke);
       })
       .catch(() => undefined);
   }
