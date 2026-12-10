@@ -198,7 +198,7 @@ test("model failures are told in plain words", async () => {
   expect(describeModelFailure("HTTP 429: rate_limited", true)).toContain("used today's lessons");
   expect(describeModelFailure("HTTP 502: provider_error", false)).toContain("not available");
   expect(describeModelFailure("HTTP 403: demo_off", false)).toContain("switched off");
-  expect(describeModelFailure("Failed to fetch", false)).toContain("No internet connection");
+  expect(describeModelFailure("Failed to fetch", false)).toContain("lost its connection");
 });
 
 test("a gateway failure shows a plain-words toast and the page does not break", async ({ page }) => {

@@ -18,7 +18,7 @@ export const describeModelFailure = (message: string, limit: boolean, resetAt?: 
   if (status === "429") return "Too many requests right now. Wait a minute and try again.";
   if (status !== undefined) return "The tutor is not available right now. Try again in a minute.";
   if (/failed to fetch|network|load failed/i.test(message))
-    return "No internet connection. The lesson goes on when you are back online.";
+    return "Nomi lost its connection. Check that you are online, then try again.";
   return "The tutor did not answer. Try again in a moment.";
 };
 

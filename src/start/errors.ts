@@ -119,7 +119,7 @@ export const explain = (problem: Problem): Explained => {
     if (problem.provider === "gateway") {
       return {
         kind: "network",
-        title: "Nomi cannot connect to the internet.",
+        title: "Nomi cannot connect right now.",
         fix: "Check that you are online, then try again. On a school or work network, ask the people who run it to allow this page.",
       };
     }

@@ -199,7 +199,7 @@ const PLAIN: {
     name: "network down for the invite check",
     keys: false,
     abort: "gateway",
-    title: /cannot connect to the internet/,
+    title: /cannot connect right now/,
     fix: /Check that you are online/,
   },
   {
