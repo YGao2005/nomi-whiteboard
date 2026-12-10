@@ -843,6 +843,6 @@ test.describe("the lesson controller turns engine effects into UI state and UI a
     ]);
     expect(got.second.lanes).toEqual(["thinking", "waiting", "checking", "writing", "thinking", "waiting"]);
     expect(got.second.xp).toBe(5);
-    expect(got.unhandled).toEqual({ camera: 2 });
+    expect(got.unhandled).toEqual({});
   });
 });

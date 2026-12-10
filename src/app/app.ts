@@ -26,7 +26,7 @@ import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/doc
 import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
 import { createShell, type Shell } from "../ui/shell/shell";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
-import { tapFailures, withoutUpgrade } from "./failure";
+import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
 import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
@@ -102,6 +102,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let menu: LessonMenu | null = null;
   let begun = false;
   let ended = false;
+  let stopped: ModelFailure | null = null;
 
   const dockEvents = () => binding?.events;
 
@@ -109,7 +110,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     canvas: viewport.element,
     onFollow: (on) => {
       canvas.follow(on);
-      controller?.setFollowing(on);
+      if (on) controller?.showMe();
+      else controller?.setFollowing(false);
       shell.corner.setFollowing(on);
     },
     onZoom: (action) => {
@@ -174,6 +176,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     controller?.setFollowing(false);
     shell.corner.setFollowing(false);
   };
+  canvas.onDrift = (pan, zoomRatio) => {
+    controller?.personMoved(pan, zoomRatio);
+  };
+  canvas.onCue = () => {
+    controller?.cueClicked();
+  };
   canvas.onPen = (down) => {
     relay?.floor("pen", down);
   };
@@ -211,7 +219,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
 
   const toast = el("span", { class: "nomi-pill nomi-app-toast", attrs: { role: "status" } });
   toast.hidden = true;
-  shell.slots.top.append(toast);
+  const banner = el("span", { class: "nomi-pill nomi-app-limit", attrs: { role: "status" } });
+  banner.hidden = true;
+  shell.slots.top.append(toast, banner);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   const tell = (text: string) => {
     toast.textContent = text;
@@ -264,7 +274,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     shell.setDock({ running: false });
     menu?.element.remove();
     card.querySelector("h1")?.replaceChildren("Lesson ended");
-    card.querySelector(".nomi-app-lede")?.replaceChildren("Thanks for learning with Nomi.");
+    card.querySelector(".nomi-app-lede")?.replaceChildren(stopped?.text ?? "Thanks for learning with Nomi.");
     input.hidden = true;
     begin.textContent = "Start another lesson";
     begin.disabled = false;
@@ -272,6 +282,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       location.reload();
     };
     say("");
+    const kept = controller?.state;
+    if (stopped && kept && (kept.visibleTranscript.length > 0 || kept.frames.length > 0)) {
+      banner.textContent = stopped.text;
+      banner.hidden = false;
+      return;
+    }
     cover.hidden = false;
   };
 
@@ -364,7 +380,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       const now = canvas.insets();
       const used = canvas.fittedWith;
       if (Math.abs(now.right - used.right) < 8 && Math.abs(now.bottom - used.bottom) < 24) return;
-      if (canvas.following) canvas.refit();
+      controller?.refit();
     });
   };
   const insetWatch = new MutationObserver(refitOnInsets);
@@ -379,6 +395,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     }
     refitOnInsets();
     const ui = controller.state;
+    shell.corner.setFollowing(ui.following);
     const lines = ui.visibleTranscript.map(lineOf);
     const current = ui.caption !== null && ui.caption !== "";
     const all = current ? [...lines, { id: "now", who: "nomi" as const, text: ui.caption ?? "" }] : lines;
@@ -412,9 +429,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         (options.replay
           ? new ReplayTransport({ fixtures: options.replay, clock })
           : new GatewayTransport({ url: gateway, code }));
-      const transport = tapFailures(base, (text, detail) => {
-        mark("model-failed", detail.slice(0, 80));
-        tell(text);
+      const transport = tapFailures(base, (failure) => {
+        mark("model-failed", failure.detail.slice(0, 80));
+        stopped = failure;
+        tell(failure.text);
       });
       say(options.voice === "tavus" ? "Starting the video call..." : "Starting the lesson...");
       await speakerFor();
@@ -438,7 +456,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       binding = bindLessonUi({
         controller: wired as unknown as LessonControllerLike,
         setDock: (state) => {
-          shell.setDock(withoutUpgrade(state));
+          shell.setDock(withoutUpgrade(state, stopped?.limit ? stopped.resetAt : undefined));
         },
         speaking: () =>
           tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),

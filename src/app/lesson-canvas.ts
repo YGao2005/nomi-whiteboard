@@ -7,6 +7,7 @@ import type { Area, Move } from "../lesson/types";
 export const SLOT_GAP = 240;
 export const SLOT_W = BOARD_SIZE.w + SLOT_GAP;
 export const LABEL_H = 56;
+const CUE_MARGIN = 12;
 const FIT_MARGIN = 12;
 const GRID = 20;
 const GRID_SMALLEST = 12;
@@ -34,6 +35,8 @@ export type ZoomMove = "out" | "in" | "actual" | "fit" | "selection";
 export class LessonCanvas implements LessonBoard, SlideStage {
   following = true;
   onUserMove: (() => void) | null = null;
+  onDrift: ((pan: number, zoomRatio: number) => void) | null = null;
+  onCue: (() => void) | null = null;
   onZoom: ((zoom: number) => void) | null = null;
   insets: () => Insets = () => ({ top: 0, right: 0, bottom: 0, left: 0 });
   fittedWith: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -42,6 +45,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   private shown: string | null = null;
   private mounted = false;
   private rings = new Set<HTMLElement>();
+  private cue: { button: HTMLButtonElement; target: Area } | null = null;
+  private pulse: ReturnType<typeof setTimeout> | undefined;
   private revealTimer: ReturnType<typeof setTimeout> | undefined;
   private lastStep = -1;
   private holding = false;
@@ -92,13 +97,13 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     viewport.element.addEventListener("pointercancel", (event) => {
       this.inkUp(event);
     });
-    viewport.onUserMove = () => {
-      this.following = false;
-      this.onUserMove?.();
+    viewport.onDrift = (pan, zoomRatio) => {
+      this.onDrift?.(pan, zoomRatio);
     };
     new MutationObserver(() => {
       this.onZoom?.(viewport.view.zoom);
       this.paintGrid();
+      this.placeCue();
     }).observe(viewport.element, { attributes: true, attributeFilter: ["data-zoom", "data-x", "data-y"] });
   }
 
@@ -123,7 +128,13 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   view(): Area {
     const { x, y, zoom } = this.viewport.view;
     const rect = this.viewport.element.getBoundingClientRect();
-    return { x: -x / zoom, y: -y / zoom, w: rect.width / zoom, h: rect.height / zoom };
+    const { top, right, bottom, left } = this.insets();
+    return {
+      x: (left - x) / zoom,
+      y: (top - y) / zoom,
+      w: Math.max(rect.width - left - right, 1) / zoom,
+      h: Math.max(rect.height - top - bottom, 1) / zoom,
+    };
   }
 
   zoom(): number {
@@ -156,17 +167,69 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     });
     this.viewport.world.append(label);
     this.slots.set(id, { id, n, title, index, label, picture: null, strokes: [], sent: 0 });
-    if (this.following) this.flyTo(this.box(index));
   }
 
   run(move: Move): Promise<void> {
+    const goal = this.camera(move.target, FIT_MARGIN);
+    const now = this.viewport.view;
+    if (Math.hypot(goal.x - now.x, goal.y - now.y) < 1 && Math.abs(goal.zoom - now.zoom) < 0.001) {
+      return Promise.resolve();
+    }
     return new Promise((resolve) => {
-      this.viewport.flyTo(this.camera(move.target, FIT_MARGIN), resolve);
+      this.viewport.flyTo(goal, resolve);
     });
   }
 
   showCue(cue: Cue | null): void {
     this.viewport.element.dataset["cue"] = cue ? cue.label : "";
+    clearTimeout(this.pulse);
+    if (!cue) {
+      this.cue?.button.remove();
+      this.cue = null;
+      return;
+    }
+    const button = this.cue?.button ?? this.cueButton();
+    button.textContent = cue.label;
+    button.dataset["hold"] = String(cue.hold);
+    button.classList.remove("nomi-cue-pulse");
+    this.cue = { button, target: cue.target };
+    this.placeCue();
+    this.pulse = setTimeout(() => {
+      button.classList.add("nomi-cue-pulse");
+    }, cue.pulseAfterMs);
+  }
+
+  private cueButton(): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "nomi-cue";
+    button.addEventListener("pointerdown", (event) => {
+      event.stopPropagation();
+    });
+    button.addEventListener("click", () => {
+      this.onCue?.();
+    });
+    this.viewport.element.append(button);
+    return button;
+  }
+
+  private placeCue(): void {
+    if (!this.cue) return;
+    const { button, target } = this.cue;
+    const { x, y, zoom } = this.viewport.view;
+    const rect = this.viewport.element.getBoundingClientRect();
+    const { top, right, bottom, left } = this.insets();
+    const clear = { x: left, y: top, w: rect.width - left - right, h: rect.height - top - bottom };
+    const centre = { x: clear.x + clear.w / 2, y: clear.y + clear.h / 2 };
+    const dx = x + (target.x + target.w / 2) * zoom - centre.x;
+    const dy = y + (target.y + target.h / 2) * zoom - centre.y;
+    button.dataset["side"] =
+      Math.abs(dx) * clear.h > Math.abs(dy) * clear.w ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
+    const reachX = clear.w / 2 - button.offsetWidth / 2 - CUE_MARGIN;
+    const reachY = clear.h / 2 - button.offsetHeight / 2 - CUE_MARGIN;
+    const along = Math.min(reachX / Math.max(Math.abs(dx), 1e-6), reachY / Math.max(Math.abs(dy), 1e-6), 1);
+    button.style.left = `${(centre.x + dx * along - button.offsetWidth / 2).toString()}px`;
+    button.style.top = `${(centre.y + dy * along - button.offsetHeight / 2).toString()}px`;
   }
 
   ring(area: Area, ms: number, muted: boolean): void {
@@ -326,7 +389,6 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     const slot = this.slots.get(id);
     if (slot) {
       this.frame.style.left = `${(slot.index * SLOT_W).toString()}px`;
-      if (this.following) this.flyTo(this.box(slot.index));
     }
     this.holding = this.shown === id;
     this.shown = id;

@@ -180,7 +180,7 @@ test("a hand-off with own keys says that this page needs an invite for now", asy
 test("model failures are told in plain words", async () => {
   const { describeModelFailure } = await import("../src/app/failure");
   expect(describeModelFailure("HTTP 401: unauthorized", false)).toContain("invite code is not valid");
-  expect(describeModelFailure("HTTP 429: rate_limited", true)).toContain("used up");
+  expect(describeModelFailure("HTTP 429: rate_limited", true)).toContain("used today's lessons");
   expect(describeModelFailure("HTTP 502: provider_error", false)).toContain("not available");
   expect(describeModelFailure("HTTP 403: demo_off", false)).toContain("switched off");
   expect(describeModelFailure("Failed to fetch", false)).toContain("network");
@@ -271,7 +271,7 @@ test("a demo invite at its daily limit is told plainly, with no Upgrade button",
     "/lesson.html?gw=https%3A%2F%2Fgw.test%2Fdemo&voice=none&autostart=1#code=test-code-0000000000",
   );
   const notice = page.locator(".nomi-dock-notice");
-  await expect(notice).toContainText("Today's demo lessons are used up. They reset at", { timeout: 60_000 });
+  await expect(notice).toContainText("This demo link has used today's lessons. It resets at", { timeout: 60_000 });
   await expect(page.locator(".nomi-app-toast")).toContainText("ask the person who shared the link");
   await expect(notice.getByRole("button")).toBeHidden();
   await expect(page.getByRole("button", { name: "Upgrade" })).toHaveCount(0);

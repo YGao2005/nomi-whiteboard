@@ -61,6 +61,57 @@
   display: none;
 }
 
+.nomi-cue {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nomi-space-xxs);
+  box-sizing: border-box;
+  height: var(--nomi-space-l);
+  padding: 0 var(--nomi-space-xs);
+  border: var(--nomi-stroke-heavy) solid var(--nomi-field-edge);
+  border-radius: var(--nomi-radius-xl);
+  background: var(--nomi-surface);
+  color: var(--nomi-text-primary);
+  font: var(--nomi-type-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nomi-cue[data-side="left"]::before {
+  content: "\2190";
+}
+
+.nomi-cue[data-side="right"]::after {
+  content: "\2192";
+}
+
+.nomi-cue[data-side="up"]::before {
+  content: "\2191";
+}
+
+.nomi-cue[data-side="down"]::before {
+  content: "\2193";
+}
+
+.nomi-cue-pulse {
+  animation: nomi-cue-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes nomi-cue-pulse {
+  50% {
+    border-color: var(--nomi-link);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nomi-cue-pulse {
+    animation: none;
+    border-color: var(--nomi-link);
+  }
+}
+
 [data-app="starting"] .nomi-app-topic,
 [data-app="starting"] .nomi-app-begin {
   display: none;
