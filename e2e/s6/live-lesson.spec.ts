@@ -26,9 +26,12 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
   await page.addInitScript((value) => {
     sessionStorage.setItem("nomi.invite", value);
   }, code);
-  const rec = record(page, info, process.env["S6_ROUND"] ?? "live");
   mkdirSync(info.outputDir, { recursive: true });
-  const repliesFile = join(info.outputDir, "live-replies.jsonl");
+  const round = process.env["S6_ROUND"] ?? "live";
+  const roundDir = join("/Users/yang/Nomi/local/design/demo/overnight/browser-shots", round);
+  const rec = record(page, info, round);
+  mkdirSync(roundDir, { recursive: true });
+  const repliesFile = join(roundDir, "live-replies.jsonl");
   page.on("response", (response) => {
     if (!response.url().includes("/ai/chat")) return;
     void response
