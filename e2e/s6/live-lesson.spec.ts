@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { Learner, browserArgs } from "./learner";
@@ -27,6 +27,29 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
     sessionStorage.setItem("nomi.invite", value);
   }, code);
   const rec = record(page, info, process.env["S6_ROUND"] ?? "live");
+  mkdirSync(info.outputDir, { recursive: true });
+  const repliesFile = join(info.outputDir, "live-replies.jsonl");
+  page.on("response", (response) => {
+    if (!response.url().includes("/ai/chat")) return;
+    void response
+      .text()
+      .then((body) => {
+        const text = body
+          .split("\n")
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => {
+            try {
+              const event = JSON.parse(line.slice(5)) as { delta?: { text?: string } };
+              return event.delta?.text ?? "";
+            } catch {
+              return "";
+            }
+          })
+          .join("");
+        appendFileSync(repliesFile, `${JSON.stringify({ status: response.status(), text })}\n`);
+      })
+      .catch(() => undefined);
+  });
   const learner = new Learner(page);
   const t0 = Date.now();
   const marks: Record<string, number> = {};
