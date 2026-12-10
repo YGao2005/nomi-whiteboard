@@ -26,6 +26,7 @@ export class TavusCall {
   phase: CallPhase = "idle";
   conversationId: string | null = null;
   channel: string | null = null;
+  realtime: { url: string; key: string } | null = null;
   createdAt: number | null = null;
   endedAt: number | null = null;
   endedBy: EndReason | null = null;
@@ -70,6 +71,7 @@ export class TavusCall {
       const started = await this.options.gateway.start();
       this.conversationId = started.conversationId;
       this.channel = started.channel ?? null;
+      this.realtime = started.realtime ?? null;
       this.mark("created");
       this.createdAt = (this.options.now ?? (() => performance.now()))();
       const cap = Math.min(started.maxSeconds, this.options.capSeconds ?? started.maxSeconds);

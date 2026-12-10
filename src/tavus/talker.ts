@@ -123,6 +123,76 @@ export const gatewayDraw =
     }
   };
 
+const HEARTBEAT_MS = 25_000;
+
+export type SocketFactory = (url: string) => WebSocket;
+
+export const realtimeFeed = (
+  realtime: { url: string; key: string },
+  channel: string,
+  socket: SocketFactory = (url) => new WebSocket(url),
+): TalkerFeed => {
+  const listeners = new Set<(event: TalkerEvent) => void>();
+  const topic = `realtime:${channel}`;
+  const address = `${realtime.url.replace(/^http/, "ws").replace(/\/+$/, "")}/realtime/v1/websocket?apikey=${encodeURIComponent(realtime.key)}&vsn=1.0.0`;
+  let ref = 0;
+  let tries = 0;
+  let closed = false;
+  let beat: ReturnType<typeof setInterval> | undefined;
+  let live: WebSocket | null = null;
+  const send = (ws: WebSocket, event: string, payload: Record<string, unknown>, on = topic) => {
+    ref += 1;
+    ws.send(
+      JSON.stringify({ topic: on, event, payload, ref: String(ref), join_ref: on === topic ? "1" : null }),
+    );
+  };
+  const open = () => {
+    const ws = socket(address);
+    live = ws;
+    ws.onopen = () => {
+      tries = 0;
+      send(ws, "phx_join", {
+        config: { broadcast: { self: false, ack: false }, presence: { key: "" }, private: false },
+        access_token: realtime.key,
+      });
+      beat = setInterval(() => {
+        send(ws, "heartbeat", {}, "phoenix");
+      }, HEARTBEAT_MS);
+    };
+    ws.onmessage = (message: MessageEvent<string>) => {
+      const frame = JSON.parse(message.data) as {
+        topic?: string;
+        event?: string;
+        payload?: { event?: string; payload?: unknown };
+      };
+      const name = EVENTS.find((e) => e === frame.payload?.event);
+      if (frame.topic !== topic || frame.event !== "broadcast" || !name) return;
+      const payload = { ...(frame.payload?.payload as Omit<TalkerEvent, "event">), event: name };
+      for (const fn of [...listeners]) fn(payload);
+    };
+    ws.onclose = () => {
+      clearInterval(beat);
+      if (closed) return;
+      tries += 1;
+      setTimeout(open, Math.min(5000, 250 * 2 ** tries));
+    };
+  };
+  open();
+  return {
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    close() {
+      closed = true;
+      clearInterval(beat);
+      live?.close();
+    },
+  };
+};
+
 const section = (text: string, start: string, end: string): string => {
   const a = text.indexOf(start);
   if (a < 0) return "";

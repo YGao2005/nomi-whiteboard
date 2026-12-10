@@ -59,7 +59,7 @@ const TURN = [
 
 type Calls = { path: string; body: string }[];
 
-const prepare = async (page: Page, query = "", beat = 204): Promise<Calls> => {
+const prepare = async (page: Page, query = "", beat = 204, realtime = false): Promise<Calls> => {
   const calls: Calls = [];
   await page.route(`${GATEWAY}/**`, async (route) => {
     const request = route.request();
@@ -76,6 +76,7 @@ const prepare = async (page: Page, query = "", beat = 204): Promise<Calls> => {
           conversation_url: "https://room.test/r",
           max_seconds: 120,
           call_token: "tok-1",
+          ...(realtime ? { realtime_url: "https://ref.supabase.test", realtime_key: "anon-key" } : {}),
           channel: "nomi-tavus-test",
         }),
       });
@@ -145,7 +146,31 @@ const prepare = async (page: Page, query = "", beat = 204): Promise<Calls> => {
       },
     };
     window.__feed = feed;
-    (window as unknown as { __talkerFeed: unknown }).__talkerFeed = feed;
+    if (!location.search.includes("realtime=1")) {
+      (window as unknown as { __talkerFeed: unknown }).__talkerFeed = feed;
+    }
+    const sockets: { url: string; sent: string[]; push: (frame: unknown) => void }[] = [];
+    (window as unknown as { __sockets: typeof sockets }).__sockets = sockets;
+    class FakeSocket {
+      onopen: (() => void) | null = null;
+      onmessage: ((m: { data: string }) => void) | null = null;
+      onclose: (() => void) | null = null;
+      constructor(url: string) {
+        const entry = {
+          url,
+          sent: [] as string[],
+          push: (frame: unknown) => this.onmessage?.({ data: JSON.stringify(frame) }),
+        };
+        sockets.push(entry);
+        this.send = (data: string) => entry.sent.push(data);
+        setTimeout(() => this.onopen?.(), 10);
+      }
+      send: (data: string) => void;
+      close() {
+        this.onclose?.();
+      }
+    }
+    (window as unknown as { WebSocket: unknown }).WebSocket = FakeSocket;
   });
   await page.goto(
     `/lesson.html?gw=${encodeURIComponent(GATEWAY)}&route=a&voice=tavus&video=0&topic=gears${query}#code=test-code-0000000000`,
@@ -341,4 +366,43 @@ test("minutes: when the gateway no longer knows the call, the page ends it", asy
   await live(page);
   await expect.poll(() => phase(page), { timeout: 15_000 }).toBe("ended");
   expect(await endedBy(page)).toBe("gone");
+});
+
+test("route A on a deployed gateway: the page joins the Realtime channel and draws from its broadcasts", async ({
+  page,
+}) => {
+  const calls = await prepare(page, "&realtime=1", 204, true);
+  await live(page);
+  const sockets = () =>
+    page.evaluate(() =>
+      (window as unknown as { __sockets: { url: string; sent: string[] }[] }).__sockets
+        .filter((s) => s.url.includes("/realtime/"))
+        .map((s) => ({ url: s.url, sent: s.sent })),
+    );
+  await expect.poll(async () => (await sockets()).length).toBe(1);
+  const [socket] = await sockets();
+  expect(socket?.url).toBe("wss://ref.supabase.test/realtime/v1/websocket?apikey=anon-key&vsn=1.0.0");
+  await expect.poll(async () => (await sockets())[0]?.sent.length ?? 0).toBeGreaterThan(0);
+  const join = JSON.parse((await sockets())[0]?.sent[0] ?? "{}") as { topic: string; event: string };
+  expect([join.topic, join.event]).toEqual(["realtime:nomi-tavus-test", "phx_join"]);
+  const broadcast = (event: string, payload: Record<string, unknown>) =>
+    page.evaluate(
+      ([e, p]) => {
+        (window as unknown as { __sockets: { url: string; push: (f: unknown) => void }[] }).__sockets
+          .find((s) => s.url.includes("/realtime/"))
+          ?.push({
+            topic: "realtime:nomi-tavus-test",
+            event: "broadcast",
+            payload: { type: "broadcast", event: e, payload: p },
+            ref: null,
+          });
+      },
+      [event, payload] as const,
+    );
+  await broadcast("turn", { seq: "r1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  for (const seg of TURN) await broadcast("seg", { seq: "r1", at: 2, ...seg });
+  await broadcast("end", { seq: "r1", at: 3 });
+  await expect.poll(() => calls.filter((c) => c.path === "/ai/chat").length).toBe(1);
+  await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
+  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
 });

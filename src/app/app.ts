@@ -26,7 +26,14 @@ import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
 import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
-import { gatewayDraw, SilentSpeaker, sseFeed, TalkerTransport, type TalkerFeed } from "../tavus/talker";
+import {
+  gatewayDraw,
+  realtimeFeed,
+  SilentSpeaker,
+  sseFeed,
+  TalkerTransport,
+  type TalkerFeed,
+} from "../tavus/talker";
 import { CallWatch } from "../tavus/watch";
 import { el } from "../ui/dom";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
@@ -514,7 +521,11 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     });
     talker = new TalkerTransport({
       call: live,
-      feed: (tavus.feed ?? ((name: string) => sseFeed(gateway, name)))(channel),
+      feed: tavus.feed
+        ? tavus.feed(channel)
+        : live.realtime
+          ? realtimeFeed(live.realtime, channel)
+          : sseFeed(gateway, channel),
       draw: gatewayDraw(gateway, code),
       topic: input.value.trim() || topic,
       live: () => live.phase === "live",

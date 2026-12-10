@@ -3,6 +3,7 @@ export interface TavusStarted {
   url: string;
   maxSeconds: number;
   channel?: string;
+  realtime?: { url: string; key: string };
 }
 
 export interface TavusGateway {
@@ -61,6 +62,8 @@ export const httpGateway = ({ url, code, talker, fetch: send, sendBeacon }: Gate
         max_seconds?: unknown;
         call_token?: unknown;
         channel?: unknown;
+        realtime_url?: unknown;
+        realtime_key?: unknown;
       };
       const {
         conversation_id: id,
@@ -80,6 +83,11 @@ export const httpGateway = ({ url, code, talker, fetch: send, sendBeacon }: Gate
         url: room,
         maxSeconds: max,
         ...(typeof channel === "string" ? { channel } : {}),
+        ...(typeof body.realtime_url === "string" &&
+        typeof body.realtime_key === "string" &&
+        body.realtime_url.startsWith("https://")
+          ? { realtime: { url: body.realtime_url, key: body.realtime_key } }
+          : {}),
       };
     },
     async end(conversationId) {
