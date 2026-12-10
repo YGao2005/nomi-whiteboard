@@ -1,5 +1,6 @@
 import "./toolbar.css";
 import { el } from "../dom";
+import { setTip } from "../tooltip";
 import { icon, type IconName } from "../icons";
 import { INK_NAMES, INK_VARIABLES, propertiesFor, type PropertySections } from "./catalog";
 
@@ -45,7 +46,7 @@ export const createProperties = (events: PropertiesEvents): Properties => {
   const pick = (button: HTMLButtonElement, name: string, on: boolean, action: () => void) => {
     button.className = "nomi-pick";
     button.type = "button";
-    button.title = name;
+    setTip(button, name);
     button.setAttribute("aria-label", name);
     button.setAttribute("aria-pressed", String(on));
     button.dataset["on"] = String(on);

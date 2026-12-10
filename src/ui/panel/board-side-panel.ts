@@ -21,7 +21,8 @@ export const createSidePanelCard = ({
     "button",
     {
       class: "nomi-icon-button",
-      attrs: { type: "button", "aria-label": "Close", title: "Close" },
+      attrs: { type: "button", "aria-label": "Close" },
+      tip: "Close",
       data: { style: "square", size: "small" },
       on: { click: onClose },
     },

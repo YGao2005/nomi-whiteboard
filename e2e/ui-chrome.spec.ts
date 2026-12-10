@@ -33,7 +33,7 @@ test("the toolbar lists the tools of board-tools.json in order, with numbers and
   await expect(tiles).toHaveCount(bar.length);
   const names = await tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label")));
   expect(names).toEqual(bar.map((tool) => tool.name));
-  const titles = await tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("title")));
+  const titles = await tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-tip")));
   expect(titles).toEqual(bar.map((tool) => tool.tooltip));
   await expect(page.locator(".nomi-toolbar .nomi-tool-number")).toHaveText(
     bar.filter((tool) => tool.number !== null).map((tool) => tool.number),
@@ -83,7 +83,10 @@ test("an unavailable tool is disabled and says so", async ({ page }) => {
   await open(page);
   await setChrome(page, { unavailable: ["image"] });
   await expect(page.getByRole("button", { name: "Image" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Image" })).toHaveAttribute("title", "Image — Coming soon");
+  await expect(page.getByRole("button", { name: "Image" })).toHaveAttribute(
+    "data-tip",
+    "Image — Coming soon",
+  );
 });
 
 test("the properties panel shows what the tool needs", async ({ page }) => {

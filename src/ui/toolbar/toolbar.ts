@@ -1,5 +1,6 @@
 import "./toolbar.css";
 import { el } from "../dom";
+import { setTip } from "../tooltip";
 import { icon } from "../icons";
 import { BAR_TOOLS, DIVIDER_AFTER, MORE_TOOLS, toolForKey, type BoardTool } from "./catalog";
 
@@ -65,7 +66,8 @@ export const createToolbar = (onTool: (id: string) => void, keys = true): Toolba
     "button",
     {
       class: "nomi-tool nomi-tool-more",
-      attrs: { type: "button", "aria-label": "More tools", title: "More tools", "aria-haspopup": "true" },
+      attrs: { type: "button", "aria-label": "More tools", "aria-haspopup": "true" },
+      tip: "More tools",
     },
     el("span", { class: "nomi-tool-glyph" }, icon("chevronDown", { size: "l" })),
   );
@@ -87,7 +89,7 @@ export const createToolbar = (onTool: (id: string) => void, keys = true): Toolba
       button.dataset["on"] = String(on);
       button.disabled = unavailable;
       button.setAttribute("aria-pressed", String(on));
-      button.title = unavailable ? `${tool.name} — ${SOON_TIP}` : tool.tooltip;
+      setTip(button, unavailable ? `${tool.name} — ${SOON_TIP}` : tool.tooltip);
       const glyph = button.querySelector(".nomi-tool-glyph");
       glyph?.replaceChildren(icon(on && tool.iconOn ? tool.iconOn : tool.icon, { size: "l" }));
     }

@@ -1,5 +1,6 @@
 import "../toolbar/toolbar.css";
 import { el } from "../dom";
+import { setTip } from "../tooltip";
 import { icon, type IconName } from "../icons";
 
 export type ZoomAction = "out" | "in" | "actual" | "fit" | "selection";
@@ -45,7 +46,8 @@ export const createCornerControls = ({
     "button",
     {
       class: "nomi-pill nomi-pill-button",
-      attrs: { type: "button", title: "Back" },
+      attrs: { type: "button" },
+      tip: "Back",
       data: { shown: "false" },
       on: { click: onBack },
     },
@@ -57,7 +59,8 @@ export const createCornerControls = ({
     el("button", {
       class: "nomi-ghost nomi-control",
       text,
-      attrs: { type: "button", "aria-label": label, title: label },
+      attrs: { type: "button", "aria-label": label },
+      tip: label,
       data: { zoom: action },
       on: {
         click: () => {
@@ -70,7 +73,8 @@ export const createCornerControls = ({
       "button",
       {
         class: "nomi-tool",
-        attrs: { type: "button", "aria-label": label, title: label },
+        attrs: { type: "button", "aria-label": label },
+        tip: label,
         on: { click: action },
       },
       el("span", { class: "nomi-tool-glyph" }, icon(name, { size: "l" })),
@@ -110,9 +114,10 @@ export const createCornerControls = ({
     );
     camera.setAttribute("aria-label", value ? "Following Nomi" : "Free");
     camera.setAttribute("aria-pressed", String(value));
-    camera.title = value
-      ? "Following Nomi. Click to move the camera yourself."
-      : "Free camera. Click to follow Nomi.";
+    setTip(
+      camera,
+      value ? "Following Nomi. Click to move the camera yourself." : "Free camera. Click to follow Nomi.",
+    );
   };
   setFollowing(true);
 

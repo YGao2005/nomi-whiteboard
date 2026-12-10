@@ -1,0 +1,29 @@
+.nomi-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  gap: var(--nomi-space-xs);
+  align-items: baseline;
+  box-sizing: border-box;
+  max-width: 320px;
+  padding: 3px 7px;
+  border: var(--nomi-stroke-light) solid color-mix(in srgb, var(--nomi-text-primary) 18%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--nomi-secondary-fill) 92%, var(--nomi-surface));
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+  color: var(--nomi-text-primary);
+  font: 400 11px/14px var(--nomi-font-ui);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.nomi-tooltip[hidden],
+.nomi-tooltip-key[hidden] {
+  display: none;
+}
+
+.nomi-tooltip-key {
+  color: var(--nomi-text-secondary);
+}

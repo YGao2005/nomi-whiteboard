@@ -22,7 +22,7 @@ const content = () =>
 const button = (name: Parameters<typeof icon>[0], label: string) =>
   el(
     "button",
-    { class: "nomi-icon-button", attrs: { type: "button", "aria-label": label, title: label } },
+    { class: "nomi-icon-button", attrs: { type: "button", "aria-label": label }, tip: label },
     icon(name),
   );
 

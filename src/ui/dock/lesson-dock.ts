@@ -1,5 +1,6 @@
 import "./dock.css";
 import { el } from "../dom";
+import { setTip } from "../tooltip";
 import { icon } from "../icons";
 import { createComposer, type Composer } from "../panel/composer";
 import { createTipLayer, watchTips } from "./coach-tip";
@@ -147,7 +148,8 @@ export const createLessonDock = ({
       "button",
       {
         class: "nomi-icon-button",
-        attrs: { type: "button", "aria-label": "Drop what you said", title: "Drop what you said" },
+        attrs: { type: "button", "aria-label": "Drop what you said" },
+        tip: "Drop what you said",
         on: {
           click: () => {
             events.onDropHeard();
@@ -223,7 +225,8 @@ export const createLessonDock = ({
     "button",
     {
       class: "nomi-ghost nomi-control nomi-dock-draw",
-      attrs: { type: "button", "aria-label": "Draw your answer", title: "Draw your answer — P" },
+      attrs: { type: "button", "aria-label": "Draw your answer" },
+      tip: "Draw your answer — P",
       on: {
         click: () => {
           events.onDraw();
@@ -247,7 +250,8 @@ export const createLessonDock = ({
     "button",
     {
       class: "nomi-icon-button nomi-dock-hint",
-      attrs: { type: "button", "aria-label": "Get a hint", title: "Get a hint" },
+      attrs: { type: "button", "aria-label": "Get a hint" },
+      tip: "Get a hint",
       on: {
         click: () => {
           tips.see("hint");
@@ -261,7 +265,8 @@ export const createLessonDock = ({
     "button",
     {
       class: "nomi-icon-button nomi-dock-transcript",
-      attrs: { type: "button", "aria-label": "Transcript", title: "Open the transcript" },
+      attrs: { type: "button", "aria-label": "Transcript" },
+      tip: "Open the transcript",
       on: {
         click: () => {
           tips.see("transcript");
@@ -374,10 +379,10 @@ export const createLessonDock = ({
             class: "nomi-option nomi-control",
             attrs: {
               type: "button",
-              title: n < 9 ? `Press ${(n + 1).toString()} to pick this` : option,
               "aria-pressed": String(picked === option),
             },
             data: { picked: String(picked === option) },
+            ...(n < 9 ? { tip: `Pick this — ${(n + 1).toString()}` } : {}),
             on: {
               click: () => {
                 choose(option);
@@ -400,7 +405,7 @@ export const createLessonDock = ({
     );
     const label = state.hears ? (isMuted(state) ? "Unmute" : "Mute") : "Your turn";
     mic.setAttribute("aria-label", label);
-    mic.title = state.hears ? `${label} — M` : "Voice is off. Type your answer below.";
+    setTip(mic, state.hears ? `${label} — M` : "Voice is off. Type your answer below.");
     mic.setAttribute("aria-description", STATUS_LABELS[state.status]);
   };
 
@@ -438,7 +443,7 @@ export const createLessonDock = ({
     draw.dataset["on"] = String(state.penOn === true);
     done.hidden = !(state.questionOpen && state.drawQuestion);
     done.disabled = !state.drawn;
-    done.title = state.drawn ? "Send your drawing" : "Draw your answer first";
+    setTip(done, state.drawn ? "Send your drawing" : "Draw your answer first");
     hint.disabled = state.low;
     composer.setPlaceholder(state.questionOpen ? ANSWER_PLACEHOLDER : ASK_PLACEHOLDER);
     if (
