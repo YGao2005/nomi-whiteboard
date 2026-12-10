@@ -38,8 +38,14 @@ test.use({
 test("route A live: a short call that ends by the chosen way out", async ({ page }) => {
   test.setTimeout(120_000);
   mkdirSync(OUT, { recursive: true });
+  if (EXIT === "typed") {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException("blocked", "NotAllowedError"));
+    });
+  }
   await page.goto(
-    `/lesson.html?gw=${encodeURIComponent(GATEWAY)}&route=a&voice=tavus&video=0&fakemic=1&cap=${String(CAP)}&topic=${encodeURIComponent("How do bicycle gears trade speed for force?")}#code=${INVITE}`,
+    `/lesson.html?gw=${encodeURIComponent(GATEWAY)}&route=a&voice=tavus&video=0&${EXIT === "typed" ? "" : "fakemic=1&"}cap=${String(CAP)}&topic=${encodeURIComponent("How do bicycle gears trade speed for force?")}#code=${INVITE}`,
   );
   await page.getByRole("button", { name: "Start lesson" }).click();
   await expect.poll(async () => (await app(page))?.phase, { timeout: 30_000 }).toBe("live");
@@ -54,10 +60,16 @@ test("route A live: a short call that ends by the chosen way out", async ({ page
       ),
     );
   }
+  if (EXIT === "typed") {
+    await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: AT * 1000 });
+    await page.locator(".nomi-dock").getByRole("textbox").first().fill("I think the small one turns more");
+    await page.keyboard.press("Enter");
+  }
   await at(AT);
   await page.screenshot({ path: `${OUT}/${EXIT}-board.png` });
   let before = await marks(page);
-  if (EXIT === "stop" || EXIT === "answer") await page.locator("[data-stop-face]").click();
+  if (EXIT === "stop" || EXIT === "answer" || EXIT === "typed")
+    await page.locator("[data-stop-face]").click();
   if (EXIT === "reload") {
     before = await marks(page);
     await page.reload();
