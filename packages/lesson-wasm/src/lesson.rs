@@ -2,14 +2,17 @@ use std::collections::HashMap;
 
 use nomi_board::{agent_view, Board, Rect};
 use nomi_lesson::{
-    build, step, At, Brief, Effect, Event, FakeLearner, Mark, Millis, PersonDiff, Plays, Read,
-    ReplyReader, Report, Session, Source, State, Targets, Tune, TurnId,
+    build, step, At, Brief, Effect, Event, FakeLearner, Mark, Millis, ModelRequest, PersonDiff,
+    Plan, Plays, Read, ReplyReader, Report, Session, Source, State, Targets, Tune, TurnId,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
 use crate::json::{parse, write};
-use crate::out::Out;
+use crate::out::{Chat, Out};
+use crate::prompt::{topic_of, Assets, Canvas, Gates};
+
+const PROMPT_VERSION: u32 = 12;
 
 #[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -21,6 +24,12 @@ enum ReaderKind {
 
 #[derive(Deserialize)]
 struct Start {
+    #[serde(default)]
+    concept: String,
+    #[serde(default)]
+    plan: Plan,
+    #[serde(default = "yes")]
+    webgl: bool,
     pace: Option<nomi_lesson::Pace>,
     #[serde(default)]
     learner: FakeLearner,
@@ -63,6 +72,10 @@ struct View {
     focus: Option<[f64; 4]>,
 }
 
+fn yes() -> bool {
+    true
+}
+
 fn rect([x, y, w, h]: [f64; 4]) -> Rect {
     Rect::new(x, y, x + w, y + h)
 }
@@ -94,6 +107,9 @@ pub struct Lesson {
     plays: Plays,
     streams: HashMap<TurnId, Stream>,
     reader: ReaderKind,
+    topic: String,
+    webgl: bool,
+    canvas: Option<Canvas>,
     board: Board,
     view: (Rect, Option<Rect>),
 }
@@ -117,9 +133,21 @@ impl Lesson {
             plays: Plays::default(),
             streams: HashMap::new(),
             reader: start.reader,
+            topic: topic_of(&start.concept, &start.plan),
+            webgl: start.webgl,
+            canvas: None,
             board: Board::default(),
             view: (rect([0.0, 0.0, 1280.0, 720.0]), None),
         })
+    }
+
+    pub fn set_prompt(&mut self, assets: &str) -> Result<(), JsError> {
+        let assets: Assets = parse(assets)?;
+        self.canvas = Some(
+            Canvas::for_lesson(assets, &self.topic, PROMPT_VERSION)
+                .map_err(|e| JsError::new(&e))?,
+        );
+        Ok(())
     }
 
     pub fn set_view(&mut self, view: &str) -> Result<(), JsError> {
@@ -200,6 +228,9 @@ impl Lesson {
         let Ok(report) = Report::parse(report) else {
             return false;
         };
+        if report.webgl == Some(false) {
+            self.webgl = false;
+        }
         self.state.memory.reported(slide, &report)
     }
 
@@ -250,7 +281,7 @@ impl Lesson {
         }
         for effect in effects {
             match &effect {
-                Effect::Request { turn, brief } => self.call(*turn, brief, out),
+                Effect::Request { turn, brief } => self.call(*turn, brief, now, out),
                 Effect::CancelStream { turn } => self.cancel(*turn),
                 Effect::SaveVersion { turn } => {
                     self.early.remove(turn);
@@ -306,7 +337,7 @@ impl Lesson {
         });
     }
 
-    fn call(&mut self, turn: TurnId, brief: &Brief, out: &mut Vec<Out>) {
+    fn call(&mut self, turn: TurnId, brief: &Brief, now: Millis, out: &mut Vec<Out>) {
         let (seen, focus) = self.view;
         let view = agent_view(&self.board, seen, focus);
         let did = std::mem::take(&mut self.did);
@@ -324,8 +355,19 @@ impl Lesson {
                 .map(|(short, id)| (short.clone(), id.0.clone()))
                 .collect(),
             slide: self.state.tape.slide(),
-            packs: Vec::new(),
+            packs: self
+                .canvas
+                .as_ref()
+                .map(Canvas::pack_ids)
+                .unwrap_or_default(),
             open: self.state.memory.open_slide(&self.state.touched),
+        };
+        let chat = match self.chat(&request) {
+            Ok(chat) => chat,
+            Err(message) => {
+                self.handle(Event::StreamError { turn, message }, now, out);
+                return;
+            }
         };
         self.streams.insert(
             turn,
@@ -339,7 +381,23 @@ impl Lesson {
             turn,
             brief: brief.clone(),
             request,
-            chat: None,
+            chat,
         });
+    }
+
+    fn chat(&self, request: &ModelRequest) -> Result<Option<Chat>, String> {
+        let Some(canvas) = &self.canvas else {
+            return Ok(None);
+        };
+        let gates = Gates {
+            webgl: self.webgl,
+            ink: request.ink,
+        };
+        let chat = canvas.chat(gates, request)?;
+        Ok(Some(Chat {
+            role: "tutor".into(),
+            system: chat.system,
+            user: chat.user,
+        }))
     }
 }

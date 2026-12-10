@@ -179,6 +179,18 @@ export interface LessonStartWeb {
   reader?: "tags" | "sniff";
 }
 
+export interface PromptPack {
+  id: string;
+  topics: string[];
+  prompt: string;
+}
+
+export interface PromptAssets {
+  template: string;
+  api: string;
+  packs: PromptPack[];
+}
+
 export interface LessonView {
   view: [number, number, number, number];
   focus: [number, number, number, number] | null;

@@ -7,3 +7,4 @@ test/fixtures/decks/      copied from core/crates/nomi-lesson/tests/fixtures/dec
 test/fixtures/tags/levers/   copied from core/crates/nomi-lesson/tests/fixtures/tags/levers/
 test/fixtures/report-heart-moon.json  copied from schemas/board-canvas/fixtures/
 test/fixtures/golden/     the logs of the native Rust run of the three scripts, written by a temporary test with the same helpers as tests/scripts.rs
+test/fixtures/prompt-native.json  the prompt text that the native Rust code fills for four starts (caching and heart, 3D on and off). Written by a throwaway test in a scratch copy of the Nomi repo at 876945ca4 (outside the repo), run with the v12 template, the api.d.ts from vendor/schemas and the three vendored packs. The test calls the native Canvas::for_lesson and chat_request and the nomi-lesson build function.

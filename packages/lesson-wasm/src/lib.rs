@@ -1,6 +1,7 @@
 mod json;
 mod lesson;
 mod out;
+mod prompt;
 
 use nomi_board::Point;
 use nomi_lesson::{

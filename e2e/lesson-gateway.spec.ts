@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { frame } from "./support/sse";
 
 const fixtures = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -13,23 +14,6 @@ const fixtures = join(
 );
 
 const levers = readFileSync(join(fixtures, "tags", "levers", "question.html"), "utf8");
-
-const frame = (text: string, size = 37): string => {
-  const parts = Array.from({ length: Math.ceil(text.length / size) }, (_, k) =>
-    text.slice(k * size, (k + 1) * size),
-  );
-  const events = [
-    { type: "message_start", message: { usage: { input_tokens: 9, output_tokens: 1 } } },
-    ...parts.map((part) => ({
-      type: "content_block_delta",
-      index: 0,
-      delta: { type: "text_delta", text: part },
-    })),
-    { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 5 } },
-    { type: "message_stop" },
-  ];
-  return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
-};
 
 const limit = {
   error: "rate_limited",
@@ -97,6 +81,9 @@ test.describe("the gateway transport streams a tutor reply into the lesson host"
     expect(Object.keys(body).sort()).toEqual(["messages", "role"]);
     expect(body.role).toBe("tutor");
     expect(body.messages.map((message) => message.role)).toEqual(["system", "user"]);
+    expect(body.messages[0]?.content).toContain("declare const K");
+    expect(body.messages[0]?.content).not.toContain("<!-- canvas");
+    expect(body.messages[1]?.content).toContain("KIND: question");
     expect(effects.filter((effect) => effect.type === "apply")).toHaveLength(8);
     expect(effects.some((effect) => effect.type === "transcript")).toBe(true);
     expect(types(steps)).not.toContain("stream_error");

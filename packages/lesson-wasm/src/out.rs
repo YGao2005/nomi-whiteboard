@@ -1,6 +1,5 @@
 use nomi_lesson::{Brief, Effect, Event, Lane, Mark, Millis, ModelRequest, TurnId};
 use serde::Serialize;
-use serde_json::Value;
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -20,7 +19,14 @@ pub enum Out {
         turn: TurnId,
         brief: Brief,
         request: ModelRequest,
-        chat: Option<Value>,
+        chat: Option<Chat>,
     },
     Effect(Effect),
+}
+
+#[derive(Serialize)]
+pub struct Chat {
+    pub role: String,
+    pub system: String,
+    pub user: String,
 }
