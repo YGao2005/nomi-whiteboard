@@ -7,6 +7,7 @@ export const camera: (a: number, b: number, c: number, d: number, e: number, f: 
 export const camera_tune: () => [number, number, number, number];
 export const default_mode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const hit: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const lesson_blank_page: (a: number, b: number, c: number) => [number, number, number, number];
 export const lesson_board_ink: (a: number, b: number, c: number, d: number, e: number) => [number, number];
 export const lesson_event: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const lesson_fail: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
@@ -30,6 +31,7 @@ export const replay_reply: (a: number, b: number, c: number) => [number, number,
 export const run_script: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const speeds: () => [number, number, number, number];
 export const start: () => void;
+export const start_kind: (a: number, b: number) => [number, number, number, number];
 export const __wbindgen_externrefs: WebAssembly.Table;
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

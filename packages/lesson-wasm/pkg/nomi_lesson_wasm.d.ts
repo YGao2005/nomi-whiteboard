@@ -4,6 +4,7 @@
 export class Lesson {
     free(): void;
     [Symbol.dispose](): void;
+    blank_page(title: string): string;
     board_ink(id: string, pts: string): void;
     event(event: string, now: number): string;
     fail(turn: number, message: string, limit: boolean, now: number): string;
@@ -46,6 +47,8 @@ export function speeds(): string;
 
 export function start(): void;
 
+export function start_kind(text: string): string;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -56,6 +59,7 @@ export interface InitOutput {
     readonly camera_tune: () => [number, number, number, number];
     readonly default_mode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly hit: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly lesson_blank_page: (a: number, b: number, c: number) => [number, number, number, number];
     readonly lesson_board_ink: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly lesson_event: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly lesson_fail: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
@@ -79,6 +83,7 @@ export interface InitOutput {
     readonly run_script: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly speeds: () => [number, number, number, number];
     readonly start: () => void;
+    readonly start_kind: (a: number, b: number) => [number, number, number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
