@@ -68,11 +68,19 @@ export class BoardHost {
     }
   }
 
-  async load(slide: Slide): Promise<Report> {
+  async load(slide: Slide, options: { motion?: boolean } = {}): Promise<Report> {
     const id = this.nextId();
     this.slideId = id;
     const answer = await this.send(
-      { cmd: "load", id, slide, floorPt: FLOOR_PT, viewPt: BOARD_SIZE, backing: this.backing, motion: true },
+      {
+        cmd: "load",
+        id,
+        slide,
+        floorPt: FLOOR_PT,
+        viewPt: BOARD_SIZE,
+        backing: this.backing,
+        motion: options.motion ?? true,
+      },
       "report",
     );
     return reportOf(answer.report, "load");

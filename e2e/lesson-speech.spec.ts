@@ -79,49 +79,58 @@ test.describe("the lesson controller speaks, listens, and paces the engine", () 
   test("with a slide pen open the last pacer event is held until the last pen ends or 2000 ms pass", async ({
     page,
   }) => {
-    const got = await page.evaluate(() => {
-      const s = window.kit.testkit.scene({ asked: "voice", speaker: "system" });
-      s.controller.penStarted("s1");
+    const got = await page.evaluate(async () => {
+      const { scene, op, settle, playLoad, playAdd } = window.kit.testkit;
+      const s = scene({ asked: "voice", speaker: "system" });
+      const pacers = () => s.session.events.filter((event) => event.type === "pacer_reached");
+      const timers = () => s.controller.debugState()["timers"];
+      s.stage.holdPlay = true;
+      op(s, "m1", playLoad(0));
+      await settle();
       s.session.emit({ type: "narrate", turn: 1, unit: 1, text: "Copy near the reader" });
       s.speaker?.finish();
-      const held = { events: s.session.events.length, pending: s.controller.debugState()["timers"] };
+      const held = { events: pacers().length, pending: timers() };
       s.clock.advance(1999);
-      const early = s.session.events.length;
+      const early = pacers().length;
       s.clock.advance(1);
-      const timed = { events: s.session.events.slice(), pending: s.controller.debugState()["timers"] };
+      const timed = { events: pacers(), pending: timers() };
       s.session.emit({ type: "narrate", turn: 1, unit: 2, text: "Then a miss" });
       s.speaker?.finish();
-      s.controller.penEnded("s1");
-      const lifted = { events: s.session.events.slice(-1), pending: s.controller.debugState()["timers"] };
+      const second = pacers().length;
+      s.stage.played();
+      await settle();
+      const lifted = { events: pacers().slice(-1), pending: timers() };
       s.clock.advance(5000);
-      const once = s.session.events.length;
-      s.controller.penStarted("s1");
-      s.controller.penStarted("s2");
+      const once = pacers().length;
+      op(s, "m2", playAdd(1));
+      op(s, "m3", playAdd(2));
+      await settle();
       s.session.emit({ type: "narrate", turn: 1, unit: 3, text: "Last one" });
       s.speaker?.finish();
-      s.controller.penEnded("s1");
-      const twoPens = s.session.events.length;
-      s.session.emit({ type: "hush", turn: 1 });
-      s.controller.penEnded("s2");
-      s.clock.advance(5000);
-      s.session.emit({ type: "narrate", turn: 1, unit: 4, text: "Nothing open" });
+      s.stage.played();
+      await settle();
+      const twoPens = pacers().length;
+      s.stage.played();
+      await settle();
+      const both = pacers().length;
+      op(s, "m4", playAdd(3));
+      await settle();
+      s.session.emit({ type: "narrate", turn: 1, unit: 4, text: "Dropped" });
       s.speaker?.finish();
-      return {
-        twoPens,
-        held,
-        early,
-        timed,
-        lifted,
-        once,
-        final: s.session.events.length,
-      };
+      s.session.emit({ type: "hush", turn: 1 });
+      s.stage.played();
+      await settle();
+      s.clock.advance(5000);
+      return { held, early, timed, second, lifted, once, twoPens, both, final: pacers().length };
     });
     expect(got.held).toEqual({ events: 0, pending: { pen: 2000 } });
     expect(got.early).toBe(0);
     expect(got.timed).toEqual({ events: [{ type: "pacer_reached", unit: 1, word: 4 }], pending: {} });
+    expect(got.second).toBe(1);
     expect(got.lifted).toEqual({ events: [{ type: "pacer_reached", unit: 2, word: 3 }], pending: {} });
     expect(got.once).toBe(2);
     expect(got.twoPens).toBe(2);
+    expect(got.both).toBe(3);
     expect(got.final).toBe(3);
   });
 
