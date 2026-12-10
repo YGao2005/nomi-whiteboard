@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import type { Effect, Fixtures, LogLine } from "../src/lesson/brain";
+import type { Effect, Fixtures, LogLine } from "../src/lesson/types";
 
 const fixtures = join(
   dirname(fileURLToPath(import.meta.url)),
