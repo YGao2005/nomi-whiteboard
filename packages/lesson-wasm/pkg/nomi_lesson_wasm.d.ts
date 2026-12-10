@@ -1,7 +1,39 @@
 /* tslint:disable */
 /* eslint-disable */
 
+export class Lesson {
+    free(): void;
+    [Symbol.dispose](): void;
+    event(event: string, now: number): string;
+    fast_may_say(text: string): boolean;
+    has_ink(): boolean;
+    constructor(start: string);
+    person_did(diff: string): void;
+    set_view(view: string): void;
+    slide_report(slide: string, report: string): boolean;
+    slides(): string;
+    snapshot(): string;
+    tape_marks(from: string, to?: string | null): string;
+}
+
+export class Replay {
+    free(): void;
+    [Symbol.dispose](): void;
+    constructor(fixtures: string);
+    reply(brief: string): string;
+}
+
+export function camera(signals: string, person: string, mode: string): string;
+
+export function camera_tune(): string;
+
+export function default_mode(session: string, stage: string): string;
+
+export function hit(circle: string, report: string): string;
+
 export function run_script(script: string, fixtures_json: string): string;
+
+export function speeds(): string;
 
 export function start(): void;
 
@@ -9,7 +41,26 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_lesson_free: (a: number, b: number) => void;
+    readonly __wbg_replay_free: (a: number, b: number) => void;
+    readonly camera: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly camera_tune: () => [number, number, number, number];
+    readonly default_mode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly hit: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly lesson_event: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly lesson_fast_may_say: (a: number, b: number, c: number) => number;
+    readonly lesson_has_ink: (a: number) => number;
+    readonly lesson_new: (a: number, b: number) => [number, number, number];
+    readonly lesson_person_did: (a: number, b: number, c: number) => [number, number];
+    readonly lesson_set_view: (a: number, b: number, c: number) => [number, number];
+    readonly lesson_slide_report: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly lesson_slides: (a: number) => [number, number, number, number];
+    readonly lesson_snapshot: (a: number) => [number, number, number, number];
+    readonly lesson_tape_marks: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly replay_new: (a: number, b: number) => [number, number, number];
+    readonly replay_reply: (a: number, b: number, c: number) => [number, number, number, number];
     readonly run_script: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly speeds: () => [number, number, number, number];
     readonly start: () => void;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

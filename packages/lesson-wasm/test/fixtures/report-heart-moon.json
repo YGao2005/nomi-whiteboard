@@ -1,0 +1,267 @@
+{
+  "v": 1,
+  "step": 1,
+  "size": {
+    "w": 1280,
+    "h": 720
+  },
+  "view": {
+    "x": 0,
+    "y": 0,
+    "w": 1280,
+    "h": 720
+  },
+  "views": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 720
+    }
+  ],
+  "things": [
+    {
+      "name": "heart",
+      "kind": "image",
+      "step": 0,
+      "box": {
+        "x": 440,
+        "y": 120,
+        "w": 400,
+        "h": 460
+      },
+      "labels": [
+        {
+          "text": "left ventricle",
+          "at": [
+            700,
+            430
+          ],
+          "box": {
+            "x": 820,
+            "y": 468,
+            "w": 128,
+            "h": 24
+          },
+          "leader": [
+            [
+              820,
+              480
+            ],
+            [
+              706,
+              436
+            ]
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "name": "left ventricle",
+          "at": [
+            690,
+            440
+          ],
+          "region": [
+            [
+              640,
+              380
+            ],
+            [
+              760,
+              400
+            ],
+            [
+              720,
+              520
+            ],
+            [
+              630,
+              500
+            ]
+          ]
+        },
+        {
+          "name": "aorta",
+          "at": [
+            620,
+            170
+          ],
+          "region": [
+            [
+              590,
+              130
+            ],
+            [
+              660,
+              130
+            ],
+            [
+              650,
+              220
+            ],
+            [
+              600,
+              220
+            ]
+          ]
+        }
+      ],
+      "asset": "anatomy@1/heart"
+    },
+    {
+      "name": "lungs icon",
+      "kind": "icon",
+      "step": 0,
+      "box": {
+        "x": 120,
+        "y": 300,
+        "w": 96,
+        "h": 96
+      },
+      "labels": [],
+      "parts": [],
+      "asset": "health@1/lungs"
+    },
+    {
+      "name": "moon",
+      "kind": "3d",
+      "step": 1,
+      "box": {
+        "x": 940,
+        "y": 160,
+        "w": 200,
+        "h": 200
+      },
+      "labels": [
+        {
+          "text": "Full Moon",
+          "at": [
+            1040,
+            380
+          ]
+        }
+      ],
+      "parts": [],
+      "lit": {
+        "toward": [
+          1,
+          0
+        ]
+      },
+      "turnable": true
+    },
+    {
+      "name": "part-1",
+      "kind": "ink",
+      "step": 1,
+      "box": {
+        "x": 200,
+        "y": 600,
+        "w": 300,
+        "h": 40
+      },
+      "labels": [],
+      "parts": []
+    }
+  ],
+  "light": {
+    "at": [
+      1260,
+      260
+    ]
+  },
+  "credits": [
+    {
+      "text": "Servier Medical Art, CC BY 4.0",
+      "pack": "anatomy@1"
+    }
+  ],
+  "errors": [
+    {
+      "step": 1,
+      "kind": "unknown-asset",
+      "message": "no icon for \"lung\"",
+      "near": [
+        "lungs",
+        "health-lungs",
+        "breathing",
+        "oxygen",
+        "respiratory"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "floor",
+      "ok": true
+    },
+    {
+      "id": "lit-side",
+      "ok": true,
+      "step": 1
+    },
+    {
+      "id": "label-on-ink",
+      "ok": true
+    },
+    {
+      "id": "label-on-part",
+      "ok": true
+    },
+    {
+      "id": "label-pointer",
+      "ok": true
+    }
+  ],
+  "webgl": true,
+  "ink": [
+    {
+      "id": "s0",
+      "before": 0,
+      "kind": "line",
+      "closed": false,
+      "box": {
+        "x": 100,
+        "y": 600,
+        "w": 240,
+        "h": 12
+      },
+      "start": [
+        100,
+        600
+      ],
+      "end": [
+        340,
+        612
+      ],
+      "centre": [
+        220,
+        606
+      ],
+      "len": 240.3,
+      "fit": {
+        "a": [
+          100,
+          600
+        ],
+        "b": [
+          340,
+          612
+        ],
+        "angle": 0.05,
+        "length": 240.3
+      },
+      "pts": [
+        [
+          100,
+          600
+        ],
+        [
+          340,
+          612
+        ]
+      ]
+    }
+  ]
+}

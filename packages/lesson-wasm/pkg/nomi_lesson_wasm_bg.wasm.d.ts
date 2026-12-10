@@ -1,7 +1,26 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_lesson_free: (a: number, b: number) => void;
+export const __wbg_replay_free: (a: number, b: number) => void;
+export const camera: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+export const camera_tune: () => [number, number, number, number];
+export const default_mode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const hit: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const lesson_event: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const lesson_fast_may_say: (a: number, b: number, c: number) => number;
+export const lesson_has_ink: (a: number) => number;
+export const lesson_new: (a: number, b: number) => [number, number, number];
+export const lesson_person_did: (a: number, b: number, c: number) => [number, number];
+export const lesson_set_view: (a: number, b: number, c: number) => [number, number];
+export const lesson_slide_report: (a: number, b: number, c: number, d: number, e: number) => number;
+export const lesson_slides: (a: number) => [number, number, number, number];
+export const lesson_snapshot: (a: number) => [number, number, number, number];
+export const lesson_tape_marks: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const replay_new: (a: number, b: number) => [number, number, number];
+export const replay_reply: (a: number, b: number, c: number) => [number, number, number, number];
 export const run_script: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const speeds: () => [number, number, number, number];
 export const start: () => void;
 export const __wbindgen_externrefs: WebAssembly.Table;
 export const __wbindgen_malloc: (a: number, b: number) => number;
