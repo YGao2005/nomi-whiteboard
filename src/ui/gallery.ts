@@ -155,7 +155,9 @@ if (fixture !== null) {
   if (!build) throw new Error(`no fixture ${fixture}`);
   root.append(build());
 } else if (dockScenario !== null) {
-  root.append(dockFixture(dockScenario, params.get("tip"), params.get("timeline")));
+  root.append(
+    dockFixture(dockScenario, params.get("tip"), params.get("timeline"), params.get("chrome") === "1"),
+  );
 } else if (shellView === "transcript" || shellView === "chat") {
   root.append(shellFixture(shellView));
 } else {

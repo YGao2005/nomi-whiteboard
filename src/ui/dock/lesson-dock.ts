@@ -376,7 +376,7 @@ export const createLessonDock = ({
     } else if (key === "/") {
       event.preventDefault();
       composer.focus();
-    } else if (key === "l" && timeline.state().behind) {
+    } else if (key === "b" && timeline.state().behind) {
       event.preventDefault();
       timelineEvents.onGoLive?.();
     } else if (key === "p" && state.questionOpen && state.drawQuestion) {

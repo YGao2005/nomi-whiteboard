@@ -117,6 +117,22 @@ export const ICON_FILES = {
   upload: "line/upload",
   sort: "line/sort-ascending",
   filter: "line/filter",
+  menu: "tabler/menu-2",
+  toolLock: "tabler/lock",
+  toolUnlock: "tabler/lock-open",
+  toolHand: "tabler/hand-stop",
+  toolSelect: "tabler/pointer",
+  toolRectangle: "tabler/square",
+  toolDiamond: "tabler/square-rotated",
+  toolEllipse: "tabler/circle",
+  toolArrow: "tabler/arrow-narrow-right",
+  toolLine: "tabler/minus",
+  toolDraw: "tabler/pencil",
+  toolText: "tabler/typography",
+  toolImage: "tabler/photo",
+  toolEraser: "tabler/eraser",
+  toolNote: "tabler/note",
+  toolFrame: "tabler/frame",
 } as const;
 
 export type IconName = keyof typeof ICON_FILES;
@@ -136,6 +152,12 @@ export interface IconOptions {
   size?: IconSize;
   weight?: IconWeight;
 }
+
+export const iconByGlyph = (glyph: string): IconName => {
+  const found = ICON_NAMES.find((name) => ICON_FILES[name] === `tabler/${glyph}`);
+  if (found === undefined) throw new Error(`no icon for glyph ${glyph}`);
+  return found;
+};
 
 export const icon = (name: IconName, { size = "m", weight = "xs" }: IconOptions = {}): HTMLSpanElement => {
   const element = document.createElement("span");

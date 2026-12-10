@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "tools": [
+    {
+      "id": "lock",
+      "name": "Lock",
+      "key": "Q",
+      "number": null,
+      "glyph": "lock-open",
+      "glyphOn": "lock",
+      "tray": false,
+      "tooltip": "Keep the tool after one use — Q"
+    },
+    {
+      "id": "hand",
+      "name": "Hand",
+      "key": "H",
+      "number": null,
+      "glyph": "hand-stop",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Hand — H"
+    },
+    {
+      "id": "selection",
+      "name": "Selection",
+      "key": "V",
+      "number": "1",
+      "glyph": "pointer",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Selection — V or 1"
+    },
+    {
+      "id": "rectangle",
+      "name": "Rectangle",
+      "key": "R",
+      "number": "2",
+      "glyph": "square",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Rectangle — R or 2"
+    },
+    {
+      "id": "diamond",
+      "name": "Diamond",
+      "key": "D",
+      "number": "3",
+      "glyph": "square-rotated",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Diamond — D or 3"
+    },
+    {
+      "id": "ellipse",
+      "name": "Ellipse",
+      "key": "O",
+      "number": "4",
+      "glyph": "circle",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Ellipse — O or 4"
+    },
+    {
+      "id": "arrow",
+      "name": "Arrow",
+      "key": "A",
+      "number": "5",
+      "glyph": "arrow-narrow-right",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Arrow — A or 5"
+    },
+    {
+      "id": "line",
+      "name": "Line",
+      "key": "L",
+      "number": "6",
+      "glyph": "minus",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Line — L or 6"
+    },
+    {
+      "id": "draw",
+      "name": "Draw",
+      "key": "P",
+      "number": "7",
+      "glyph": "pencil",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Draw — P or 7"
+    },
+    {
+      "id": "text",
+      "name": "Text",
+      "key": "T",
+      "number": "8",
+      "glyph": "typography",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Text — T or 8"
+    },
+    {
+      "id": "image",
+      "name": "Image",
+      "key": null,
+      "number": "9",
+      "glyph": "photo",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Image — 9"
+    },
+    {
+      "id": "eraser",
+      "name": "Eraser",
+      "key": "E",
+      "number": "0",
+      "glyph": "eraser",
+      "glyphOn": null,
+      "tray": false,
+      "tooltip": "Eraser — E or 0"
+    },
+    {
+      "id": "sticky",
+      "name": "Sticky note",
+      "key": "N",
+      "number": null,
+      "glyph": "note",
+      "glyphOn": null,
+      "tray": true,
+      "tooltip": "Sticky note — N"
+    },
+    {
+      "id": "frame",
+      "name": "Frame",
+      "key": "F",
+      "number": null,
+      "glyph": "frame",
+      "glyphOn": null,
+      "tray": true,
+      "tooltip": "Frame — F"
+    }
+  ]
+}

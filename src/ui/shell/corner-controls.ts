@@ -1,12 +1,16 @@
+import "../toolbar/toolbar.css";
 import { el } from "../dom";
-import { icon } from "../icons";
+import { icon, type IconName } from "../icons";
 
-export type ZoomAction = "out" | "in" | "actual" | "fit";
+export type ZoomAction = "out" | "in" | "actual" | "fit" | "selection";
 
 export interface CornerProps {
   onFollow: (on: boolean) => void;
   onZoom: (action: ZoomAction) => void;
   onBack: () => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  withMenu?: boolean;
 }
 
 export interface CornerControls {
@@ -15,9 +19,17 @@ export interface CornerControls {
   setPercent: (percent: number) => void;
   setBack: (visible: boolean) => void;
   setZoomShown: (shown: boolean) => void;
+  setUndo: (canUndo: boolean, canRedo: boolean) => void;
 }
 
-export const createCornerControls = ({ onFollow, onZoom, onBack }: CornerProps): CornerControls => {
+export const createCornerControls = ({
+  onFollow,
+  onZoom,
+  onBack,
+  onUndo,
+  onRedo,
+  withMenu = false,
+}: CornerProps): CornerControls => {
   let following = true;
 
   const camera = el("button", {
@@ -53,14 +65,41 @@ export const createCornerControls = ({ onFollow, onZoom, onBack }: CornerProps):
         },
       },
     });
+  const glyph = (name: IconName, label: string, action: () => void) =>
+    el(
+      "button",
+      {
+        class: "nomi-tool",
+        attrs: { type: "button", "aria-label": label, title: label },
+        on: { click: action },
+      },
+      el("span", { class: "nomi-tool-glyph" }, icon(name, { size: "l" })),
+    );
   const percent = step("100%", "Zoom to 100%", "actual");
+  percent.classList.add("nomi-percent");
+  const undo = glyph("undo", "Undo", () => {
+    onUndo?.();
+  });
+  const redo = glyph("retry", "Redo", () => {
+    onRedo?.();
+  });
+  undo.disabled = true;
+  redo.disabled = true;
+  const hasHistory = onUndo !== undefined || onRedo !== undefined;
   const zoom = el(
     "div",
-    { class: "nomi-bar-panel", attrs: { role: "group", "aria-label": "Zoom" } },
-    step("−", "Zoom out", "out"),
+    { class: "nomi-bar-panel nomi-view-bar", attrs: { role: "group", "aria-label": "Zoom" } },
+    glyph("zoomOut", "Zoom out", () => {
+      onZoom("out");
+    }),
     percent,
-    step("+", "Zoom in", "in"),
-    step("Fit", "Zoom to fit", "fit"),
+    glyph("zoomIn", "Zoom in", () => {
+      onZoom("in");
+    }),
+    withMenu ? null : step("Fit", "Zoom to fit", "fit"),
+    hasHistory ? el("span", { class: "nomi-bar-divider" }) : null,
+    hasHistory ? undo : null,
+    hasHistory ? redo : null,
   );
 
   const setFollowing = (value: boolean) => {
@@ -95,6 +134,10 @@ export const createCornerControls = ({ onFollow, onZoom, onBack }: CornerProps):
     },
     setZoomShown: (shown) => {
       zoom.hidden = !shown;
+    },
+    setUndo: (canUndo, canRedo) => {
+      undo.disabled = !canUndo;
+      redo.disabled = !canRedo;
     },
   };
 };

@@ -138,7 +138,7 @@ export const createTimeline = (events: TimelineEvents): Timeline => {
     "button",
     {
       class: "nomi-secondary-button nomi-control",
-      attrs: { type: "button", title: "Back to live (L)" },
+      attrs: { type: "button", title: "Back to live (B)" },
       on: {
         click: () => {
           events.onGoLive();

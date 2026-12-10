@@ -5,7 +5,7 @@ import { PanelModel, type PanelPolicy } from "./panel/model";
 import { IDLE_DOCK, type DockState } from "./dock/lesson-dock";
 import type { TimelineState } from "./dock/timeline";
 import { TIP_ORDER, createTips, memoryStore, TIP_KEY, type TipName } from "./dock/tips";
-import { createShell } from "./shell/shell";
+import { createShell, type ChromeState } from "./shell/shell";
 
 const POLICY: PanelPolicy = { width: 280, keptWidth: 480 };
 
@@ -224,6 +224,7 @@ export const dockFixture = (
   scenario: string,
   tip: string | null,
   timeline: string | null = null,
+  chrome = false,
 ): HTMLElement => {
   const store = memoryStore();
   const first = TIP_ORDER.indexOf((tip ?? "") as TipName);
@@ -238,6 +239,9 @@ export const dockFixture = (
     __dockEvents: events,
     __setDock: (state: Partial<DockState>) => {
       shell.setDock(state);
+    },
+    __setChrome: (state: Partial<ChromeState>) => {
+      shell.setChrome(state);
     },
   });
   const shell = createShell({
@@ -259,6 +263,29 @@ export const dockFixture = (
         events.push(at ? `peek:${at.clip.toString()}` : "peek:none");
       },
     },
+    ...(chrome
+      ? {
+          chrome: {
+            onTool: (id: string) => {
+              events.push(`tool:${id}`);
+            },
+            onBrush: (brush: string) => {
+              events.push(`brush:${brush}`);
+            },
+            onColor: (index: number) => {
+              events.push(`color:${index.toString()}`);
+            },
+            onDashed: (dashed: boolean) => {
+              events.push(`dashed:${String(dashed)}`);
+            },
+            onFill: (index: number | null) => {
+              events.push(`fill:${String(index)}`);
+            },
+          },
+          onUndo: note("undo"),
+          onRedo: note("redo"),
+        }
+      : {}),
     dock: {
       onAnswer: (option) => {
         events.push(`answer:${option}`);
