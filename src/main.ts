@@ -76,7 +76,9 @@ const start = async () => {
   await replay.run();
 };
 
-if (params.get("live") === "1") {
+if (params.get("lesson") === "1") {
+  void import("./lesson/page/page").then(({ runLessonPage }) => runLessonPage(app, params));
+} else if (params.get("live") === "1") {
   void import("./lesson/live").then(({ runLive }) => runLive(app, params));
 } else {
   start().catch((error: unknown) => {

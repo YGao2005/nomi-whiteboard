@@ -69,3 +69,20 @@ body {
 .slot-dim {
   opacity: 0.4;
 }
+
+.lesson-cue {
+  border: 3px solid #e07a1f;
+  color: #e07a1f;
+  font-size: 24px;
+  pointer-events: none;
+}
+
+.lesson-ring {
+  border: 4px solid #2f6fdf;
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.lesson-ring-muted {
+  border-color: #9aa1b2;
+}
