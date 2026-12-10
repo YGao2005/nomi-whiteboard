@@ -15,7 +15,7 @@ use crate::json::{parse, write};
 use crate::out::{Chat, Out};
 use crate::prompt::{topic_of, Assets, Canvas, Gates};
 
-const PROMPT_VERSION: u32 = 17;
+const PROMPT_VERSION: u32 = 18;
 
 #[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -327,6 +327,15 @@ impl Lesson {
         write(&out)
     }
 
+    pub fn blank_page(&mut self, title: &str) -> Result<String, JsError> {
+        let packs = self
+            .canvas
+            .as_ref()
+            .map(Canvas::pack_ids)
+            .unwrap_or_default();
+        write(&self.state.memory.blank_page(title, packs))
+    }
+
     pub fn has_ink(&self) -> bool {
         self.state.memory.view(&self.state.touched).has_ink()
     }
@@ -487,6 +496,7 @@ impl Lesson {
         let gates = Gates {
             webgl: self.webgl,
             ink: request.ink,
+            free: request.free,
         };
         let chat = canvas.chat(gates, request)?;
         Ok(Some(Chat {

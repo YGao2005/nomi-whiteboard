@@ -143,7 +143,7 @@ test.describe("the prompt the wasm lesson fills is the prompt native fills", () 
       const lesson = new wasm.Lesson(JSON.stringify({ pace: "now", concept: "caching" }));
       try {
         lesson.set_prompt(
-          JSON.stringify({ ...assets, template: assets.template.replace("version: 17", "version: 18") }),
+          JSON.stringify({ ...assets, template: assets.template.replace("version: 18", "version: 19") }),
         );
         return "";
       } catch (error) {
@@ -152,6 +152,6 @@ test.describe("the prompt the wasm lesson fills is the prompt native fills", () 
         lesson.free();
       }
     });
-    expect(message).toContain("version 18");
+    expect(message).toContain("version 19");
   });
 });

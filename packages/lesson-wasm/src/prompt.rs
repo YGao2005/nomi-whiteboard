@@ -48,6 +48,7 @@ pub struct Canvas {
 pub struct Gates {
     pub webgl: bool,
     pub ink: bool,
+    pub free: bool,
 }
 
 impl Canvas {
@@ -98,6 +99,7 @@ impl Canvas {
             .replace("<!-- canvas: packs -->", &packs);
         let text = with_block(&text, THREE_D_BLOCK, gates.webgl);
         let text = with_block(&text, INK_BLOCK, gates.ink);
+        let text = with_block(&text, FREE_BLOCK, gates.free);
         with_block(&text, HELP_BLOCK, true)
     }
 }
@@ -233,6 +235,7 @@ const INK: Cut = Cut {
 };
 const THREE_D_BLOCK: (&str, &str) = ("<!-- 3d -->", "<!-- /3d -->");
 const INK_BLOCK: (&str, &str) = ("<!-- ink -->", "<!-- /ink -->");
+const FREE_BLOCK: (&str, &str) = ("<!-- free -->", "<!-- /free -->");
 const HELP_BLOCK: (&str, &str) = ("<!-- help -->", "<!-- /help -->");
 
 fn is_member(line: &str, names: &[&str]) -> bool {

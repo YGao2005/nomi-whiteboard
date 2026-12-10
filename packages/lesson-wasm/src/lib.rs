@@ -89,6 +89,11 @@ pub fn picture_needs(action: &str) -> Result<String, JsError> {
 }
 
 #[wasm_bindgen]
+pub fn start_kind(text: &str) -> Result<String, JsError> {
+    write(&nomi_lesson::start_kind(text))
+}
+
+#[wasm_bindgen]
 pub fn camera_tune() -> Result<String, JsError> {
     write(&CameraTune::default())
 }

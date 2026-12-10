@@ -171,14 +171,18 @@ test.describe("the lesson facade in wasm", () => {
     expect(away?.type).toBe("move");
   });
 
-  test("the default camera mode follows in a lesson and is free on a free board", async ({ page }) => {
+  test("the default camera mode follows in a lesson and on a free board, and is free in a brainstorm", async ({
+    page,
+  }) => {
     const modes = await page.evaluate(() => {
       const { default_mode } = (window as unknown as Holder).wasm;
-      return [default_mode("lesson", "teach"), default_mode("free", "free")].map(
-        (text) => JSON.parse(text) as string,
-      );
+      return [
+        default_mode("lesson", "teach"),
+        default_mode("free", "free"),
+        default_mode("brainstorm", "diverge"),
+      ].map((text) => JSON.parse(text) as string);
     });
-    expect(modes).toEqual(["follow", "free"]);
+    expect(modes).toEqual(["follow", "follow", "free"]);
   });
 
   test("the camera tune and the lesson speeds come from the Rust defaults", async ({ page }) => {
