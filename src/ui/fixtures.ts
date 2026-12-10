@@ -165,7 +165,10 @@ export const DOCK_SCENARIOS: Record<string, Partial<DockState>> = {
   fault: {
     running: true,
     status: "none",
-    notice: { text: "Nomi could not answer.", button: "Try again", disabled: false, fault: true },
+    caption: "Every instruction starts in memory.",
+    said: 10,
+    captionShown: true,
+    notice: { text: "Nomi could not answer.", button: "Try again", disabled: false, fault: "error" },
   },
   question: {
     running: true,
@@ -242,7 +245,6 @@ export const TIMELINE_SCENARIOS: Record<string, Partial<TimelineState>> = {
     ahead: 0,
     head: { clip: 4, word: 2 },
     behind: true,
-    playing: false,
   },
 };
 
@@ -274,7 +276,6 @@ export const dockFixture = (
     canvas,
     tips: createTips(store),
     timeline: {
-      onPlayPause: note("play"),
       onBack: note("back"),
       onForward: note("forward"),
       onScrub: (at) => {

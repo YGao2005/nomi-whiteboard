@@ -61,7 +61,7 @@ export const watchTips = (tips: Tips, layer: TipLayer, context: () => Parameters
     }
     const ctx = context();
     const name = resting ? null : tips.current(ctx);
-    layer.show(name, name ? tips.text(name, ctx.hears) : "");
+    layer.show(name, name ? tips.text(name) : "");
     if (name === showing) return;
     showing = name;
     clearTimeout(timer);

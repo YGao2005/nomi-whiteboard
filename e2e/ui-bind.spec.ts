@@ -116,7 +116,7 @@ test("controller state flows to the dock, dock events flow to the controller", (
     text: "Quiet",
     button: "Speak aloud",
     disabled: false,
-    fault: false,
+    fault: null,
   });
   binding.events.onNotice();
   expect(model.calls.at(-1)).toBe('act:{"type":"speak"}');
