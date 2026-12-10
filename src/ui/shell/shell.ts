@@ -221,6 +221,7 @@ export const createShell = ({
     onCatchUp: () => {
       onFollow(true);
     },
+    onLost: () => undefined,
     ...dockEvents,
   });
   dockSlot.append(dock.element);

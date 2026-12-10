@@ -203,6 +203,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       onHint: () => {
         dockEvents()?.onHint();
       },
+      onLost: () => {
+        mark("lost");
+        dockEvents()?.onLost();
+      },
       onMute: (on) => {
         mark(on ? "mute" : "unmute");
         controller?.mute(on);

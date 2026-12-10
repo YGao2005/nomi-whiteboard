@@ -37,7 +37,7 @@ export interface LessonControllerLike {
   subscribe: (listener: () => void) => () => void;
   submit: (text: string) => void;
   answer: (text: string) => void;
-  run: (name: "hint") => void;
+  run: (name: "hint" | "stuck") => void;
   finishDrawing: () => void;
   dropHeard: () => void;
   act: (action: never) => void;
@@ -207,6 +207,9 @@ export const bindLessonUi = ({
     },
     onCatchUp: () => {
       onCatchUp?.();
+    },
+    onLost: () => {
+      controller.run("stuck");
     },
   };
   const stop = controller.subscribe(refresh);

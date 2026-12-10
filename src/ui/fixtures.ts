@@ -339,6 +339,7 @@ export const dockFixture = (
         events.push(`submit:${text}`);
       },
       onFocusBoard: note("board"),
+      onLost: note("lost"),
     },
     onFollow: () => undefined,
     onZoom: () => undefined,

@@ -59,6 +59,7 @@ export const IDLE_DOCK: DockState = {
 export const ANSWER_PLACEHOLDER = "Type your answer…";
 export const ASK_PLACEHOLDER = "Ask Nomi…";
 export const DOCK_WIDTH = 640;
+export const NUDGE_MS = 12_000;
 export const DOCK_REST_HEIGHT = 106;
 export const DOCK_TIMELINE_HEIGHT = 30;
 
@@ -74,6 +75,7 @@ export interface DockEvents {
   onTyping: (on: boolean) => void;
   onFocusBoard: () => void;
   onCatchUp: () => void;
+  onLost: () => void;
 }
 
 export interface LessonDockProps extends DockEvents {
@@ -183,8 +185,9 @@ export const createLessonDock = ({
   const composer = createComposer({
     placeholder: ASK_PLACEHOLDER,
     variant: "dock",
-    maxLines: 3,
+    maxLines: 4,
     onSend: (text) => {
+      hideNudge();
       setTyping(false);
       watcher.dismiss();
       composer.input.blur();
@@ -281,6 +284,36 @@ export const createLessonDock = ({
     el("span", { text: "Back to Nomi" }),
     el("kbd", { class: "nomi-inline-key", text: "B" }),
   );
+  const nudge = el(
+    "button",
+    {
+      class: "nomi-dock-nudge",
+      attrs: { type: "button", "aria-label": "Lost? Explain it again" },
+      tip: "Slow down and explain it again — ?",
+      on: {
+        click: () => {
+          lost();
+        },
+      },
+    },
+    icon("lost", { size: "s", weight: "s" }),
+    el("span", { text: "Lost? Explain it again" }),
+  );
+  nudge.hidden = true;
+  let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
+  const hideNudge = () => {
+    clearTimeout(nudgeTimer);
+    nudge.hidden = true;
+  };
+  const offerNudge = () => {
+    clearTimeout(nudgeTimer);
+    nudge.hidden = false;
+    nudgeTimer = setTimeout(hideNudge, NUDGE_MS);
+  };
+  const lost = () => {
+    hideNudge();
+    events.onLost();
+  };
   const timelineSlot = el("div", { class: "nomi-dock-timeline" });
   const none = () => undefined;
   const tape = createTimeline({
@@ -305,6 +338,7 @@ export const createLessonDock = ({
     "section",
     { class: "nomi-dock", attrs: { "aria-label": "Nomi says" }, data: { open: "false" } },
     back,
+    nudge,
     main,
     timelineSlot,
     composer.element,
@@ -419,6 +453,10 @@ export const createLessonDock = ({
     paintCaption();
     paintMic();
     paintBack();
+    const busy = (status: LessonStatus) =>
+      status === "talking" || status === "drawing" || status === "thinking";
+    if (!state.running || busy(state.status)) hideNudge();
+    else if (busy(previous.status)) offerNudge();
     const line = workingLine(state);
     working.hidden = line === null;
     working.replaceChildren(
@@ -472,6 +510,9 @@ export const createLessonDock = ({
     } else if (key === "m" && state.hears && state.status !== "none") {
       event.preventDefault();
       events.onMute(!isMuted(state));
+    } else if (event.key === "?") {
+      event.preventDefault();
+      lost();
     } else if (key === "/" || key === "c") {
       event.preventDefault();
       composer.focus();
@@ -505,6 +546,7 @@ export const createLessonDock = ({
     },
     destroy: () => {
       window.removeEventListener("keydown", keydown);
+      clearTimeout(nudgeTimer);
       watcher.stop();
       tape.destroy();
     },

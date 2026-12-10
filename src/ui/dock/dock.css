@@ -248,6 +248,54 @@
   outline-offset: 1px;
 }
 
+.nomi-dock-nudge {
+  position: absolute;
+  bottom: calc(100% + var(--nomi-space-xs));
+  left: var(--nomi-space-xs);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 var(--nomi-space-s) 0 10px;
+  border: var(--nomi-stroke-heavy) solid var(--nomi-divider);
+  border-radius: var(--nomi-radius-xl);
+  background: var(--nomi-surface);
+  box-shadow: var(--nomi-bar-shadow);
+  color: var(--nomi-text-primary);
+  font: var(--nomi-type-control);
+  letter-spacing: var(--nomi-track-control);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--nomi-duration-fade) ease-out;
+}
+
+.nomi-dock-nudge:hover {
+  background: color-mix(in srgb, var(--nomi-text-primary) 2%, var(--nomi-surface));
+}
+
+.nomi-dock-nudge:active {
+  transform: scale(var(--nomi-pop-scale));
+}
+
+.nomi-dock-nudge:focus-visible {
+  outline: var(--nomi-stroke-extra) solid var(--nomi-link);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nomi-dock-nudge:not([hidden]) {
+    animation: nomi-nudge-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+
+@keyframes nomi-nudge-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 .nomi-dock-back-dot {
   width: 6px;
   height: 6px;
