@@ -1,0 +1,331 @@
+{
+  "Spacing": {
+    "XXS": {
+      "$type": "dimension",
+      "$value": 4
+    },
+    "XS": {
+      "$type": "dimension",
+      "$value": 8
+    },
+    "S": {
+      "$type": "dimension",
+      "$value": 12
+    },
+    "M": {
+      "$type": "dimension",
+      "$value": 16
+    },
+    "L": {
+      "$type": "dimension",
+      "$value": 24
+    },
+    "XL": {
+      "$type": "dimension",
+      "$value": 36
+    },
+    "XXL": {
+      "$type": "dimension",
+      "$value": 48
+    }
+  },
+  "Padding": {
+    "S": {
+      "$type": "dimension",
+      "$value": 4
+    },
+    "M": {
+      "$type": "dimension",
+      "$value": 8
+    },
+    "L": {
+      "$type": "dimension",
+      "$value": 12
+    },
+    "XL": {
+      "$type": "dimension",
+      "$value": 24
+    },
+    "XXL": {
+      "$type": "dimension",
+      "$value": 36
+    }
+  },
+  "Color": {
+    "Primary": {
+      "$type": "color",
+      "$value": {
+        "Dynamic Island": "#f7f7f7",
+        "Desktop": "#f3f3f3"
+      }
+    },
+    "Secondary": {
+      "$type": "color",
+      "$value": {
+        "Dynamic Island": "#282724",
+        "Desktop": "#65645e"
+      }
+    },
+    "Black": {
+      "$type": "color",
+      "$value": "#000000"
+    },
+    "InactiveFill": {
+      "$type": "color",
+      "$value": "#363531"
+    },
+    "InputFieldBG": {
+      "$type": "color",
+      "$value": "#1b1b1b"
+    },
+    "InputFieldStroke": {
+      "$type": "color",
+      "$value": "#2929291f"
+    },
+    "AccentColor (Desktop)": {
+      "$type": "color",
+      "$value": "#26251e0f"
+    },
+    "Tertiary": {
+      "$type": "color",
+      "$value": {
+        "Dynamic Island": "#c8c6c6",
+        "Desktop": "#a3a39e"
+      }
+    },
+    "Selected Stroke (Desktop)": {
+      "$type": "color",
+      "$value": "#65645e"
+    },
+    "Error": {
+      "$type": "color",
+      "$value": "#b22e2e"
+    },
+    "Warning": {
+      "$type": "color",
+      "$value": "#e6b22f"
+    },
+    "Success": {
+      "$type": "color",
+      "$value": "#1c7409"
+    },
+    "InactiveText": {
+      "$type": "color",
+      "$value": "#7e7d79"
+    },
+    "White": {
+      "$type": "color",
+      "$value": "#ffffff"
+    },
+    "Hovered": {
+      "$type": "color",
+      "$value": "#26251e08"
+    },
+    "Accent Color": {
+      "$type": "color",
+      "$value": "#506ca0"
+    }
+  },
+  "IconSize": {
+    "M": {
+      "$type": "dimension",
+      "$value": 16
+    },
+    "L": {
+      "$type": "dimension",
+      "$value": 24
+    },
+    "S": {
+      "$type": "dimension",
+      "$value": 14
+    },
+    "XL": {
+      "$type": "dimension",
+      "$value": 32
+    }
+  },
+  "CornerRadius": {
+    "S": {
+      "$type": "dimension",
+      "$value": 8
+    },
+    "L": {
+      "$type": "dimension",
+      "$value": 16
+    },
+    "M": {
+      "$type": "dimension",
+      "$value": 12
+    },
+    "XS": {
+      "$type": "dimension",
+      "$value": 4
+    },
+    "XL": {
+      "$type": "dimension",
+      "$value": 99
+    }
+  },
+  "StrokeWeight": {
+    "Light": {
+      "$type": "dimension",
+      "$value": 0.5
+    },
+    "Heavy": {
+      "$type": "dimension",
+      "$value": 1
+    },
+    "ExtraHeavy": {
+      "$type": "dimension",
+      "$value": 2
+    }
+  },
+  "IconWeight": {
+    "S": {
+      "$type": "dimension",
+      "$value": 1.5
+    },
+    "M": {
+      "$type": "dimension",
+      "$value": 2
+    },
+    "XS": {
+      "$type": "dimension",
+      "$value": 1.1
+    }
+  },
+  "Typography": {
+    "H1": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "DM Sans",
+        "fontStyle": "SemiBold",
+        "fontSize": 24,
+        "lineHeight": 40,
+        "letterSpacing": -0.36,
+        "textCase": "ORIGINAL"
+      }
+    },
+    "H2": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "DM Sans",
+        "fontStyle": "SemiBold",
+        "fontSize": 20,
+        "lineHeight": 32,
+        "letterSpacing": -0.2,
+        "textCase": "ORIGINAL"
+      }
+    },
+    "H3": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "DM Sans",
+        "fontStyle": "Medium",
+        "fontSize": 16,
+        "lineHeight": 28,
+        "letterSpacing": -0.08,
+        "textCase": "ORIGINAL"
+      }
+    },
+    "Body": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontStyle": "Regular",
+        "fontSize": 14,
+        "lineHeight": 24,
+        "letterSpacing": 0,
+        "textCase": "ORIGINAL"
+      }
+    },
+    "Secondary Body": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontStyle": "Regular",
+        "fontSize": 12,
+        "lineHeight": 20,
+        "letterSpacing": 0.06,
+        "textCase": "ORIGINAL"
+      }
+    },
+    "Caption": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontStyle": "Medium",
+        "fontSize": 10,
+        "lineHeight": 16,
+        "letterSpacing": 0.1,
+        "textCase": "ORIGINAL"
+      }
+    },
+    "Label": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontStyle": "Medium",
+        "fontSize": 10,
+        "lineHeight": 16,
+        "letterSpacing": 0.6,
+        "textCase": "UPPER"
+      }
+    },
+    "Button Text": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontStyle": "Medium",
+        "fontSize": 10,
+        "lineHeight": 16,
+        "letterSpacing": 0.05,
+        "textCase": "ORIGINAL"
+      }
+    },
+    "Nomi/answerSerif": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Source Serif 4",
+        "fontStyle": "Regular",
+        "fontSize": 15,
+        "lineHeight": 22,
+        "letterSpacing": 0,
+        "textCase": "ORIGINAL"
+      }
+    },
+    "Nomi/meta": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "IBM Plex Mono",
+        "fontStyle": "Regular",
+        "fontSize": 11,
+        "lineHeight": 16,
+        "letterSpacing": 0,
+        "textCase": "ORIGINAL"
+      }
+    },
+    "Display2": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "CS Mileya Pixel Regular Demo",
+        "fontStyle": "Regular",
+        "fontSize": 24,
+        "lineHeight": 32,
+        "letterSpacing": -0.24,
+        "textCase": "ORIGINAL"
+      }
+    },
+    "Display1": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontStyle": "Light",
+        "fontSize": 32,
+        "lineHeight": 40,
+        "letterSpacing": -0.32,
+        "textCase": "ORIGINAL"
+      }
+    }
+  }
+}
