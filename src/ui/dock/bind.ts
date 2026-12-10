@@ -92,7 +92,12 @@ const isHintAction = (action: unknown): boolean =>
 
 export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true): DockState => {
   const notice: DockNotice | null = ui.notice
-    ? { text: ui.notice.text, button: ui.notice.button, disabled: ui.notice.disabled }
+    ? {
+        text: ui.notice.text,
+        button: ui.notice.button,
+        disabled: ui.notice.disabled,
+        fault: ui.lane.startsWith("failed_"),
+      }
     : null;
   return {
     running: ui.running,

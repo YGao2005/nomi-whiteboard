@@ -11,6 +11,7 @@ export interface DockNotice {
   text: string;
   button: string | null;
   disabled: boolean;
+  fault?: boolean;
 }
 
 export interface DockState {
@@ -166,12 +167,8 @@ export const createLessonDock = ({
       },
     },
   });
-  const notice = el(
-    "div",
-    { class: "nomi-dock-notice", attrs: { role: "status" } },
-    noticeText,
-    noticeButton,
-  );
+  const noticeIcon = el("span", { class: "nomi-dock-notice-icon" }, icon("warning", { weight: "s" }));
+  const notice = el("div", { class: "nomi-dock-notice", attrs: { role: "status" } }, noticeIcon, noticeText);
 
   let typing = false;
   const setTyping = (on: boolean) => {
@@ -274,7 +271,7 @@ export const createLessonDock = ({
     },
     icon("chat", { size: "m", weight: "s" }),
   );
-  const keys = el("div", { class: "nomi-dock-keys" }, hint, draw, done, transcript);
+  const keys = el("div", { class: "nomi-dock-keys" }, hint, draw, done, noticeButton, transcript);
   const say = el("div", { class: "nomi-dock-say" }, caption, working, hintLine, options, heard, notice);
   const main = el("div", { class: "nomi-dock-main" }, mic, say, keys);
 
@@ -429,6 +426,7 @@ export const createLessonDock = ({
     heardText.textContent = state.heard === "" ? "" : `You  ${state.heard}`;
     notice.hidden = state.notice === null;
     noticeButton.hidden = state.notice?.button === null || state.notice === null;
+    noticeIcon.hidden = state.notice?.fault !== true;
     if (state.notice) {
       noticeText.textContent = state.notice.text;
       noticeButton.textContent = state.notice.button;

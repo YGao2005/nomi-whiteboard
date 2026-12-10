@@ -162,6 +162,11 @@ export const DOCK_SCENARIOS: Record<string, Partial<DockState>> = {
     status: "waiting",
     notice: { text: "Nomi is quiet. Turn on the voice?", button: "Speak aloud", disabled: false },
   },
+  fault: {
+    running: true,
+    status: "none",
+    notice: { text: "Nomi could not answer.", button: "Try again", disabled: false, fault: true },
+  },
   question: {
     running: true,
     caption: "Where would you put a cache for a busy read API?",

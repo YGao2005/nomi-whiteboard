@@ -238,7 +238,7 @@ for (const item of PLAIN) {
     await learner.waitQuestion();
     await learner.chip("Left");
     await expect(page.locator(".nomi-app-toast")).toContainText(item.toast, { timeout: 60_000 });
-    await expect(page.locator(".nomi-dock-notice").getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.locator(".nomi-dock").getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(page.locator(".viewport iframe")).toHaveCount(1);
   });
 }

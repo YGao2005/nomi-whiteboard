@@ -240,6 +240,11 @@
   align-items: center;
 }
 
+.nomi-dock-notice-icon {
+  display: inline-flex;
+  color: var(--nomi-text-secondary);
+}
+
 .nomi-dock-notice-text {
   flex: 1;
   min-width: 0;

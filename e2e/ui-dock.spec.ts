@@ -218,6 +218,19 @@ test("heard words show with a drop button, a notice shows with its button", asyn
   expect(await events(page)).toEqual(["notice"]);
 });
 
+test("a fault notice takes the caption slot with a warning glyph, and its button sits with the keys", async ({
+  page,
+}) => {
+  await open(page, "dock=fault&tip=none");
+  await expect(page.locator(".nomi-dock-notice-text")).toHaveText("Nomi could not answer.");
+  await expect(page.locator(".nomi-dock-notice-icon")).toBeVisible();
+  await expect(page.locator(".nomi-dock-keys").getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  expect(await events(page)).toEqual(["notice"]);
+  await open(page, "dock=notice&tip=none");
+  await expect(page.locator(".nomi-dock-notice-icon")).toBeHidden();
+});
+
 test("the Transcript button opens the side panel and the toggle is gone", async ({ page }) => {
   await open(page, "dock=listening&tip=none");
   await expect(page.locator(".nomi-shell-toggle")).toBeHidden();
