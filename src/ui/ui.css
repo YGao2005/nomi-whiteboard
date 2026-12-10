@@ -587,3 +587,16 @@
     opacity: 0;
   }
 }
+
+.nomi-shell-top-right {
+  position: absolute;
+  top: var(--nomi-space-s);
+  right: calc(var(--nomi-space-m) + var(--nomi-covered));
+  display: flex;
+  gap: var(--nomi-space-xs);
+  align-items: center;
+}
+
+.nomi-shell-top-right > * {
+  pointer-events: auto;
+}

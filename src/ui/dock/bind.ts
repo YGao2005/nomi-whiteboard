@@ -102,6 +102,7 @@ export interface BindOptions {
   setDock: (state: DockState) => void;
   hears?: boolean;
   speaking?: () => boolean;
+  listening?: () => boolean;
   onMute?: (on: boolean) => void;
   onTranscript?: () => void;
   onDraw?: () => void;
@@ -120,6 +121,7 @@ export const bindLessonUi = ({
   setDock,
   hears = true,
   speaking = () => false,
+  listening,
   onMute,
   onTranscript,
   onDraw,
@@ -127,7 +129,11 @@ export const bindLessonUi = ({
 }: BindOptions): Binding => {
   let muted = false;
   const refresh = () => {
-    setDock(dockStateOf(controller.state, { hears, muted, speaking: speaking() }));
+    const ui =
+      listening && !controller.state.listening
+        ? { ...controller.state, listening: listening() }
+        : controller.state;
+    setDock(dockStateOf(ui, { hears, muted, speaking: speaking() }));
   };
   const events: DockEvents = {
     onSubmit: (text) => {

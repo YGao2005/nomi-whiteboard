@@ -140,6 +140,11 @@ export class TavusCall {
     return sent;
   }
 
+  setMic(on: boolean): void {
+    this.port?.setLocalAudio?.(on);
+    this.mark(on ? "mic-on" : "mic-off");
+  }
+
   interrupt(): boolean {
     const sent = this.send("conversation.interrupt");
     if (sent) this.mark("interrupt");
