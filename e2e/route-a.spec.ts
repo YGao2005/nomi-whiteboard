@@ -59,7 +59,7 @@ const TURN = [
 
 type Calls = { path: string; body: string }[];
 
-const prepare = async (page: Page, query = "", beat = 204, realtime = false): Promise<Calls> => {
+const prepare = async (page: Page, query = "", beat = 204, realtime = false, drawMs = 0): Promise<Calls> => {
   const calls: Calls = [];
   await page.route(`${GATEWAY}/**`, async (route) => {
     const request = route.request();
@@ -83,6 +83,7 @@ const prepare = async (page: Page, query = "", beat = 204, realtime = false): Pr
     }
     if (path === "/ai/chat") {
       const role = (JSON.parse(request.postData() ?? "{}") as { role?: string }).role;
+      if (role === "drawer" && drawMs > 0) await new Promise((resolve) => setTimeout(resolve, drawMs));
       const body =
         role === "drawer"
           ? frame(DRAWER)
@@ -286,7 +287,7 @@ test("route A: the learner speaks to the face, and the core opens a turn for the
     .toEqual(expect.arrayContaining(["you: the small one", "nomi: Yes, the small gear spins faster."]));
   await expect
     .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
-    .toEqual(["[lesson] Begin the lesson.", "[lesson] Next turn: question."]);
+    .toEqual(["[lesson] Begin the lesson.", expect.stringMatching(/^\[lesson\] Ask the next question/)]);
 });
 
 test("minutes: Stop face ends the call through the gateway", async ({ page }) => {
@@ -405,4 +406,22 @@ test("route A on a deployed gateway: the page joins the Realtime channel and dra
   await expect.poll(() => calls.filter((c) => c.path === "/ai/chat").length).toBe(1);
   await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
   await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+});
+
+test("route A: a drawing that lands after the talker's turn is carried with its question into the next core turn", async ({
+  page,
+}) => {
+  await prepare(page, "", 204, false, 6000);
+  await live(page);
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  for (const seg of TURN) await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect
+    .poll(() => page.evaluate(() => window.__app.marks().map((m) => m.name)))
+    .toContain("talker:carry");
+  await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
+  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  expect((await sent(page, "conversation.respond")).map((p) => p["text"])).toEqual([
+    "[lesson] Begin the lesson.",
+  ]);
 });

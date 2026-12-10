@@ -37,8 +37,7 @@ export interface TalkerOptions {
   note?: (name: string, detail?: string) => void;
   wordsPerSecond?: number;
   drawerMs?: number;
-  keepAliveMs?: number;
-  giveUpMs?: number;
+  windowMs?: number;
   after?: (fn: () => void, ms: number) => () => void;
 }
 
@@ -52,6 +51,9 @@ interface Turn {
   blocks: string[];
   drawn: boolean;
   drawer: AbortController | null;
+  briefAt: number;
+  skip: number;
+  carried: number;
 }
 
 interface Binding {
@@ -62,14 +64,25 @@ interface Binding {
   blocks: number;
   paceUntil: number;
   lastPush: number;
+  pushed: number;
   done: boolean;
   timer: (() => void) | null;
 }
 
 const EVENTS = ["turn", "seg", "end", "cut"] as const;
 const CONTEXT_MOST = 3500;
-const KEEP_ALIVE_MS = 14_000;
-const GIVE_UP_MS = 18_000;
+const WINDOW_MS = 17_000;
+const CUES: Record<string, string> = {
+  question: "Ask the next question: a new case one step on. Teach one or two lines first if it needs them.",
+  teach: "Teach the next idea, with a picture.",
+  worked_example: "Walk through one worked example on the board.",
+  practice: "Give one practice question.",
+  review: "Review what the person learned in two or three lines, then ask one question.",
+  summary: "Sum up the lesson in two or three lines. No question.",
+  hint: "Give a hint for the open question. Do not give the answer.",
+  feedback: "Give feedback on the person's last answer.",
+};
+const NULL_DONE = '<done grade="null" finished="false"/>';
 const CODE = /```js\n([\s\S]*?)```/g;
 
 export const sseFeed = (gateway: string, channel: string): TalkerFeed => {
@@ -312,6 +325,7 @@ export class TalkerTransport implements ModelTransport {
       blocks: 0,
       paceUntil: 0,
       lastPush: this.now(),
+      pushed: 0,
       done: false,
       timer: null,
     };
@@ -320,20 +334,21 @@ export class TalkerTransport implements ModelTransport {
     if (waiting) this.bind(waiting);
     else this.cue(call);
     return () => {
+      const finished = binding.done;
       binding.done = true;
       binding.timer?.();
       if (this.binding === binding) this.binding = null;
-      if (binding.turn) this.forget(binding.turn);
+      if (!finished && binding.turn) this.forget(binding.turn);
     };
   }
 
   private cue(call: ModelCall): void {
-    const kind = call.brief.kind;
-    const did =
-      call.request.did && call.request.did !== "nothing"
-        ? ` The person did: ${call.request.did.slice(0, 300)}`
-        : "";
-    const text = this.begun ? `[lesson] Next turn: ${kind}.${did}` : "[lesson] Begin the lesson.";
+    const answer = call.brief["answer"];
+    const step =
+      typeof answer === "string"
+        ? `The person answered in the box: "${answer.slice(0, 300)}". Give feedback on it.`
+        : (CUES[call.brief.kind] ?? `Go on with the lesson: ${call.brief.kind}.`);
+    const text = this.begun ? `[lesson] ${step}` : "[lesson] Begin the lesson.";
     this.begun = true;
     const send = () => {
       if (this.binding?.call !== call || this.binding.turn) return;
@@ -366,6 +381,9 @@ export class TalkerTransport implements ModelTransport {
         blocks: [],
         drawn: true,
         drawer: null,
+        briefAt: -1,
+        skip: 0,
+        carried: 0,
       };
       for (const old of this.turns.filter((t) => t !== this.binding?.turn)) this.forget(old);
       this.turns.push(turn);
@@ -379,7 +397,10 @@ export class TalkerTransport implements ModelTransport {
     if (!turn) return;
     if (event.event === "seg") {
       turn.segs.push({ kind: event.kind ?? "say", text: event.text ?? "" });
-      if (event.kind === "brief") this.startDrawer(turn, event.text ?? "");
+      if (event.kind === "brief") {
+        turn.briefAt = turn.segs.length - 1;
+        this.startDrawer(turn, event.text ?? "");
+      }
     }
     if (event.event === "end" || event.event === "cut") {
       turn.ended = true;
@@ -429,6 +450,8 @@ export class TalkerTransport implements ModelTransport {
     const binding = this.binding;
     if (!binding) return;
     binding.turn = turn;
+    binding.segs = 0;
+    binding.blocks = turn.skip;
     this.note("talker:bound", turn.seq);
     this.pump();
   }
@@ -440,6 +463,25 @@ export class TalkerTransport implements ModelTransport {
   private push(b: Binding, text: string): void {
     b.sink.delta(text);
     b.lastPush = this.now();
+    b.pushed += 1;
+  }
+
+  private wake(b: Binding, ms: number, then: () => void): void {
+    b.timer = this.after(then, Math.max(ms, 0));
+  }
+
+  private carry(b: Binding, turn: Turn): void {
+    const rest = turn.segs.slice(b.segs).filter((seg) => seg.kind !== "brief");
+    const done = rest.find((seg) => seg.kind === "done");
+    turn.segs = [...rest.filter((seg) => seg.kind !== "done"), { kind: "done", text: NULL_DONE }];
+    turn.skip = b.blocks;
+    turn.briefAt = -1;
+    turn.carried += 1;
+    b.done = true;
+    this.binding = null;
+    this.note("talker:carry", String(turn.carried));
+    this.push(b, `${done?.text ?? NULL_DONE}\n`);
+    b.sink.end();
   }
 
   private pump(): void {
@@ -450,6 +492,7 @@ export class TalkerTransport implements ModelTransport {
     b.timer = null;
     while (b.blocks < turn.blocks.length) this.push(b, `\`\`\`js\n${turn.blocks[b.blocks++] ?? ""}\`\`\`\n`);
     const drawing = turn.brief !== null && !turn.drawn;
+    const inked = turn.blocks.length > 0;
     while (b.segs < turn.segs.length) {
       const seg = turn.segs[b.segs];
       if (!seg) break;
@@ -457,39 +500,37 @@ export class TalkerTransport implements ModelTransport {
         b.segs++;
         continue;
       }
-      if ((seg.kind === "ask" || seg.kind === "done") && drawing) {
-        const give = b.lastPush + (this.options.giveUpMs ?? GIVE_UP_MS) - this.now();
-        b.timer = this.after(
-          () => {
-            this.note("drawer:late");
-            turn.drawer?.abort();
-          },
-          Math.max(give, 0),
-        );
-        return;
-      }
-      if (seg.kind === "say" && drawing) {
-        const now = this.now();
-        const paced = b.blocks > 0 ? b.paceUntil : Infinity;
-        const due = Math.min(paced, b.lastPush + (this.options.keepAliveMs ?? KEEP_ALIVE_MS));
-        if (now < due) {
-          b.timer = this.after(() => {
+      const gated = drawing && (turn.carried > 0 || (turn.briefAt >= 0 && b.segs > turn.briefAt));
+      if (gated && seg.kind === "say" && inked) {
+        const wait = b.paceUntil - this.now();
+        if (wait > 0) {
+          this.wake(b, wait, () => {
             this.pump();
-          }, due - now);
+          });
           return;
         }
+      } else if (gated) {
+        if (!turn.ended) return;
+        if (b.pushed > 0) {
+          this.carry(b, turn);
+          return;
+        }
+        this.wake(b, b.lastPush + (this.options.windowMs ?? WINDOW_MS) - this.now(), () => {
+          if (this.binding === b && !b.done) this.carry(b, turn);
+        });
+        return;
       }
       this.push(b, `${seg.kind === "ask" ? askFixed(seg.text) : seg.text}\n`);
       b.segs++;
+      if (seg.kind === "say") {
+        b.paceUntil = this.now() + (words(seg.text) / (this.options.wordsPerSecond ?? 2.5)) * 1000;
+      }
       if (seg.kind === "ask") {
         this.asked = seg.text
           .replace(/<option\b[^>]*>[\s\S]*?<\/option>/g, "")
           .replace(/<[^>]*>/g, "")
           .trim();
         this.syncContext();
-      }
-      if (seg.kind === "say") {
-        b.paceUntil = this.now() + (words(seg.text) / (this.options.wordsPerSecond ?? 2.5)) * 1000;
       }
     }
     if (!turn.ended || drawing) return;
