@@ -1,8 +1,10 @@
-import { ManualClock, type Clock } from "../clock";
+import { ManualClock } from "../clock";
 import type { LessonHostDeps } from "../host";
 import type { ModelTransport } from "../transport";
-import type { Area, Effect, Event, LessonStartWeb, Plan, Snapshot } from "../types";
+import type { Action, Area, Effect, Event, LessonStartWeb, Plan, SlideDrawn, Snapshot } from "../types";
 import { LessonController, type LessonOutcome } from "./controller";
+import type { Played } from "../../host/board-host";
+import type { Report, Slide } from "../../host/messages";
 import type {
   Cue,
   Ears,
@@ -10,7 +12,6 @@ import type {
   LessonBoard,
   LessonSession,
   SlideStage,
-  SlideStep,
   Speaker,
   SpeechHandlers,
 } from "./ports";
@@ -87,27 +88,67 @@ export class FakeBoard implements LessonBoard {
   }
 }
 
+export const fakeReport = (step = 0): Report => ({
+  v: 1,
+  step,
+  size: { w: 1280, h: 720 },
+  view: { x: 0, y: 0, w: 1280, h: 720 },
+  views: [],
+  things: [],
+  errors: [],
+  checks: [],
+  webgl: true,
+});
+
 export class FakeStage implements SlideStage {
-  webgl = true;
+  calls: string[] = [];
+  speeds: number[] = [];
+  befores: string[][] = [];
+  motions: boolean[] = [];
+  holdLoad = false;
+  holdPlay = false;
+  failLoad = false;
+  private gates: (() => void)[] = [];
+  private plays: (() => void)[] = [];
 
   constructor(private readonly log: CallLog) {}
 
-  load(slide: unknown): void {
-    this.log.add(`stage.load ${JSON.stringify(slide)}`);
+  async load(slide: Slide, options: { motion?: boolean; id?: string } = {}): Promise<Report> {
+    this.note(`load ${String(slide.parts.length)}`);
+    this.befores.push(slide.before ?? []);
+    this.motions.push(options.motion ?? true);
+    if (this.failLoad) throw new Error("the board is gone");
+    if (this.holdLoad) await new Promise<void>((resolve) => this.gates.push(resolve));
+    return fakeReport();
   }
 
-  add(parts: unknown[]): Promise<void> {
-    this.log.add(`stage.add ${String(parts.length)}`);
-    return Promise.resolve();
+  add(parts: string[]): void {
+    this.note(`add ${String(parts.length)}`);
   }
 
-  play(step: SlideStep, speed: number): Promise<void> {
-    this.log.add(`stage.play ${step.slide} ${String(step.step)} ${String(speed)}`);
-    return Promise.resolve();
+  async play(step: number, options: { speed?: number } = {}): Promise<Played> {
+    this.note(`play ${String(step)}`);
+    this.speeds.push(options.speed ?? 1);
+    if (this.holdPlay) await new Promise<void>((resolve) => this.plays.push(resolve));
+    return { report: fakeReport(step), step };
   }
 
-  show(step: SlideStep): void {
-    this.log.add(`stage.show ${step.slide} ${String(step.step)}`);
+  show(step: number): Promise<Report> {
+    this.note(`show ${String(step)}`);
+    return Promise.resolve(fakeReport(step));
+  }
+
+  release(): void {
+    for (const open of this.gates.splice(0)) open();
+  }
+
+  played(): void {
+    for (const open of this.plays.splice(0)) open();
+  }
+
+  private note(call: string): void {
+    this.calls.push(call);
+    this.log.add(`stage.${call}`);
   }
 }
 
@@ -146,35 +187,7 @@ export class FakeSpeaker implements Speaker {
   }
 }
 
-export class ClockSpeaker implements Speaker {
-  readonly kind = "system";
-  speed = 1;
-  said: string[] = [];
-  private cancels: (() => void)[] = [];
-
-  constructor(
-    private readonly clock: Clock,
-    private readonly wordMs: number,
-  ) {}
-
-  say(text: string, on: SpeechHandlers): void {
-    this.said.push(text);
-    const spans = [...text.matchAll(/\P{White_Space}+/gu)];
-    spans.forEach((span, at) => {
-      this.cancels.push(
-        this.clock.after(this.wordMs * (at + 1), () => {
-          on.word?.(span.index, span[0].length);
-        }),
-      );
-    });
-    this.cancels.push(this.clock.after(this.wordMs * (spans.length + 1), on.done));
-  }
-
-  stop(): void {
-    for (const cancel of this.cancels) cancel();
-    this.cancels = [];
-  }
-}
+export { ClockSpeaker } from "./speakers";
 
 export class FakeEars implements Ears {
   starts = 0;
@@ -218,6 +231,8 @@ export class FakeSession implements LessonSession {
   lastTurn: unknown = null;
   touched: string[] = [];
   disposed = 0;
+  drawn: SlideDrawn[] = [];
+  reports: [string, string][] = [];
 
   constructor(private readonly log: CallLog) {}
 
@@ -268,16 +283,21 @@ export class FakeSession implements LessonSession {
     this.log.add("session.personDid");
   }
 
-  slideReport(): boolean {
+  slideReport(slide: string, report: string): boolean {
+    this.reports.push([slide, report]);
     return true;
+  }
+
+  action(action: Action): void {
+    this.deps?.onAction(action);
   }
 
   answerDrawing(): boolean {
     return false;
   }
 
-  slides(): never[] {
-    return [];
+  slides(): SlideDrawn[] {
+    return this.drawn;
   }
 
   fastMaySay(): boolean {
@@ -308,6 +328,7 @@ export interface Scene {
   controller: LessonController;
   ended: LessonOutcome[];
   upgrades: { count: number };
+  reduce: { on: boolean };
 }
 
 export interface SceneOptions {
@@ -318,6 +339,7 @@ export interface SceneOptions {
   sessionId?: string;
   store?: KeyValue;
   begin?: boolean;
+  webgl?: boolean;
 }
 
 export const scene = (options: SceneOptions = {}): Scene => {
@@ -332,11 +354,14 @@ export const scene = (options: SceneOptions = {}): Scene => {
   if (options.asked) store.setItem("lessonWords.shared", options.asked);
   const ended: LessonOutcome[] = [];
   const upgrades = { count: 0 };
+  const reduce = { on: false };
   const controller = new LessonController({
     clock,
     transport: idleTransport,
     board,
     stage,
+    reduceMotion: () => reduce.on,
+    ...(options.webgl === undefined ? {} : { webgl: options.webgl }),
     ...(speaker ? { speaker } : {}),
     ...(ears ? { ears } : {}),
     store,
@@ -359,6 +384,7 @@ export const scene = (options: SceneOptions = {}): Scene => {
     controller,
     ended,
     upgrades,
+    reduce,
   };
   if (options.begin !== false) {
     controller.start({
@@ -373,3 +399,51 @@ export const scene = (options: SceneOptions = {}): Scene => {
   }
   return made;
 };
+
+export const settle = async (): Promise<void> => {
+  for (let at = 0; at < 20; at++) await Promise.resolve();
+};
+
+export const op = (s: Scene, mark: string, json: string, afterMs = 0, turn = 1): void => {
+  s.session.action({ turn, mark, json });
+  s.session.emit({
+    type: "apply",
+    turn,
+    mark,
+    slide: "t1s1",
+    word: 0,
+    after_ms: afterMs,
+    duration_ms: 0,
+  });
+};
+
+export const playLoad = (
+  step: number,
+  options: { parts?: number; isNew?: boolean; slide?: string } = {},
+): string =>
+  JSON.stringify({
+    op: "play",
+    slide: options.slide ?? "t1s1",
+    step,
+    new: options.isNew ?? true,
+    title: "Caching",
+    load: {
+      v: 1,
+      parts: Array.from({ length: options.parts ?? 1 }, (_, at) => `part${String(at)}`),
+      packs: ["anatomy@2"],
+      seed: 7,
+    },
+  });
+
+export const playLoadBefore = (before: string[], slide: string): string =>
+  JSON.stringify({
+    op: "play",
+    slide,
+    step: 0,
+    new: true,
+    title: "Second",
+    load: { v: 1, parts: ["second"], packs: [], seed: 7, before },
+  });
+
+export const playAdd = (step: number, slide = "t1s1"): string =>
+  JSON.stringify({ op: "play", slide, step, new: false, title: "Caching", add: ["more"] });
