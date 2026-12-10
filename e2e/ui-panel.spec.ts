@@ -106,7 +106,7 @@ test.describe("lesson shell", () => {
     page,
   }) => {
     await open(page, "shell=transcript");
-    const input = page.locator(".nomi-composer-input");
+    const input = page.locator(".nomi-side-panel-composer .nomi-composer-input");
     await input.fill("first");
     await input.press("Shift+Enter");
     await input.pressSequentially("second");

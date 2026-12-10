@@ -1,26 +1,50 @@
 import { el } from "../dom";
 import { icon } from "../icons";
 import { createCornerControls, type CornerControls, type CornerProps } from "./corner-controls";
+import { createLessonDock, type DockEvents, type DockState, type LessonDock } from "../dock/lesson-dock";
+import { createTips, memoryStore, type TipStore, type Tips } from "../dock/tips";
 import { createLessonPanel, type LessonPanel, type PanelView } from "./lesson-panel";
 
 export interface ShellProps extends CornerProps {
   canvas: HTMLElement;
   onSend: (text: string, view: PanelView) => void;
   onTyping?: (typing: boolean) => void;
+  dock?: Partial<DockEvents>;
+  tips?: Tips;
 }
 
 export interface Shell {
   element: HTMLElement;
   panel: LessonPanel;
   corner: CornerControls;
+  dock: LessonDock;
+  tips: Tips;
+  setDock: (state: Partial<DockState>) => void;
   slots: { top: HTMLElement; dock: HTMLElement; center: HTMLElement; right: HTMLElement };
   destroy: () => void;
 }
 
-export const createShell = ({ canvas, onFollow, onZoom, onBack, onSend, onTyping }: ShellProps): Shell => {
+const browserStore = (): TipStore => {
+  try {
+    return window.localStorage;
+  } catch {
+    return memoryStore();
+  }
+};
+
+export const createShell = ({
+  canvas,
+  onFollow,
+  onZoom,
+  onBack,
+  onSend,
+  onTyping,
+  dock: dockEvents = {},
+  tips = createTips(browserStore()),
+}: ShellProps): Shell => {
   const corner = createCornerControls({ onFollow, onZoom, onBack });
   const top = el("div", { class: "nomi-shell-top" });
-  const dock = el("div", { class: "nomi-shell-dock" });
+  const dockSlot = el("div", { class: "nomi-shell-dock" });
   const center = el("div", { class: "nomi-shell-center" });
   const right = el("div", { class: "nomi-shell-right" });
   const toggle = el(
@@ -40,7 +64,7 @@ export const createShell = ({ canvas, onFollow, onZoom, onBack, onSend, onTyping
   const bottom = el(
     "div",
     { class: "nomi-shell-bottom" },
-    dock,
+    dockSlot,
     el(
       "div",
       { class: "nomi-shell-row" },
@@ -64,9 +88,50 @@ export const createShell = ({ canvas, onFollow, onZoom, onBack, onSend, onTyping
   });
   root.append(panel.element);
   root.dataset["covered"] = "false";
-  panel.model.subscribe(() => {
-    toggle.hidden = panel.model.isOpen;
+  const dock = createLessonDock({
+    tips,
+    onSubmit: (text) => {
+      onSend(text, "chat");
+    },
+    onAnswer: () => undefined,
+    onHint: () => undefined,
+    onMute: () => undefined,
+    onTranscript: () => {
+      panel.open("transcript");
+    },
+    onDropHeard: () => undefined,
+    onDraw: () => undefined,
+    onDone: () => undefined,
+    onNotice: () => undefined,
+    onTyping: (on) => {
+      onTyping?.(on);
+    },
+    onFocusBoard: () => {
+      canvas.focus();
+    },
+    ...dockEvents,
   });
+  dockSlot.append(dock.element);
+  const syncToggle = () => {
+    toggle.hidden = panel.model.isOpen || dock.state().running;
+  };
+  panel.model.subscribe(syncToggle);
+  syncToggle();
 
-  return { element: root, panel, corner, slots: { top, dock, center, right }, destroy: panel.destroy };
+  return {
+    element: root,
+    panel,
+    corner,
+    dock,
+    tips,
+    setDock: (state) => {
+      dock.set(state);
+      syncToggle();
+    },
+    slots: { top, dock: dockSlot, center, right },
+    destroy: () => {
+      panel.destroy();
+      dock.destroy();
+    },
+  };
 };
