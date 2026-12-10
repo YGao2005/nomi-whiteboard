@@ -1,4 +1,4 @@
-import type { Viewport } from "../canvas/viewport";
+import type { Camera, Viewport } from "../canvas/viewport";
 import { BOARD_SIZE, type BoardHost, type Played } from "../host/board-host";
 import type { Report, Slide } from "../host/messages";
 import type { Cue, LessonBoard, SlideStage } from "../lesson/controller/ports";
@@ -17,12 +17,20 @@ interface Slot {
   picture: HTMLImageElement | null;
 }
 
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 export type ZoomMove = "out" | "in" | "actual" | "fit" | "selection";
 
 export class LessonCanvas implements LessonBoard, SlideStage {
   following = true;
   onUserMove: (() => void) | null = null;
   onZoom: ((zoom: number) => void) | null = null;
+  insets: () => Insets = () => ({ top: 0, right: 0, bottom: 0, left: 0 });
   private readonly slots = new Map<string, Slot>();
   private readonly frame: HTMLIFrameElement;
   private shown: string | null = null;
@@ -91,9 +99,10 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     if (this.following) this.flyTo(this.box(index));
   }
 
-  async run(move: Move): Promise<void> {
-    this.viewport.flyTo(this.viewport.fitBox(move.target, 24));
-    await new Promise<void>((resolve) => setTimeout(resolve, Math.min(move.ms, 1500)));
+  run(move: Move): Promise<void> {
+    return new Promise((resolve) => {
+      this.viewport.flyTo(this.camera(move.target, 24), resolve);
+    });
   }
 
   showCue(cue: Cue | null): void {
@@ -170,7 +179,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     const x = rect.width / 2;
     const y = rect.height / 2;
     if (move === "fit" || move === "selection") {
-      this.viewport.flyTo(this.viewport.fitBox(this.everything(move === "selection")));
+      this.viewport.flyTo(this.camera(this.everything(move === "selection"), 48));
     } else if (move === "actual") {
       this.viewport.zoomAt(1 / this.viewport.view.zoom, x, y);
     } else {
@@ -206,7 +215,20 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   private flyTo(box: Area): void {
-    this.viewport.flyTo(this.viewport.fitBox(box));
+    this.viewport.flyTo(this.camera(box, 48));
+  }
+
+  private camera(box: Area, margin: number): Camera {
+    const rect = this.viewport.element.getBoundingClientRect();
+    const { top, right, bottom, left } = this.insets();
+    const width = Math.max(rect.width - left - right - 2 * margin, 1);
+    const height = Math.max(rect.height - top - bottom - 2 * margin, 1);
+    const zoom = Math.min(width / box.w, height / box.h, 1);
+    return {
+      zoom,
+      x: left + margin + (width - box.w * zoom) / 2 - box.x * zoom,
+      y: top + margin + (height - box.h * zoom) / 2 - box.y * zoom,
+    };
   }
 
   private async keepPicture(): Promise<void> {

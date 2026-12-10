@@ -79,3 +79,48 @@ test("mute, the hint key and the chat key work on the lesson page", async ({ pag
   await page.keyboard.press("/");
   await expect(page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything")).toBeFocused();
 });
+
+test("the board draws in step, the slide clears the dock, and the next slide piles up to the right with the first kept as a picture", async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await page.goto("/lesson.html?replay=caching-draw&voice=none&autostart=1");
+  await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
+  await expect(page.locator(".slot-label")).toHaveText(["1. Guess"]);
+  await expect
+    .poll(async () => (await page.locator(".viewport").getAttribute("data-zoom")) ?? "1")
+    .not.toBe("1.000");
+  await page.waitForTimeout(800);
+  const frame = await page.locator(".viewport iframe").boundingBox();
+  const dock = await page.locator(".nomi-dock").boundingBox();
+  if (!frame || !dock) throw new Error("no boxes");
+  expect(frame.y + frame.height).toBeLessThanOrEqual(dock.y + 1);
+  const answers = ["Next to the reader", "The data changes", "Put a cache in front of the database"];
+  const deadline = Date.now() + 90_000;
+  for (let round = 0; Date.now() < deadline && (await page.locator(".slot-label").count()) < 2; round++) {
+    const open = await page.evaluate(() => {
+      const ctl = (
+        window as unknown as { __app: { controller: { state: { questionOpen: boolean; lane: string } } } }
+      ).__app.controller;
+      return ctl.state.questionOpen && ctl.state.lane === "waiting";
+    });
+    if (open) {
+      await page.evaluate(
+        (text) => {
+          (
+            window as unknown as { __app: { controller: { answer: (t: string) => void } } }
+          ).__app.controller.answer(text);
+        },
+        answers[round % answers.length] ?? "",
+      );
+    }
+    await page.waitForTimeout(1000);
+  }
+  await expect(page.locator(".slot-label")).toHaveCount(2);
+  await expect(page.locator(".slot-picture")).toHaveCount(1, { timeout: 30_000 });
+  const labels = await page
+    .locator(".slot-label")
+    .evaluateAll((nodes) => nodes.map((node) => Number.parseFloat((node as HTMLElement).style.left)));
+  expect(labels[1]).toBeGreaterThan(labels[0] ?? 0);
+  expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);
+});

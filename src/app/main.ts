@@ -14,10 +14,13 @@ if (hash.has("code")) {
 const voiceOf = (value: string | null): VoiceMode =>
   value === "browser" || value === "none" || value === "tavus" ? value : "tavus";
 
-const decks = import.meta.glob<string>("../../packages/lesson-wasm/test/fixtures/decks/*/*.jsonl", {
-  query: "?raw",
-  import: "default",
-});
+const decks = {
+  ...import.meta.glob<string>("../../packages/lesson-wasm/test/fixtures/decks/*/*.jsonl", {
+    query: "?raw",
+    import: "default",
+  }),
+  ...import.meta.glob<string>("../lesson/page/decks/*/*.jsonl", { query: "?raw", import: "default" }),
+};
 
 const replayDeck = async (name: string): Promise<Fixtures> =>
   Promise.all(

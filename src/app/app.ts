@@ -163,6 +163,18 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   canvas.onZoom = (zoom) => {
     shell.corner.setPercent(zoom * 100);
   };
+  canvas.insets = () => {
+    const stage = viewport.element.getBoundingClientRect();
+    const dock = shell.dock.element.hidden ? null : shell.dock.element.getBoundingClientRect();
+    const covered =
+      Number.parseFloat(getComputedStyle(shell.element).getPropertyValue("--nomi-covered")) || 0;
+    return {
+      top: 64,
+      right: covered,
+      bottom: dock ? Math.max(stage.bottom - dock.top + 12, 0) : 0,
+      left: 0,
+    };
+  };
   root.append(shell.element);
   if (options.voice === "tavus") shell.slots.top.append(face.element);
   watchPen(viewport.element, { floor: (hold, on) => relay?.floor(hold, on) });
@@ -302,8 +314,15 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     );
   };
 
+  let insetBottom = 0;
   const syncPanel = () => {
     if (!controller) return;
+    requestAnimationFrame(() => {
+      const bottom = canvas.insets().bottom;
+      if (Math.abs(bottom - insetBottom) < 24) return;
+      insetBottom = bottom;
+      if (canvas.following) canvas.refit();
+    });
     const ui = controller.state;
     const lines = ui.visibleTranscript.map(lineOf);
     const current = ui.caption !== null && ui.caption !== "";
