@@ -82,11 +82,10 @@ NOMI_CORE=~/Nomi/core pnpm build:wasm
 One sync brings the Nomi core, the board runtime, the prompt and the fixtures to the commit named in `vendor/SOURCE` and `packages/lesson-wasm/SOURCE`.
 
 ```sh
-NOMI=~/Nomi PROMPT_VERSION=16 sh scripts/sync-core.sh
-NOMI_CORE=~/Nomi/core pnpm build:wasm
+NOMI=~/Nomi pnpm sync:core
 ```
 
-`scripts/sync-core.sh` copies `apps/board-runtime`, the contract files of `schemas/board-canvas`, the prompt, the shared fixtures and the report fixture. Then rebuild the wasm and write the native logs again: the golden logs (`test/fixtures/golden/`) and `test/fixtures/prompt-native.json` come from a throwaway native test in a scratch copy of Nomi (see `packages/lesson-wasm/SOURCE`). Run `pnpm exec playwright test e2e/lesson-*.spec.ts` after it: the TypeScript host must still equal the native logs.
+`pnpm sync:core` copies `apps/board-runtime`, the contract files of `schemas/board-canvas`, the tutor prompt of the version `nomi-api` uses (`LESSON_PROMPT`) as `vendor/prompts/board-lesson/tutor.md`, the tutor role of `config/models.toml` as `vendor/tutor-role.json` (own-keys lessons use it), the shared fixtures and the report fixture, then rebuilds the wasm. Then write the native logs again: the golden logs (`test/fixtures/golden/`) and `test/fixtures/prompt-native.json` come from a throwaway native test in a scratch copy of Nomi (see `packages/lesson-wasm/SOURCE`). Run `pnpm exec playwright test e2e/lesson-*.spec.ts` after it: the TypeScript host must still equal the native logs.
 
 ## Layout
 

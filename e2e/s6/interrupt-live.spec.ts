@@ -69,7 +69,7 @@ test("typing a question while the tutor works gets a reply, with no provider err
   await learner.start(hostedBase ? `${hostedBase}/lesson.html?${query}` : `lesson.html?${query}`);
   const results: { question: string; typedAt: number; replyStartMs: number | null; replyEndMs: number | null }[] = [];
   for (const question of interrupts) {
-    await expect.poll(async () => ((await learner.state()).caption ?? "").length, { timeout: 90_000 }).toBeGreaterThan(0);
+    await expect.poll(async () => (await learner.state()).caption.length, { timeout: 90_000 }).toBeGreaterThan(0);
     const before = (await rowsNow()).length;
     await page.waitForTimeout(1500);
     const typedAt = Date.now();
