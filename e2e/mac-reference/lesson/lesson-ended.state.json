@@ -42,7 +42,7 @@
     1152,
     47
    ],
-   "id": "01M9GSX6QNV8GAK53GEBW09SHY",
+   "id": "01M9GZ61C0Q4D72E1WYJ9774EB",
    "kind": "text"
   },
   {
@@ -52,7 +52,7 @@
     1152,
     32
    ],
-   "id": "01M9GSXQH642N3PE3CZ3504S2W",
+   "id": "01M9GZ69PP97HYDNF29WAMHXAT",
    "kind": "text"
   },
   {
@@ -62,7 +62,7 @@
     1152,
     96
    ],
-   "id": "01M9GSXQH6W12X86J67PV08MWW",
+   "id": "01M9GZ69PP8M74JBXA1CJNVQW6",
    "kind": "answer-free"
   },
   {
@@ -82,7 +82,7 @@
     1152,
     47
    ],
-   "id": "01M9GSXTK58SKC3M409WRS2KGH",
+   "id": "01M9GZ6CS0EJNBWNPX9TY02YVD",
    "kind": "text"
   },
   {
@@ -92,7 +92,7 @@
     1152,
     32
    ],
-   "id": "01M9GSXXCK9M0Z4S70JN34EWSS",
+   "id": "01M9GZ6FJGWBGAA6VJ2CX6C33F",
    "kind": "text"
   },
   {
@@ -102,7 +102,7 @@
     1152,
     32
    ],
-   "id": "01M9GSXXGDAF8K4GFQ0S51Y8S2",
+   "id": "01M9GZ6FPB292PN4WWVM41759H",
    "kind": "text"
   },
   {
@@ -112,7 +112,7 @@
     1152,
     32
    ],
-   "id": "01M9GSY4NH5SQRA7A1A04RNDJ0",
+   "id": "01M9GZ6PV7QPY88MQCSESZ9PMB",
    "kind": "text"
   },
   {
@@ -122,7 +122,7 @@
     1152,
     96
    ],
-   "id": "01M9GSY4NHY1CKCN51M7QG1JHW",
+   "id": "01M9GZ6PV725Y4JX8GHNVM18X9",
    "kind": "answer-free"
   },
   {
@@ -142,7 +142,7 @@
     1152,
     47
    ],
-   "id": "01M9GSY6YWMF7DZDF7YTMWK8GH",
+   "id": "01M9GZ6QD3KY3G3947MG6BED0P",
    "kind": "text"
   }
  ],
@@ -152,7 +152,7 @@
  "lesson": {
   "active": "wrap-1",
   "ahead": 0,
-  "always": false,
+  "always": true,
   "asks": 3,
   "attempts": 2,
   "behind": false,
@@ -185,7 +185,7 @@
    "timerFired(timer: NomiKit.LessonTimer.pace)",
    "timerFired(timer: NomiKit.LessonTimer.pace)",
    "cameraReady(unit: 3)",
-   "answerRecord(item: \"ex-hit\", record: \"01M9GSY4NHY1CKCN51M7QG",
+   "answerRecord(item: \"ex-hit\", record: \"01M9GZ6PV725Y4JX8GHNVM",
    "end",
    "cameraReady(unit: 1)"
   ],
@@ -210,26 +210,26 @@
   "muted": false,
   "nomiRecords": [
    "prime-1",
-   "01M9GSX6QNV8GAK53GEBW09SHY",
-   "01M9GSXQH642N3PE3CZ3504S2W",
-   "01M9GSXQH6W12X86J67PV08MWW",
+   "01M9GZ61C0Q4D72E1WYJ9774EB",
+   "01M9GZ69PP97HYDNF29WAMHXAT",
+   "01M9GZ69PP8M74JBXA1CJNVQW6",
    "ex-1",
-   "01M9GSXTK58SKC3M409WRS2KGH",
-   "01M9GSXXCK9M0Z4S70JN34EWSS",
-   "01M9GSXXGDAF8K4GFQ0S51Y8S2",
-   "01M9GSY4NH5SQRA7A1A04RNDJ0",
-   "01M9GSY4NHY1CKCN51M7QG1JHW",
+   "01M9GZ6CS0EJNBWNPX9TY02YVD",
+   "01M9GZ6FJGWBGAA6VJ2CX6C33F",
+   "01M9GZ6FPB292PN4WWVM41759H",
+   "01M9GZ6PV7QPY88MQCSESZ9PMB",
+   "01M9GZ6PV725Y4JX8GHNVM18X9",
    "wrap-1",
-   "01M9GSY6YWMF7DZDF7YTMWK8GH"
+   "01M9GZ6QD3KY3G3947MG6BED0P"
   ],
   "nomiTexts": [
-   "01M9GSX6QNV8GAK53GEBW09SHY",
-   "01M9GSXQH642N3PE3CZ3504S2W",
-   "01M9GSXTK58SKC3M409WRS2KGH",
-   "01M9GSXXCK9M0Z4S70JN34EWSS",
-   "01M9GSXXGDAF8K4GFQ0S51Y8S2",
-   "01M9GSY4NH5SQRA7A1A04RNDJ0",
-   "01M9GSY6YWMF7DZDF7YTMWK8GH"
+   "01M9GZ61C0Q4D72E1WYJ9774EB",
+   "01M9GZ69PP97HYDNF29WAMHXAT",
+   "01M9GZ6CS0EJNBWNPX9TY02YVD",
+   "01M9GZ6FJGWBGAA6VJ2CX6C33F",
+   "01M9GZ6FPB292PN4WWVM41759H",
+   "01M9GZ6PV7QPY88MQCSESZ9PMB",
+   "01M9GZ6QD3KY3G3947MG6BED0P"
   ],
   "notes": [],
   "notice": null,
@@ -255,204 +255,204 @@
     "d": "",
     "e": "hush",
     "ms": 0,
-    "wall": 1796934110.129962
+    "wall": 1796939641.421742
    },
    {
     "d": "",
     "e": "hush",
-    "ms": 1915.9,
-    "wall": 1796934112.045882
+    "ms": 1917.1,
+    "wall": 1796939643.338828
    },
    {
     "d": "",
     "e": "hush",
-    "ms": 3853.5,
-    "wall": 1796934113.983468
+    "ms": 4786.2,
+    "wall": 1796939646.2079449
    },
    {
     "d": "waiting",
     "e": "lane",
-    "ms": 3857,
-    "wall": 1796934113.986978
+    "ms": 4819,
+    "wall": 1796939646.2407498
    },
    {
     "d": "",
     "e": "request",
-    "ms": 3906.5,
-    "wall": 1796934114.036439
+    "ms": 4911.1,
+    "wall": 1796939646.332827
    },
    {
     "d": "t1u1 quiet Guess first: where would you put a cache for a busy read API?",
     "e": "say",
-    "ms": 3906.8,
-    "wall": 1796934114.03679
+    "ms": 4911.5,
+    "wall": 1796939646.333209
    },
    {
     "d": "t1 prime-1 after 0 for 300",
     "e": "apply",
-    "ms": 3907,
-    "wall": 1796934114.0369391
+    "ms": 4911.6,
+    "wall": 1796939646.333363
    },
    {
     "d": "It expires the entry",
     "e": "answers",
-    "ms": 18634.6,
-    "wall": 1796934128.76466
+    "ms": 10702.5,
+    "wall": 1796939652.124304
    },
    {
     "d": "writing",
     "e": "lane",
-    "ms": 18635.8,
-    "wall": 1796934128.7658
+    "ms": 10706.6,
+    "wall": 1796939652.128399
    },
    {
     "d": "",
     "e": "request",
-    "ms": 18666.5,
-    "wall": 1796934128.796577
+    "ms": 10740.2,
+    "wall": 1796939652.162
    },
    {
     "d": "t2u1 quiet Good. That is right.",
     "e": "say",
-    "ms": 18671,
-    "wall": 1796934128.8010402
+    "ms": 10745.9,
+    "wall": 1796939652.167728
    },
    {
     "d": "",
     "e": "request",
-    "ms": 18671.4,
-    "wall": 1796934128.801419
+    "ms": 10746.4,
+    "wall": 1796939652.168191
    },
    {
     "d": "waiting",
     "e": "lane",
-    "ms": 21105.2,
-    "wall": 1796934131.2352772
+    "ms": 13440.8,
+    "wall": 1796939654.862667
    },
    {
     "d": "t3u1 quiet And what could go wrong when the data changes?",
     "e": "say",
-    "ms": 21108.4,
-    "wall": 1796934131.2384372
+    "ms": 13448.2,
+    "wall": 1796939654.869988
    },
    {
     "d": "t3 t3u1m1 after 0 for 300",
     "e": "apply",
-    "ms": 21108.6,
-    "wall": 1796934131.238632
+    "ms": 13448.5,
+    "wall": 1796939654.870295
    },
    {
     "d": "It expires the entry",
     "e": "answers",
-    "ms": 21753.9,
-    "wall": 1796934131.883997
+    "ms": 14127.7,
+    "wall": 1796939655.54948
    },
    {
     "d": "writing",
     "e": "lane",
-    "ms": 21755.1,
-    "wall": 1796934131.885108
+    "ms": 14128.3,
+    "wall": 1796939655.5500789
    },
    {
     "d": "",
     "e": "request",
-    "ms": 21793.9,
-    "wall": 1796934131.923985
+    "ms": 14157.2,
+    "wall": 1796939655.579019
    },
    {
     "d": "t4u1 quiet Good. That is right.",
     "e": "say",
-    "ms": 21822,
-    "wall": 1796934131.952019
+    "ms": 14162.6,
+    "wall": 1796939655.584391
    },
    {
     "d": "",
     "e": "request",
-    "ms": 21822.5,
-    "wall": 1796934131.952501
+    "ms": 14163,
+    "wall": 1796939655.5848432
    },
    {
     "d": "t5u1 quiet Here is a worked example.",
     "e": "say",
-    "ms": 24243.5,
-    "wall": 1796934134.373605
+    "ms": 16593.7,
+    "wall": 1796939658.015558
    },
    {
     "d": "t5 ex-1 after 0 for 300",
     "e": "apply",
-    "ms": 24243.8,
-    "wall": 1796934134.373866
+    "ms": 16594.1,
+    "wall": 1796939658.015901
    },
    {
     "d": "t5u2 quiet Step one: check the cache. Step two: on a miss, read the database.",
     "e": "say",
-    "ms": 27105.5,
-    "wall": 1796934137.235534
+    "ms": 19458.1,
+    "wall": 1796939660.880002
    },
    {
     "d": "t5 t5u2m1 after 0 for 300",
     "e": "apply",
-    "ms": 27105.8,
-    "wall": 1796934137.2358541
+    "ms": 19458.5,
+    "wall": 1796939660.880326
    },
    {
     "d": "t5 t5u2m2 after 120 for 300",
     "e": "apply",
-    "ms": 27106.6,
-    "wall": 1796934137.2367
+    "ms": 19460.3,
+    "wall": 1796939660.882164
    },
    {
     "d": "waiting",
     "e": "lane",
-    "ms": 34556.1,
-    "wall": 1796934144.686226
+    "ms": 26897.9,
+    "wall": 1796939668.319786
    },
    {
     "d": "t5u3 quiet Now an easier one: what does the app do on a hit?",
     "e": "say",
-    "ms": 34559.3,
-    "wall": 1796934144.689371
+    "ms": 26905.3,
+    "wall": 1796939668.3272572
    },
    {
     "d": "t5 t5u3m1 after 0 for 300",
     "e": "apply",
-    "ms": 34559.5,
-    "wall": 1796934144.68958
+    "ms": 26905.7,
+    "wall": 1796939668.327594
    },
    {
     "d": "thinking",
     "e": "lane",
-    "ms": 36815.8,
-    "wall": 1796934146.9459028
+    "ms": 27399.8,
+    "wall": 1796939668.821714
    },
    {
     "d": "writing",
     "e": "lane",
-    "ms": 36876.8,
-    "wall": 1796934147.0069509
+    "ms": 27456.5,
+    "wall": 1796939668.878387
    },
    {
     "d": "",
     "e": "request",
-    "ms": 36878.4,
-    "wall": 1796934147.008534
+    "ms": 27458,
+    "wall": 1796939668.879926
    },
    {
     "d": "t6u1 quiet You can now place a cache and pick a TTL.",
     "e": "say",
-    "ms": 36905.4,
-    "wall": 1796934147.035531
+    "ms": 27476.8,
+    "wall": 1796939668.898693
    },
    {
     "d": "t6 wrap-1 after 0 for 300",
     "e": "apply",
-    "ms": 36905.7,
-    "wall": 1796934147.035856
+    "ms": 27477.1,
+    "wall": 1796939668.899037
    }
   ],
   "timers": {
-   "engine/pace": 1920,
-   "sound": 0
+   "engine/pace": 1605,
+   "sound": 1768
   },
   "tip": "listening",
   "touched": [],
@@ -474,8 +474,8 @@
  "percent": 42,
  "person": "idle",
  "records": 12,
- "rings": 1,
- "saves": 16,
+ "rings": 0,
+ "saves": 17,
  "selection": [],
  "selectionBox": [],
  "size": [

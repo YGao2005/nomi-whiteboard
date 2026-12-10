@@ -6,9 +6,9 @@ test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
 test.setTimeout(600_000);
 
 const URL = "/lesson.html?replay=caching-draw&voice=none&topic=caching&autostart=1";
-const TITLE_BAR: Rect = [0, 0, 360, 53];
 const SLIDE_INSET = 8;
 
+const TITLE_BAR: Rect = [0, 0, 360, 53];
 const waitFonts = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => true));
 
 const lessonState = (page: Page) =>
@@ -152,6 +152,9 @@ const scenes: Scene[] = [
 ];
 
 test("the lesson page against the Mac reference pictures", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.removeItem("nomi.lesson.tips");
+  });
   const rows: Compared[] = [];
   const missing: string[] = [];
   const only = process.env["PARITY_ONLY"]?.split(",");

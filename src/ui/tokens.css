@@ -82,6 +82,7 @@
   --nomi-control-search-height: 38px;
   --nomi-control-large-height: 44px;
   --nomi-titlebar-height: 53px;
+  --nomi-dock-offset: 3px;
   --nomi-board-paper: #fbfbf8;
   --nomi-board-ink: #1d2330;
   --nomi-board-cue: #e07a1f;
