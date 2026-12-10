@@ -37,6 +37,33 @@ export class Lesson {
         }
     }
     /**
+     * @param {number} turn
+     * @param {string} message
+     * @param {boolean} limit
+     * @param {number} now
+     * @returns {string}
+     */
+    fail(turn, message, limit, now) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(message, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.lesson_fail(this.__wbg_ptr, turn, ptr0, len0, limit, now);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * @param {string} text
      * @returns {boolean}
      */
@@ -45,6 +72,29 @@ export class Lesson {
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.lesson_fast_may_say(this.__wbg_ptr, ptr0, len0);
         return ret !== 0;
+    }
+    /**
+     * @param {number} turn
+     * @param {number} now
+     * @returns {string}
+     */
+    finish(turn, now) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.lesson_finish(this.__wbg_ptr, turn, now);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
     }
     /**
      * @returns {boolean}
@@ -76,6 +126,32 @@ export class Lesson {
         const ret = wasm.lesson_person_did(this.__wbg_ptr, ptr0, len0);
         if (ret[1]) {
             throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {number} turn
+     * @param {string} delta
+     * @param {number} now
+     * @returns {string}
+     */
+    push(turn, delta, now) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(delta, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.lesson_push(this.__wbg_ptr, turn, ptr0, len0, now);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
         }
     }
     /**

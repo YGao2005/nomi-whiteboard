@@ -5,10 +5,13 @@ export class Lesson {
     free(): void;
     [Symbol.dispose](): void;
     event(event: string, now: number): string;
+    fail(turn: number, message: string, limit: boolean, now: number): string;
     fast_may_say(text: string): boolean;
+    finish(turn: number, now: number): string;
     has_ink(): boolean;
     constructor(start: string);
     person_did(diff: string): void;
+    push(turn: number, delta: string, now: number): string;
     set_view(view: string): void;
     slide_report(slide: string, report: string): boolean;
     slides(): string;
@@ -48,10 +51,13 @@ export interface InitOutput {
     readonly default_mode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly hit: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly lesson_event: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly lesson_fail: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly lesson_fast_may_say: (a: number, b: number, c: number) => number;
+    readonly lesson_finish: (a: number, b: number, c: number) => [number, number, number, number];
     readonly lesson_has_ink: (a: number) => number;
     readonly lesson_new: (a: number, b: number) => [number, number, number];
     readonly lesson_person_did: (a: number, b: number, c: number) => [number, number];
+    readonly lesson_push: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly lesson_set_view: (a: number, b: number, c: number) => [number, number];
     readonly lesson_slide_report: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly lesson_slides: (a: number) => [number, number, number, number];

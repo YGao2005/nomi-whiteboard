@@ -4,5 +4,6 @@ Built from the Nomi main commit 876945ca4, which has pull request 2698 (it remov
 pkg/                      the built output (wasm-bindgen 0.2.129, target web)
 test/fixtures/scripts/    copied from core/crates/nomi-lesson/tests/fixtures/scripts/
 test/fixtures/decks/      copied from core/crates/nomi-lesson/tests/fixtures/decks/
+test/fixtures/tags/levers/   copied from core/crates/nomi-lesson/tests/fixtures/tags/levers/
 test/fixtures/report-heart-moon.json  copied from schemas/board-canvas/fixtures/
 test/fixtures/golden/     the logs of the native Rust run of the three scripts, written by a temporary test with the same helpers as tests/scripts.rs
