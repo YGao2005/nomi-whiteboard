@@ -62,12 +62,12 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
   await page.waitForFunction(
     () =>
       document.querySelectorAll(".slot-label").length > 0 ||
-      /used up|daily limit|not available|could not answer/i.test(document.body.innerText),
+      /used up|used today|daily limit|not available|could not answer/i.test(document.body.innerText),
     null,
     { timeout: 90_000 },
   );
   expect(await page.locator("body").innerText()).not.toMatch(
-    /used up|daily limit|not available|could not answer/i,
+    /used up|used today|daily limit|not available|could not answer/i,
   );
   marks["firstSlideMs"] = Date.now() - t0;
   await rec.shot("first-slide");

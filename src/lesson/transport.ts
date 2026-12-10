@@ -6,7 +6,7 @@ export interface ModelSink {
   budget(low: boolean): void;
   delta(text: string): void;
   end(): void;
-  fail(error: { message: string; limit: boolean }): void;
+  fail(error: { message: string; limit: boolean; resetAt?: number }): void;
 }
 
 export interface ModelTransport {
