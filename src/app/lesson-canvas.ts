@@ -58,9 +58,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   } | null = null;
   private strokeCount = 0;
   pen = false;
-  onInk: ((slide: string, report: Report, stroke: Stroke) => void) | null = null;
   onPen: ((down: boolean) => void) | null = null;
-  onStroke: (() => void) | null = null;
+  onStroke: ((slide: string, stroke: Stroke) => void) | null = null;
 
   constructor(
     private readonly viewport: Viewport,
@@ -370,12 +369,11 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     };
     slot.strokes.push(stroke);
     this.host.addInk([stroke]);
-    this.onStroke?.();
+    this.onStroke?.(id, stroke);
     this.host
       .show(Math.max(this.lastStep, 0))
-      .then((report) => {
+      .then(() => {
         ink.svg.remove();
-        this.onInk?.(id, report, stroke);
       })
       .catch(() => undefined);
   }

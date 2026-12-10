@@ -37,6 +37,7 @@ export interface LessonBoard {
   removeSlides(ids: string[]): void;
   undoPerson(): void;
   drawnArea(): Area | null;
+  submitInk(): void;
 }
 
 export interface SpeechHandlers {
