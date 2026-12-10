@@ -353,12 +353,12 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
       }
     })
     .join("\n");
-  const focused = /FOCUSED:[^\n]*/.exec(sent)?.[0] ?? "no request";
+  const focused = /FOCUSED:\s*([^\n]*)/.exec(sent)?.[1] ?? "no request";
   const did = /PERSON DID SINCE YOUR LAST TURN:[^\n]*/.exec(sent)?.[0] ?? "";
   const replyMark = (await marks()).find((m) => m.name === "call:echo" && m.at > before + 800);
   await done(
     "circle-to-ask answered",
-    circleReply && !cantTell && !/FOCUSED: none/.test(focused),
+    circleReply && !cantTell && focused !== "none" && focused !== "no request" && target !== "none",
     `target ${target}; dock "can't tell": ${String(cantTell)}; ${focused}; ${did}; reply: ${replyMark?.detail ?? "none"} at ${String(since())} s`,
   );
   const failed = (await marks()).filter((m) => m.name === "model-failed").length;
