@@ -299,6 +299,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         mark("call-ended", reason);
         if (reason !== "leave" && !ended) {
           fallback?.fallBack();
+          controller?.alwaysListen(false);
           tell("The video call ended. The lesson goes on with voice only.");
         }
       },
