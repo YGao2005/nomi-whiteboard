@@ -94,7 +94,7 @@ export class LessonSlides {
     return this.stored.has(slide);
   }
 
-  play(op: PlayOp): void {
+  play(op: PlayOp, before?: Promise<void>): void {
     const known = this.stored.get(op.slide);
     if (op.load) this.stored.set(op.slide, op.load);
     else if (op.add && known) this.stored.set(op.slide, { ...known, parts: [...known.parts, ...op.add] });
@@ -111,6 +111,8 @@ export class LessonSlides {
     this.pens.set(penKey(pen), pen);
     this.enqueue(async (alive) => {
       try {
+        await before;
+        if (!alive()) return;
         if (op.load || this.shown !== op.slide) {
           await this.open(op.slide, content, null, pen, alive);
         } else if (op.add) {

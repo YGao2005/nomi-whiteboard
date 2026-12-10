@@ -13,7 +13,7 @@ import type {
   PromptAssets,
 } from "../types";
 import type { Slide, Stroke } from "../../host/messages";
-import type { Ears, LessonBoard, LessonSession, SlideStage, Speaker } from "./ports";
+import type { Ears, LessonBoard, LessonSession, PicturePort, SlideStage, Speaker } from "./ports";
 import {
   chipItem,
   controlEvent,
@@ -129,6 +129,7 @@ export interface LessonControllerOptions {
   speaker?: Speaker;
   ears?: Ears;
   store?: KeyValue;
+  pictures?: PicturePort;
   onEnded?: (outcome: LessonOutcome) => void;
   onUpgrade?: () => void;
   onFatal?: (error: Error) => void;
@@ -225,6 +226,7 @@ export class LessonController {
   private outcome: { skipped: string[] } | null = null;
   private readonly units = new Map<string, string>();
   private readonly actions = new Map<string, string>();
+  private readonly pictureWaits = new Map<string, Promise<void>>();
   private current: { turn: number; unit: number } | null = null;
   private slides: LessonSlides | null = null;
   private readonly canvasMarks = new Map<string, { slide: string; step: number }>();
@@ -332,6 +334,7 @@ export class LessonController {
       session?.dispose();
       this.units.clear();
       this.actions.clear();
+      this.pictureWaits.clear();
       this.current = null;
       this.outcome = null;
       this.attempts = 0;
@@ -702,7 +705,10 @@ export class LessonController {
   }
 
   private received(action: Action): void {
-    this.actions.set(key(action.turn, action.mark), action.json);
+    const at = key(action.turn, action.mark);
+    this.actions.set(at, action.json);
+    const wait = this.options.pictures?.want(action.json);
+    if (wait) this.pictureWaits.set(at, wait);
   }
 
   private send(event: Event): void {
@@ -877,7 +883,7 @@ export class LessonController {
     });
     if (!known || frame.title !== known.title) this.options.board.placeSlide(frame.id, frame.n, frame.title);
     this.canvasMarks.set(key(turn, mark), { slide: op.slide, step: op.step });
-    this.slides?.play(op);
+    this.slides?.play(op, this.pictureWaits.get(key(turn, mark)));
     if (!known && this.camera.follow(op.slide)) this.setFollowing(true);
   }
 

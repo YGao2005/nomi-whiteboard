@@ -64,6 +64,10 @@ export interface Ears {
   stop(): void;
 }
 
+export interface PicturePort {
+  want(action: string): Promise<void>;
+}
+
 export interface SlideStage {
   load(slide: Slide, options?: { motion?: boolean; id?: string }): Promise<Report>;
   add(parts: string[]): void;

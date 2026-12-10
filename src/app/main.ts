@@ -6,6 +6,8 @@ import { GATEWAY_URL } from "../keys/providers";
 import { recall, remember, type Chosen } from "../start/handoff";
 import "../start/start.css";
 import { mountStart } from "../start/screen";
+import { installPictureServer } from "../pictures/shelf";
+import { GatewayPictures } from "../pictures/source";
 import { createFakeMic } from "../tavus/fake-mic";
 import { mountLesson, type VoiceMode } from "./app";
 
@@ -61,12 +63,17 @@ const launch = async (choice: Chosen | null, inviteCode: string, startNow: boole
       : null;
   const replay = replayName ? await replayDeck(replayName) : null;
   const own = choice?.mode === "keys" && inviteCode === "" && !replay ? choice.keys : null;
+  const pictures =
+    inviteCode !== "" && !own && !replay && (await installPictureServer())
+      ? new GatewayPictures({ url: gateway, code: inviteCode })
+      : null;
   const app = mountLesson({
     root,
     code: inviteCode,
     gateway,
     topic: params.get("topic") ?? choice?.topic ?? "How a cache speeds up reads",
     ...(own ? { transport: new DirectTransport(own.anthropic) } : {}),
+    ...(pictures ? { pictures } : {}),
     voice: replayName ? voiceOf(params.get("voice") ?? "none") : voiceOf(params.get("voice")),
     ...(replay ? { replay } : {}),
     tavus: {

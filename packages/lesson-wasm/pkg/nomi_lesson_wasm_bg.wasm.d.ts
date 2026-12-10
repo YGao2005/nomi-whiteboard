@@ -24,6 +24,7 @@ export const lesson_slide_report: (a: number, b: number, c: number, d: number, e
 export const lesson_slides: (a: number) => [number, number, number, number];
 export const lesson_snapshot: (a: number) => [number, number, number, number];
 export const lesson_tape_marks: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const picture_needs: (a: number, b: number) => [number, number, number, number];
 export const replay_new: (a: number, b: number) => [number, number, number];
 export const replay_reply: (a: number, b: number, c: number) => [number, number, number, number];
 export const run_script: (a: number, b: number, c: number, d: number) => [number, number, number, number];

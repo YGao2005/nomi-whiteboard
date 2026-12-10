@@ -38,6 +38,8 @@ export function default_mode(session: string, stage: string): string;
 
 export function hit(circle: string, report: string): string;
 
+export function picture_needs(action: string): string;
+
 export function run_script(script: string, fixtures_json: string): string;
 
 export function speeds(): string;
@@ -71,6 +73,7 @@ export interface InitOutput {
     readonly lesson_slides: (a: number) => [number, number, number, number];
     readonly lesson_snapshot: (a: number) => [number, number, number, number];
     readonly lesson_tape_marks: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly picture_needs: (a: number, b: number) => [number, number, number, number];
     readonly replay_new: (a: number, b: number) => [number, number, number];
     readonly replay_reply: (a: number, b: number, c: number) => [number, number, number, number];
     readonly run_script: (a: number, b: number, c: number, d: number) => [number, number, number, number];

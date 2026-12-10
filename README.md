@@ -22,9 +22,9 @@ Open https://ygao2005.github.io/nomi-whiteboard/ in Chrome.
 3. Press Start lesson. Allow the microphone if you use the Tavus face: the tutor talks, you can speak, and it stops when you interrupt.
 
 What to expect: the first mark appears in about 4 to 6 seconds. Each turn adds a slide to the right of the last one. Answer a question with a chip, by typing, by voice, or by drawing. Drag or scroll to pan, pinch or Ctrl+scroll to zoom. M mutes the microphone. The lesson menu ends the lesson. The call has a time cap.
-Topics that need a map or a body diagram (the heart, history maps) are weaker.
+Topics that need a map or a body diagram (the heart, history maps) use a real picture from Wikimedia Commons with an invite.
 
-Own keys: pick "Use your own keys" and paste an Anthropic key and a Tavus key. Both are needed. The browser sends tutor calls to api.anthropic.com (Sonnet 5.5) and face calls to tavusapi.com, and nothing else. The first lesson makes the two tools and the persona in your Tavus account (`src/tavus/persona.ts`), and later lessons reuse them. The face call has a 15 minute cap. Pictures of the web are not on this page yet, with a key or an invite.
+Own keys: pick "Use your own keys" and paste an Anthropic key and a Tavus key. Both are needed. The browser sends tutor calls to api.anthropic.com (Sonnet 5.5) and face calls to tavusapi.com, and nothing else. The first lesson makes the two tools and the persona in your Tavus account (`src/tavus/persona.ts`), and later lessons reuse them. The face call has a 15 minute cap. Pictures of the web come only with an invite; with your own keys the board draws the labelled placeholder frame.
 
 Privacy: the page is static. Your keys stay in this browser (localStorage) until you press Forget keys. Your invite stays in this browser tab (sessionStorage). Your voice goes to Tavus for the face call only. With an invite, tutor words go through our gateway to zero-data-retention model providers; with your own keys, they go straight from your browser to Anthropic. We keep no recording.
 
@@ -93,6 +93,7 @@ NOMI_CORE=~/Nomi/core pnpm build:wasm
 - `src/`: the browser code (TypeScript, strict).
 - `src/lesson/`: the lesson host. It runs the WebAssembly lesson brain with an injected clock and a model transport (`ReplayTransport` for tests).
 - `vendor/board-runtime/`: the drawing runtime, copied one time from the Nomi repository. `SOURCE` names the commit.
+- `src/pictures/`: web pictures. When a slide calls `K.picture`, the wasm facade (`picture_needs`, from `nomi_lesson::needs_of_action`) names the pictures, `GatewayPictures` asks `{gateway}/ai/picture`, and `Shelf` keeps the pack in Cache Storage. `public/pack-sw.js` serves `pack/web-*@1/` from that cache, so the board runtime loads the pack as the Mac app does from disk. A slide waits for its pictures for up to 15 seconds; on a miss it keeps the placeholder frame.
 - `vendor/packs/`: the pictures and icons that the runtime can load.
 - `public/fixtures/`: saved lessons for the replay page.
 - `packages/lesson-wasm/`: the Rust wrapper and the built WebAssembly.

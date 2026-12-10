@@ -79,6 +79,16 @@ pub fn hit(circle: &str, report: &str) -> Result<String, JsError> {
 }
 
 #[wasm_bindgen]
+pub fn picture_needs(action: &str) -> Result<String, JsError> {
+    let action: serde_json::Value = parse(action)?;
+    let needs: Vec<_> = nomi_lesson::needs_of_action(&action)
+        .into_iter()
+        .map(|n| json!({ "what": n.what, "name": n.name, "parts": n.parts }))
+        .collect();
+    write(&needs)
+}
+
+#[wasm_bindgen]
 pub fn camera_tune() -> Result<String, JsError> {
     write(&CameraTune::default())
 }
