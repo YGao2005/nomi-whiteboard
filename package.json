@@ -15,6 +15,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "build:wasm": "sh scripts/build-wasm.sh",
+    "sync:core": "sh scripts/sync-core.sh && NOMI_CORE=$NOMI/core sh scripts/build-wasm.sh",
     "test:e2e": "playwright test",
     "deploy:pages": "sh scripts/deploy-pages.sh"
   },

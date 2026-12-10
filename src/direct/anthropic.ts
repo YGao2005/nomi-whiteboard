@@ -3,15 +3,16 @@ import { explainError } from "../start/errors";
 import { MessagesSse } from "../lesson/sse";
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 import type { Chat, ModelCall } from "../lesson/types";
+import tutorRole from "../../vendor/tutor-role.json";
 
 interface Role {
   model: string;
   maxTokens: number;
-  tutor: boolean;
+  effort?: string;
 }
 
-const TUTOR: Role = { model: "claude-sonnet-5-5", maxTokens: 8000, tutor: true };
-const FAST: Role = { model: "claude-haiku-5-5", maxTokens: 800, tutor: false };
+const TUTOR: Role = tutorRole;
+const FAST: Role = { model: "claude-haiku-5-5", maxTokens: 800 };
 
 export const roleOf = (name: string): Role => (name === "tutor" ? TUTOR : FAST);
 
@@ -20,7 +21,7 @@ export const bodyFor = (chat: Chat, stream: boolean): Record<string, unknown> =>
   return {
     model: role.model,
     max_tokens: role.maxTokens,
-    ...(role.tutor ? { thinking: { type: "between_tools" }, output_config: { effort: "medium" } } : {}),
+    ...(role.effort ? { thinking: { type: "between_tools" }, output_config: { effort: role.effort } } : {}),
     messages: [{ role: "user", content: chat.user }],
     stream,
     ...(chat.system === ""
