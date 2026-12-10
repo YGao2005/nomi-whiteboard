@@ -42,6 +42,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   private rings = new Set<HTMLElement>();
   private revealTimer: ReturnType<typeof setTimeout> | undefined;
   private lastStep = -1;
+  private holding = false;
   private ink: {
     svg: SVGSVGElement;
     line: SVGPolylineElement;
@@ -318,6 +319,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       this.frame.style.left = `${(slot.index * SLOT_W).toString()}px`;
       if (this.following) this.flyTo(this.box(slot.index));
     }
+    this.holding = this.shown === id;
     this.shown = id;
     return this.host.load(slide, options.motion === undefined ? {} : { motion: options.motion });
   }
@@ -331,6 +333,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   private reveal(): void {
+    this.holding = false;
     clearTimeout(this.revealTimer);
     this.frame.style.visibility = "visible";
   }
@@ -340,8 +343,14 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   async play(step: number, options: { speed?: number; within?: number } = {}): Promise<Played> {
+    if (!this.holding) this.reveal();
+    const placed = () => {
+      requestAnimationFrame(() => {
+        this.reveal();
+      });
+    };
+    const played = await this.host.play(step, { ...options, onPlaced: placed });
     this.reveal();
-    const played = await this.host.play(step, options);
     this.lastStep = step;
     return played;
   }
@@ -424,9 +433,17 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       width: `${BOARD_SIZE.w.toString()}px`,
       height: `${BOARD_SIZE.h.toString()}px`,
     });
-    slot.picture?.remove();
+    await picture.decode().catch(() => undefined);
     this.viewport.world.insertBefore(picture, this.frame);
+    slot.picture?.remove();
     slot.picture = picture;
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      });
+    });
   }
 }
 
