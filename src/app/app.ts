@@ -26,7 +26,7 @@ import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/doc
 import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
 import { createShell, type Shell } from "../ui/shell/shell";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
-import { tapFailures } from "./failure";
+import { tapFailures, withoutUpgrade } from "./failure";
 import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
@@ -193,9 +193,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const covered =
       Number.parseFloat(getComputedStyle(shell.element).getPropertyValue("--nomi-covered")) || 0;
     return {
-      top: 56,
+      top: 40,
       right: covered + (face.element.isConnected && face.element.dataset["state"] === "live" ? 192 : 0),
-      bottom: dock ? Math.max(stage.bottom - dock.top + 12, 0) : 0,
+      bottom: dock ? Math.max(stage.bottom - dock.top + 8, 0) : 0,
       left: 0,
     };
   };
@@ -359,19 +359,25 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     );
   };
 
-  let insetBottom = 0;
+  const refitOnInsets = () => {
+    requestAnimationFrame(() => {
+      const now = canvas.insets();
+      const used = canvas.fittedWith;
+      if (Math.abs(now.right - used.right) < 8 && Math.abs(now.bottom - used.bottom) < 24) return;
+      if (canvas.following) canvas.refit();
+    });
+  };
+  const insetWatch = new MutationObserver(refitOnInsets);
+  insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state"] });
+  insetWatch.observe(shell.element, { attributes: true, attributeFilter: ["data-covered"] });
+  new ResizeObserver(refitOnInsets).observe(viewport.element);
   const syncPanel = () => {
     if (!controller) return;
     if (canvas.pen && !controller.state.drawQuestion) {
       canvas.setPen(false);
       shell.setDock({ penOn: false });
     }
-    requestAnimationFrame(() => {
-      const bottom = canvas.insets().bottom;
-      if (Math.abs(bottom - insetBottom) < 24) return;
-      insetBottom = bottom;
-      if (canvas.following) canvas.refit();
-    });
+    refitOnInsets();
     const ui = controller.state;
     const lines = ui.visibleTranscript.map(lineOf);
     const current = ui.caption !== null && ui.caption !== "";
@@ -432,7 +438,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       binding = bindLessonUi({
         controller: wired as unknown as LessonControllerLike,
         setDock: (state) => {
-          shell.setDock(state);
+          shell.setDock(withoutUpgrade(state));
         },
         speaking: () =>
           tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),

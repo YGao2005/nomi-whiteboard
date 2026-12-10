@@ -32,8 +32,8 @@ test("own keys: chips fill the topic, keys are checked, kept in the browser, and
   const tavus = await mock(page, TAVUS, okTavus);
   const hosts = await open(page);
   await expect(page.locator(".start-chip")).toHaveCount(8);
-  await expect(page.getByText(/stay in this browser/)).toBeVisible();
   await pickKeys(page);
+  await expect(page.getByText(/stay in this browser/)).toBeVisible();
   await page.locator(".start-chip").nth(1).click();
   await expect(page.getByLabel("Topic", { exact: true })).toHaveValue(/photosynthesis/);
   await page.getByRole("button", { name: "Start the lesson" }).click();
@@ -211,4 +211,26 @@ test("the Tavus key is required beside the Anthropic key", async ({ page }) => {
   await page.getByLabel("Topic", { exact: true }).fill("levers");
   await page.getByRole("button", { name: "Start the lesson" }).click();
   await expect(page.getByRole("alert")).toContainText("Both keys are needed");
+});
+
+test("the screen opens on the invite tab, and on the keys tab only when keys are already saved", async ({
+  page,
+}) => {
+  await page.goto("/start.html?next=/ui.html");
+  await expect(page.getByRole("tab", { name: "Use an invite code" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByLabel("Invite code")).toBeVisible();
+  await expect(page.getByLabel(/Anthropic API key/)).toBeHidden();
+  await page.evaluate(
+    ([a, t]) => {
+      sessionStorage.clear();
+      localStorage.setItem("nomi.key.anthropic", a ?? "");
+      localStorage.setItem("nomi.key.tavus", t ?? "");
+    },
+    [KEY_A, KEY_T],
+  );
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Use your own keys" })).toHaveAttribute("aria-selected", "true");
 });

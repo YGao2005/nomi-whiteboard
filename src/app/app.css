@@ -60,3 +60,8 @@
 .nomi-app-notice[hidden] {
   display: none;
 }
+
+[data-app="starting"] .nomi-app-topic,
+[data-app="starting"] .nomi-app-begin {
+  display: none;
+}

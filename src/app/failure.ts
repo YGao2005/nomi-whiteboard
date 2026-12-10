@@ -1,8 +1,18 @@
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 import type { ModelCall } from "../lesson/types";
+import type { DockState } from "../ui/dock/lesson-dock";
+
+const resetTime = (now: Date): string =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+export const demoLimitText = (now: Date = new Date()): string =>
+  `Today's demo lessons are used up. They reset at ${resetTime(now)}.`;
 
 export const describeModelFailure = (message: string, limit: boolean): string => {
-  if (limit) return "The daily limit for this invite is used up. Try again tomorrow.";
+  if (limit) return `${demoLimitText()} Or ask the person who shared the link.`;
   const status = /HTTP (\d{3})/.exec(message)?.[1];
   if (status === "401") return "This invite code is not valid, or it has ended.";
   if (status === "403") return "The tutor is switched off for now.";
@@ -34,3 +44,8 @@ export const tapFailures = (
       },
     }),
 });
+
+export const withoutUpgrade = (state: DockState): DockState =>
+  state.notice?.button === "Upgrade"
+    ? { ...state, notice: { ...state.notice, text: demoLimitText(), button: null } }
+    : state;

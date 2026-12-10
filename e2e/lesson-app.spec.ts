@@ -180,7 +180,7 @@ test("a hand-off with own keys says that this page needs an invite for now", asy
 test("model failures are told in plain words", async () => {
   const { describeModelFailure } = await import("../src/app/failure");
   expect(describeModelFailure("HTTP 401: unauthorized", false)).toContain("invite code is not valid");
-  expect(describeModelFailure("HTTP 429: rate_limited", true)).toContain("daily limit");
+  expect(describeModelFailure("HTTP 429: rate_limited", true)).toContain("used up");
   expect(describeModelFailure("HTTP 502: provider_error", false)).toContain("not available");
   expect(describeModelFailure("HTTP 403: demo_off", false)).toContain("switched off");
   expect(describeModelFailure("Failed to fetch", false)).toContain("network");
@@ -254,4 +254,26 @@ test("a pen answer: Draw turns the pen on, a mouse stroke lands on the slide, Do
   await expect(draw).toBeHidden();
   await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pan");
   expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);
+});
+
+test("a demo invite at its daily limit is told plainly, with no Upgrade button", async ({ page }) => {
+  await page.route("https://gw.test/demo/**", async (route) => {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    return route.fulfill({
+      status: 429,
+      headers: cors,
+      contentType: "application/json",
+      body: '{"error":"rate_limited","limit":"daily_limit"}',
+    });
+  });
+  await page.goto(
+    "/lesson.html?gw=https%3A%2F%2Fgw.test%2Fdemo&voice=none&autostart=1#code=test-code-0000000000",
+  );
+  const notice = page.locator(".nomi-dock-notice");
+  await expect(notice).toContainText("Today's demo lessons are used up. They reset at", { timeout: 60_000 });
+  await expect(page.locator(".nomi-app-toast")).toContainText("ask the person who shared the link");
+  await expect(notice.getByRole("button")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Upgrade" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/b25-after.png" });
 });
