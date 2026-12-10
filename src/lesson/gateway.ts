@@ -1,6 +1,6 @@
 import type { ModelSink, ModelTransport } from "./transport";
 import type { Chat, ModelCall } from "./types";
-import { MessagesSse } from "./sse";
+import { deltas } from "./sse";
 
 export interface GatewayOptions {
   url: string;
@@ -76,7 +76,15 @@ export class GatewayTransport implements ModelTransport {
   }
 
   async complete(chat: Chat, signal: AbortSignal): Promise<string> {
-    const response = await this.send(`${this.url}/ai/chat`, {
+    const response = await this.post(chat, signal);
+    if (!response.ok || !response.body) return "";
+    let text = "";
+    for await (const delta of deltas(response.body)) text += delta;
+    return text;
+  }
+
+  private post(chat: Chat, signal: AbortSignal): Promise<Response> {
+    return this.send(`${this.url}/ai/chat`, {
       method: "POST",
       headers: { authorization: `Bearer ${this.code}`, "content-type": "application/json" },
       body: JSON.stringify({
@@ -88,18 +96,6 @@ export class GatewayTransport implements ModelTransport {
       }),
       signal,
     });
-    if (!response.ok || !response.body) return "";
-    const reader = response.body.getReader();
-    const parser = new MessagesSse();
-    let text = "";
-    for (;;) {
-      const { done, value } = await reader.read();
-      const events = done ? parser.finish() : parser.push(value);
-      for (const event of events) {
-        if (event.kind === "delta") text += event.text;
-      }
-      if (done) return text;
-    }
   }
 
   private async run(
@@ -109,19 +105,7 @@ export class GatewayTransport implements ModelTransport {
     live: () => boolean,
     fail: (message: string, limit: boolean, resetAt?: number) => void,
   ): Promise<void> {
-    const { role, system, user } = call.chat ?? { role: "tutor", system: "", user: "" };
-    const response = await this.send(`${this.url}/ai/chat`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${this.code}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        role,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-      }),
-      signal,
-    });
+    const response = await this.post(call.chat ?? { role: "tutor", system: "", user: "" }, signal);
     if (!live()) return;
     if (!response.ok) {
       const refused = await refusal(response);
@@ -133,17 +117,7 @@ export class GatewayTransport implements ModelTransport {
       fail("the reply had no body", false);
       return;
     }
-    const reader = response.body.getReader();
-    const parser = new MessagesSse();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (!live()) return;
-      const events = done ? parser.finish() : parser.push(value);
-      for (const event of events) {
-        if (event.kind === "delta") sink.delta(event.text);
-      }
-      if (done) break;
-    }
+    for await (const text of deltas(response.body, live)) sink.delta(text);
     if (live()) sink.end();
   }
 }

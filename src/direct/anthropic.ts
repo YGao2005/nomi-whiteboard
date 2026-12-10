@@ -1,6 +1,6 @@
 import { ANTHROPIC_URL, anthropicHeaders, send } from "../keys/providers";
 import { explainError } from "../start/errors";
-import { MessagesSse } from "../lesson/sse";
+import { deltas } from "../lesson/sse";
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 import type { Chat, ModelCall } from "../lesson/types";
 import tutorRole from "../../vendor/tutor-role.json";
@@ -86,17 +86,7 @@ export class DirectTransport implements ModelTransport {
     const response = await this.post(bodyFor(chat, true), signal);
     if (!live()) return;
     if (!response.body) throw new Error("the reply had no body");
-    const reader = response.body.getReader();
-    const parser = new MessagesSse();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (!live()) return;
-      const events = done ? parser.finish() : parser.push(value);
-      for (const event of events) {
-        if (event.kind === "delta") sink.delta(event.text);
-      }
-      if (done) break;
-    }
+    for await (const text of deltas(response.body, live)) sink.delta(text);
     if (live()) sink.end();
   }
 }
