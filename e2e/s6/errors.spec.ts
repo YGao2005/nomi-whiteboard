@@ -9,7 +9,7 @@ const cases = [
     name: "daily limit",
     status: 429,
     body: { error: "rate_limited", limit: "daily_limit" },
-    shows: /daily limit/i,
+    shows: /demo lessons are used up/i,
   },
   {
     name: "provider down",
