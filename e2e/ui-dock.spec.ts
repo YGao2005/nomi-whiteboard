@@ -157,7 +157,7 @@ test("first-run tips show one at a time and go away on a click or on use", async
   await expect(tip).toHaveCount(0);
 });
 
-test("a tip goes away by itself after 6 seconds, and the next tip then gets its own 6 seconds", async ({
+test("a tip goes away by itself after 6 seconds, and the next tip waits a quiet time before it gets its own 6 seconds", async ({
   page,
 }) => {
   await page.clock.install();
@@ -167,9 +167,13 @@ test("a tip goes away by itself after 6 seconds, and the next tip then gets its 
   await page.clock.runFor(5900);
   await expect(tip).toContainText("I'm listening");
   await page.clock.runFor(200);
+  await expect(tip).toHaveCount(0);
+  await page.clock.runFor(29_000);
+  await expect(tip).toHaveCount(0);
+  await page.clock.runFor(1500);
   await expect(tip).toContainText("Type here instead of talking");
   await page.clock.runFor(6100);
-  await expect(tip).toContainText("Your transcript is here.");
+  await expect(tip).toHaveCount(0);
 });
 
 test("an answer by chip or by typing takes the shown tip away", async ({ page }) => {
