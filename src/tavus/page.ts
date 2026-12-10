@@ -182,7 +182,7 @@ const shell = createShell({
   },
 });
 app.append(shell.element);
-shell.slots.top.append(face.element);
+shell.slots.face.append(face.element);
 watchPen(viewport.element, relay);
 
 const status = document.createElement("span");

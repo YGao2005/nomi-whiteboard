@@ -507,8 +507,18 @@
   right: var(--nomi-space-m);
 }
 
-.nomi-shell-lessonbar:empty {
+.nomi-shell-lessonbar:empty,
+.nomi-shell-face:empty {
   display: none;
+}
+
+.nomi-shell-face {
+  position: absolute;
+  top: var(--nomi-face-top, var(--nomi-space-s));
+  right: var(--nomi-space-m);
+  z-index: 4;
+  display: flex;
+  justify-content: flex-end;
 }
 
 .nomi-shell[data-chrome="true"] .nomi-board-panel[data-placement="over"] .nomi-board-panel-slot {

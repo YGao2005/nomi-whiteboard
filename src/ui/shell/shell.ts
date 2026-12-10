@@ -58,6 +58,7 @@ export interface Shell {
     top: HTMLElement;
     topRight: HTMLElement;
     lessonBar: HTMLElement;
+    face: HTMLElement;
     dock: HTMLElement;
     center: HTMLElement;
     right: HTMLElement;
@@ -67,6 +68,7 @@ export interface Shell {
 
 const SIDE = 16;
 const GAP = 8;
+const TOGGLE = 28;
 const RAISE = 52;
 
 const browserStore = (): TipStore => {
@@ -116,6 +118,7 @@ export const createShell = ({
   const titlebar = chrome ? el("div", { class: "nomi-shell-titlebar" }, title, topRight) : null;
   const dockSlot = el("div", { class: "nomi-shell-dock" });
   const lessonBar = el("div", { class: "nomi-shell-lessonbar" });
+  const faceSlot = el("div", { class: "nomi-shell-face" });
   const center = el("div", { class: "nomi-shell-center" });
   const right = el("div", { class: "nomi-shell-right" });
   const toggle = el(
@@ -152,6 +155,7 @@ export const createShell = ({
     menu ? el("div", { class: "nomi-shell-menu" }, menu.element) : null,
     toolbar ? el("div", { class: "nomi-shell-toolbar" }, toolbar.element) : null,
     lessonBar,
+    faceSlot,
     properties ? el("div", { class: "nomi-shell-properties" }, properties.element) : null,
     toggle,
     bottom,
@@ -178,11 +182,18 @@ export const createShell = ({
     root.style.setProperty("--nomi-toolbar-left", px(Math.min(Math.max((room - width) / 2, after), before)));
     const dockTop = dock.element.hidden ? SIDE : dockBottom() + dock.restHeight() + GAP;
     root.style.setProperty("--nomi-panel-bottom", px(dockTop));
-    const barBottom = lessonBar.offsetTop + lessonBar.offsetHeight + (titlebar?.offsetHeight ?? 0);
-    root.style.setProperty("--nomi-panel-top", px(barBottom));
+    const barBottom = lessonBar.offsetHeight > 0 ? lessonBar.offsetTop + lessonBar.offsetHeight : 0;
+    const above = barBottom > 0 ? barBottom : SIDE + TOGGLE;
+    root.style.setProperty("--nomi-face-top", px(above + GAP));
+    const faceBottom = faceSlot.offsetHeight > 0 ? faceSlot.offsetTop + faceSlot.offsetHeight : 0;
+    root.style.setProperty(
+      "--nomi-panel-top",
+      px(Math.max(barBottom, faceBottom) + (titlebar?.offsetHeight ?? 0)),
+    );
   };
   new ResizeObserver(placeChrome).observe(root);
   new ResizeObserver(placeChrome).observe(lessonBar);
+  new ResizeObserver(placeChrome).observe(faceSlot);
   const panel = createLessonPanel({
     drawing: stage,
     ...(chrome ? {} : { onSend, ...(onTyping ? { onTyping } : {}) }),
@@ -272,7 +283,7 @@ export const createShell = ({
     dockRoom: () => (dock.element.hidden ? 0 : dockBottom() + dock.restHeight()),
     toolbar,
     properties,
-    slots: { top, topRight, lessonBar, dock: dockSlot, center, right },
+    slots: { top, topRight, lessonBar, face: faceSlot, dock: dockSlot, center, right },
     destroy: () => {
       window.removeEventListener("keydown", closeOnEscape);
       panel.destroy();

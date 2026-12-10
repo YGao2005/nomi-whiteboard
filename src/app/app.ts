@@ -84,6 +84,8 @@ const STEP_TITLES: Record<string, string> = {
   summary: "Summary",
 };
 
+const FACE_ROOM = 20;
+
 const lineOf = (line: LessonLine) => ({
   id: line.id,
   who: line.who,
@@ -249,13 +251,13 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   canvas.insets = () => {
     return {
       top: 72,
-      right: face.element.isConnected && face.element.dataset["state"] === "live" ? 192 : 0,
+      right: face.covers() ? shell.slots.face.offsetWidth + FACE_ROOM : 0,
       bottom: shell.dockRoom(),
       left: 0,
     };
   };
   root.append(shell.element);
-  if (options.voice === "tavus") shell.slots.top.append(face.element);
+  if (options.voice === "tavus") shell.slots.face.append(face.element);
 
   const notice = el("p", { class: "nomi-app-notice nomi-secondary-body", attrs: { role: "status" } });
   notice.hidden = true;
@@ -400,6 +402,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       tavusSpeaker = null;
       return;
     }
+    call.subscribe((event) => {
+      if (event.kind === "pal_speaking" && !event.on && event.interrupted) face.interrupted();
+    });
     relay = new TavusRelay(
       call,
       tavusSpeaker,
@@ -434,7 +439,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     });
   };
   const insetWatch = new MutationObserver(refitOnInsets);
-  insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state"] });
+  insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state", "data-size"] });
   new ResizeObserver(refitOnInsets).observe(viewport.element);
   const syncPanel = () => {
     if (!controller) return;
@@ -513,6 +518,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         controller: wired as unknown as LessonControllerLike,
         setDock: (state) => {
           shell.setDock(withoutUpgrade(state, stopped?.limit ? stopped.resetAt : undefined));
+          face.look(
+            state.status === "talking" ? "speaking" : state.status === "listening" ? "listening" : "idle",
+          );
         },
         speaking: () =>
           tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),
