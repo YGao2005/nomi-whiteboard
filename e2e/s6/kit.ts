@@ -51,7 +51,11 @@ export interface Recorder {
 }
 
 export const record = (page: Page, info: TestInfo, round = process.env["S6_ROUND"] ?? "dev"): Recorder => {
-  const dir = join("/Users/yang/Nomi/local/design/demo/overnight/browser-shots", round, info.title.replace(/\W+/g, "-").slice(0, 60));
+  const dir = join(
+    "/Users/yang/Nomi/local/design/demo/overnight/browser-shots",
+    round,
+    info.title.replace(/\W+/g, "-").slice(0, 60),
+  );
   mkdirSync(dir, { recursive: true });
   const errors: string[] = [];
   const log: string[] = [];
@@ -61,7 +65,8 @@ export const record = (page: Page, info: TestInfo, round = process.env["S6_ROUND
     if (m.type() === "error") errors.push(`console.error: ${m.text()}`);
   });
   page.on("requestfailed", (r) => {
-    if (!r.url().includes("/ai/chat")) errors.push(`requestfailed: ${r.url()} ${r.failure()?.errorText ?? ""}`);
+    if (!r.url().includes("/ai/chat"))
+      errors.push(`requestfailed: ${r.url()} ${r.failure()?.errorText ?? ""}`);
   });
   let n = 0;
   const shot = async (name: string) => {

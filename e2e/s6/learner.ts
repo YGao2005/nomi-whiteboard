@@ -50,7 +50,7 @@ export class Learner {
         lane: s.lane,
         status: s.status,
         caption: s.caption,
-        options: s.options ?? [],
+        options: s.options,
       };
     });
   }
@@ -69,7 +69,10 @@ export class Learner {
   }
 
   async chip(label: string | RegExp): Promise<void> {
-    await this.page.getByRole("group", { name: "Answers to pick" }).getByRole("button", { name: label }).click();
+    await this.page
+      .getByRole("group", { name: "Answers to pick" })
+      .getByRole("button", { name: label })
+      .click();
   }
 
   async pen(): Promise<void> {
@@ -97,7 +100,9 @@ export class Learner {
   }
 
   async view(): Promise<{ x: number; y: number; zoom: number }> {
-    const d = await this.page.locator(".viewport").evaluate((el) => ({ ...(el as HTMLElement).dataset }));
+    const d = await this.page
+      .locator(".viewport")
+      .evaluate((el) => Object.fromEntries(Object.entries((el as HTMLElement).dataset)));
     return { x: Number(d["x"]), y: Number(d["y"]), zoom: Number(d["zoom"]) };
   }
 
