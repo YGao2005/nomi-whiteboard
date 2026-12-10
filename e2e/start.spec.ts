@@ -35,7 +35,7 @@ test("own keys: chips fill the topic, keys are checked, kept in the browser, and
   await pickKeys(page);
   await expect(page.getByText(/stay in this browser/)).toBeVisible();
   await page.locator(".start-chip").nth(1).click();
-  await expect(page.getByLabel("Topic", { exact: true })).toHaveValue(/photosynthesis/);
+  await expect(page.getByLabel("Topic", { exact: true })).toHaveValue(/probability/);
   await page.getByRole("button", { name: "Start the lesson" }).click();
   await page.waitForURL((url) => url.pathname === "/ui.html");
   expect(anthropic[0]?.headers["x-api-key"]).toBe(KEY_A);
@@ -48,7 +48,7 @@ test("own keys: chips fill the topic, keys are checked, kept in the browser, and
   }));
   expect(stored.a).toBe(KEY_A);
   expect(stored.t).toBe(KEY_T);
-  expect(stored.choice).toContain("photosynthesis");
+  expect(stored.choice).toContain("probability");
   expect(stored.choice).not.toContain(KEY_A);
   expect([...hosts].filter((h) => !h.startsWith("127.0.0.1")).sort()).toEqual([
     "api.anthropic.com",
