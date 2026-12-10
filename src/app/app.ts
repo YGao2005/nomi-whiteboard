@@ -39,6 +39,8 @@ import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
 
+const SPEECH_START_MS = 1500;
+
 export interface LessonAppOptions {
   root: HTMLElement;
   code: string;
@@ -499,10 +501,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     });
     const channel = live.channel ?? "";
     let palSpeaking = false;
+    let palSpoke = false;
     const quiet: (() => void)[] = [];
     live.subscribe((event) => {
       if (event.kind !== "pal_speaking") return;
       palSpeaking = event.on;
+      palSpoke = true;
       if (!palSpeaking) for (const fn of quiet.splice(0)) fn();
     });
     talker = new TalkerTransport({
@@ -512,8 +516,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       topic: input.value.trim() || topic,
       live: () => live.phase === "live",
       whenQuiet: (fn) => {
-        if (palSpeaking) quiet.push(fn);
-        else fn();
+        const go = () => {
+          if (palSpeaking) quiet.push(fn);
+          else fn();
+        };
+        if (palSpoke) setTimeout(go, SPEECH_START_MS);
+        else go();
       },
       fallback: new GatewayTransport({ url: gateway, code }),
       onLearner: (text) => {

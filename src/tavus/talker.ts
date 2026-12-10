@@ -37,6 +37,8 @@ export interface TalkerOptions {
   note?: (name: string, detail?: string) => void;
   wordsPerSecond?: number;
   drawerMs?: number;
+  keepAliveMs?: number;
+  giveUpMs?: number;
   after?: (fn: () => void, ms: number) => () => void;
 }
 
@@ -58,13 +60,16 @@ interface Binding {
   turn: Turn | null;
   segs: number;
   blocks: number;
-  heldUntil: number;
+  paceUntil: number;
+  lastPush: number;
   done: boolean;
   timer: (() => void) | null;
 }
 
 const EVENTS = ["turn", "seg", "end", "cut"] as const;
 const CONTEXT_MOST = 3500;
+const KEEP_ALIVE_MS = 14_000;
+const GIVE_UP_MS = 18_000;
 const CODE = /```js\n([\s\S]*?)```/g;
 
 export const sseFeed = (gateway: string, channel: string): TalkerFeed => {
@@ -234,7 +239,8 @@ export class TalkerTransport implements ModelTransport {
       turn: null,
       segs: 0,
       blocks: 0,
-      heldUntil: 0,
+      paceUntil: 0,
+      lastPush: this.now(),
       done: false,
       timer: null,
     };
@@ -359,13 +365,19 @@ export class TalkerTransport implements ModelTransport {
     return performance.now();
   }
 
+  private push(b: Binding, text: string): void {
+    b.sink.delta(text);
+    b.lastPush = this.now();
+  }
+
   private pump(): void {
     const b = this.binding;
     const turn = b?.turn;
     if (!b || !turn || b.done) return;
     b.timer?.();
     b.timer = null;
-    while (b.blocks < turn.blocks.length) b.sink.delta(`\`\`\`js\n${turn.blocks[b.blocks++] ?? ""}\`\`\`\n`);
+    while (b.blocks < turn.blocks.length) this.push(b, `\`\`\`js\n${turn.blocks[b.blocks++] ?? ""}\`\`\`\n`);
+    const drawing = turn.brief !== null && !turn.drawn;
     while (b.segs < turn.segs.length) {
       const seg = turn.segs[b.segs];
       if (!seg) break;
@@ -373,22 +385,35 @@ export class TalkerTransport implements ModelTransport {
         b.segs++;
         continue;
       }
-      const drawing = turn.brief !== null && !turn.drawn;
-      if ((seg.kind === "ask" || seg.kind === "done") && drawing) return;
-      const wait = b.heldUntil - this.now();
-      if (seg.kind === "say" && turn.brief !== null && wait > 0) {
-        b.timer = this.after(() => {
-          this.pump();
-        }, wait);
+      if ((seg.kind === "ask" || seg.kind === "done") && drawing) {
+        const give = b.lastPush + (this.options.giveUpMs ?? GIVE_UP_MS) - this.now();
+        b.timer = this.after(
+          () => {
+            this.note("drawer:late");
+            turn.drawer?.abort();
+          },
+          Math.max(give, 0),
+        );
         return;
       }
-      b.sink.delta(`${seg.kind === "ask" ? askFixed(seg.text) : seg.text}\n`);
+      if (seg.kind === "say" && drawing) {
+        const now = this.now();
+        const paced = b.blocks > 0 ? b.paceUntil : Infinity;
+        const due = Math.min(paced, b.lastPush + (this.options.keepAliveMs ?? KEEP_ALIVE_MS));
+        if (now < due) {
+          b.timer = this.after(() => {
+            this.pump();
+          }, due - now);
+          return;
+        }
+      }
+      this.push(b, `${seg.kind === "ask" ? askFixed(seg.text) : seg.text}\n`);
       b.segs++;
       if (seg.kind === "say") {
-        b.heldUntil = this.now() + (words(seg.text) / (this.options.wordsPerSecond ?? 2.5)) * 1000;
+        b.paceUntil = this.now() + (words(seg.text) / (this.options.wordsPerSecond ?? 2.5)) * 1000;
       }
     }
-    if (!turn.ended || (turn.brief !== null && !turn.drawn)) return;
+    if (!turn.ended || drawing) return;
     b.done = true;
     this.binding = null;
     this.forget(turn);
