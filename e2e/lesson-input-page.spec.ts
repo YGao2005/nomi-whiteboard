@@ -78,7 +78,7 @@ test("the P key turns the pen on, a loop around a thing asks about it, a plain l
   await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
 });
 
-test("after a typed answer a click on the board takes the focus out of the answer box, so P turns the pen on and types nothing", async ({
+test("after a typed answer the answer box lets go of the focus, so P turns the pen on and types nothing", async ({
   page,
 }) => {
   await page.goto(REPLAY);
@@ -86,8 +86,6 @@ test("after a typed answer a click on the board takes the focus out of the answe
   const box = page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything");
   await box.fill("In front of the database");
   await box.press("Enter");
-  await expect(box).toBeFocused();
-  await page.mouse.click(1000, 120);
   await expect(box).not.toBeFocused();
   await page.keyboard.press("p");
   await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
