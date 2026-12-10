@@ -29,6 +29,20 @@ test("the page shows a start card, then runs a replayed lesson to its first ques
   expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);
 });
 
+test("a tip leaves after 6 seconds and stays away for the quiet time, and Show tips again brings it back at once", async ({
+  page,
+}) => {
+  await page.goto(`${REPLAY}&autostart=1`);
+  const tip = page.locator(".nomi-coach-tip");
+  await expect(tip).toBeVisible({ timeout: 60_000 });
+  await expect(tip).toBeHidden({ timeout: 8_000 });
+  await page.waitForTimeout(1500);
+  await expect(tip).toHaveCount(0);
+  await page.getByRole("button", { name: "Lesson menu" }).click();
+  await page.getByRole("menuitem", { name: "Show tips again" }).click();
+  await expect(tip).toContainText("I'm listening", { timeout: 2_000 });
+});
+
 test("a typed answer becomes a lesson turn: it shows in the transcript and Nomi answers", async ({
   page,
 }) => {

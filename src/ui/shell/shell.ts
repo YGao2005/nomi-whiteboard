@@ -167,6 +167,13 @@ export const createShell = ({
     ...dockEvents,
   });
   dockSlot.append(dock.element);
+  canvas.addEventListener(
+    "pointerdown",
+    () => {
+      dock.composer.input.blur();
+    },
+    true,
+  );
   const syncToggle = () => {
     toggle.hidden = panel.model.isOpen || dock.state().running;
   };
