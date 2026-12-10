@@ -127,7 +127,6 @@ export interface BindOptions {
   listening?: () => boolean;
   karaoke?: boolean;
   onMute?: (on: boolean) => void;
-  onTranscript?: () => void;
   onDraw?: () => void;
   onFocusBoard?: () => void;
 }
@@ -147,7 +146,6 @@ export const bindLessonUi = ({
   listening,
   karaoke = true,
   onMute,
-  onTranscript,
   onDraw,
   onFocusBoard,
 }: BindOptions): Binding => {
@@ -181,9 +179,6 @@ export const bindLessonUi = ({
       muted = on;
       onMute?.(on);
       refresh();
-    },
-    onTranscript: () => {
-      onTranscript?.();
     },
     onDropHeard: () => {
       controller.dropHeard();

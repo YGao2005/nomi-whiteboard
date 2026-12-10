@@ -66,7 +66,6 @@ export interface DockEvents {
   onAnswer: (option: string) => void;
   onHint: () => void;
   onMute: (on: boolean) => void;
-  onTranscript: () => void;
   onDropHeard: () => void;
   onDraw: () => void;
   onDone: () => void;
@@ -261,22 +260,7 @@ export const createLessonDock = ({
     },
     icon("hint", { size: "m", weight: "s" }),
   );
-  const transcript = el(
-    "button",
-    {
-      class: "nomi-icon-button nomi-dock-transcript",
-      attrs: { type: "button", "aria-label": "Transcript" },
-      tip: "Open the transcript",
-      on: {
-        click: () => {
-          tips.see("transcript");
-          events.onTranscript();
-        },
-      },
-    },
-    icon("chat", { size: "m", weight: "s" }),
-  );
-  const keys = el("div", { class: "nomi-dock-keys" }, hint, draw, done, noticeButton, transcript);
+  const keys = el("div", { class: "nomi-dock-keys" }, hint, draw, done, noticeButton);
   const say = el("div", { class: "nomi-dock-say" }, caption, working, hintLine, options, heard, notice);
   const main = el("div", { class: "nomi-dock-main" }, mic, say, keys);
 
@@ -316,13 +300,6 @@ export const createLessonDock = ({
       target: composer.element,
       dismiss: () => {
         tips.see("chat");
-      },
-    },
-    {
-      name: "transcript",
-      target: transcript,
-      dismiss: () => {
-        tips.see("transcript");
       },
     },
     {

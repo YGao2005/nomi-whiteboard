@@ -5,6 +5,8 @@ import { PanelModel, type PanelPolicy } from "./panel/model";
 import { IDLE_DOCK, type DockState } from "./dock/lesson-dock";
 import type { TimelineState } from "./dock/timeline";
 import { TIP_ORDER, createTips, memoryStore, TIP_KEY, type TipName } from "./dock/tips";
+import { createLessonBar } from "./shell/lesson-bar";
+import { createLessonSteps } from "./shell/lesson-steps";
 import { createShell, type ChromeState } from "./shell/shell";
 
 const POLICY: PanelPolicy = { width: 280, keptWidth: 480 };
@@ -110,7 +112,7 @@ const TURNS = [
   ["nomi", "Right. Now watch the execute step."],
 ] as const;
 
-export const shellFixture = (view: "transcript" | "chat"): HTMLElement => {
+export const shellFixture = (): HTMLElement => {
   const canvas = el("div", { class: "fx-canvas" });
   const shell = createShell({
     canvas,
@@ -120,14 +122,12 @@ export const shellFixture = (view: "transcript" | "chat"): HTMLElement => {
     onSend: (text) => {
       const id = `p${(shell.panel.transcript.lines().length + 1).toString()}`;
       shell.panel.transcript.set([...shell.panel.transcript.lines(), { id, who: "person", text }]);
-      shell.panel.chat.set([...shell.panel.chat.turns(), { id, who: "person", text }]);
     },
   });
   const lines = TURNS.map(([who, text], n) => ({ id: `t${n.toString()}`, who, text }));
   shell.panel.transcript.set(lines, "t6");
-  shell.panel.chat.set(lines);
   shell.corner.setPercent(85);
-  shell.panel.open(view);
+  shell.panel.open();
   const root = el("div", { class: "fx-shell" }, shell.element);
   return root;
 };
@@ -337,6 +337,33 @@ export const dockFixture = (
     onBack: () => undefined,
     onSend: () => undefined,
   });
+  if (chrome) {
+    const bar = createLessonBar({
+      onPause: note("pause"),
+      onContinue: note("continue"),
+      onVoice: (on) => {
+        events.push(`voice:${String(on)}`);
+      },
+      onCaptions: (on) => {
+        events.push(`captions:${String(on)}`);
+      },
+      onChat: () => {
+        events.push("chat");
+        shell.panel.toggle();
+      },
+      onEnd: note("end"),
+    });
+    shell.slots.lessonBar.append(bar.element);
+    shell.panel.model.subscribe(() => {
+      bar.set({ chat: shell.panel.model.isOpen });
+    });
+    const steps = createLessonSteps();
+    steps.set({ step: "Practice", stepKey: "practice", skipped: [] });
+    shell.slots.topRight.append(steps.element);
+    shell.setTitle("How CPUs run programs");
+    shell.panel.transcript.set(TURNS.map(([who, text], n) => ({ id: `t${n.toString()}`, who, text })));
+    Object.assign(window, { __lessonBar: bar });
+  }
   shell.setDock({ ...IDLE_DOCK, ...(DOCK_SCENARIOS[scenario] ?? {}) });
   if (timeline !== null) shell.dock.timeline.set(TIMELINE_SCENARIOS[timeline] ?? {});
   return el("div", { class: "fx-shell" }, shell.element);

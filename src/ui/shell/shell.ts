@@ -19,7 +19,7 @@ import {
 } from "../dock/lesson-dock";
 import type { TimelineEvents } from "../dock/timeline";
 import { createTips, memoryStore, type TipStore, type Tips } from "../dock/tips";
-import { createLessonPanel, type LessonPanel, type PanelView } from "./lesson-panel";
+import { createLessonPanel, type LessonPanel } from "./lesson-panel";
 
 export interface ChromeEvents extends Partial<PropertiesEvents> {
   onTool: (id: string) => void;
@@ -33,7 +33,7 @@ export interface ChromeState extends ToolbarState, PropertiesState {
 
 export interface ShellProps extends CornerProps {
   canvas: HTMLElement;
-  onSend: (text: string, view: PanelView) => void;
+  onSend: (text: string) => void;
   onTyping?: (typing: boolean) => void;
   dock?: Partial<DockEvents>;
   timeline?: Partial<TimelineEvents>;
@@ -46,6 +46,7 @@ export interface Shell {
   panel: LessonPanel;
   corner: CornerControls;
   dock: LessonDock;
+  boardMenu: BoardMenu | null;
   tips: Tips;
   setDock: (state: Partial<DockState>) => void;
   setChrome: (state: Partial<ChromeState>) => void;
@@ -56,6 +57,7 @@ export interface Shell {
   slots: {
     top: HTMLElement;
     topRight: HTMLElement;
+    lessonBar: HTMLElement;
     dock: HTMLElement;
     center: HTMLElement;
     right: HTMLElement;
@@ -64,6 +66,7 @@ export interface Shell {
 }
 
 const SIDE = 16;
+const GAP = 8;
 const RAISE = 52;
 
 const browserStore = (): TipStore => {
@@ -112,6 +115,7 @@ export const createShell = ({
   const title = el("span", { class: "nomi-shell-title" });
   const titlebar = chrome ? el("div", { class: "nomi-shell-titlebar" }, title, topRight) : null;
   const dockSlot = el("div", { class: "nomi-shell-dock" });
+  const lessonBar = el("div", { class: "nomi-shell-lessonbar" });
   const center = el("div", { class: "nomi-shell-center" });
   const right = el("div", { class: "nomi-shell-right" });
   const toggle = el(
@@ -147,6 +151,7 @@ export const createShell = ({
     titlebar ? null : topRight,
     menu ? el("div", { class: "nomi-shell-menu" }, menu.element) : null,
     toolbar ? el("div", { class: "nomi-shell-toolbar" }, toolbar.element) : null,
+    lessonBar,
     properties ? el("div", { class: "nomi-shell-properties" }, properties.element) : null,
     toggle,
     bottom,
@@ -157,41 +162,41 @@ export const createShell = ({
   installTooltips();
   const root = el("div", { class: "nomi-shell" });
   if (chrome) root.dataset["chrome"] = "true";
+  const px = (value: number) => `${Math.round(value).toString()}px`;
   const dockBottom = () => {
-    const covered = Number.parseFloat(root.style.getPropertyValue("--nomi-covered")) || 0;
-    const room = root.clientWidth - covered;
+    const room = root.clientWidth;
     const card = Math.min(DOCK_WIDTH, room - 2 * SIDE);
     const raised = (room - card) / 2 < SIDE + corner.element.offsetWidth + SIDE / 2;
     return raised ? SIDE + RAISE : SIDE;
   };
-  const placeDock = () => {
-    root.style.setProperty("--nomi-dock-bottom", `${dockBottom().toString()}px`);
+  const placeChrome = () => {
+    const room = root.clientWidth;
+    root.style.setProperty("--nomi-dock-bottom", px(dockBottom()));
+    const width = toolbar?.element.offsetWidth ?? 0;
+    const after = menu ? SIDE + menu.element.offsetWidth + GAP : SIDE;
+    const before = room - SIDE - lessonBar.offsetWidth - (lessonBar.offsetWidth > 0 ? GAP : 0) - width;
+    root.style.setProperty("--nomi-toolbar-left", px(Math.min(Math.max((room - width) / 2, after), before)));
+    const dockTop = dock.element.hidden ? SIDE : dockBottom() + dock.restHeight() + GAP;
+    root.style.setProperty("--nomi-panel-bottom", px(dockTop));
+    const barBottom = lessonBar.offsetTop + lessonBar.offsetHeight + (titlebar?.offsetHeight ?? 0);
+    root.style.setProperty("--nomi-panel-top", px(barBottom));
   };
-  new ResizeObserver(placeDock).observe(root);
+  new ResizeObserver(placeChrome).observe(root);
+  new ResizeObserver(placeChrome).observe(lessonBar);
   const panel = createLessonPanel({
     drawing: stage,
-    onSend,
-    ...(onTyping ? { onTyping } : {}),
-    onCovered: (width) => {
-      root.style.setProperty("--nomi-covered", `${width.toString()}px`);
-      root.dataset["covered"] = String(width > 0);
-      placeDock();
-    },
+    ...(chrome ? {} : { onSend, ...(onTyping ? { onTyping } : {}) }),
   });
   root.append(panel.element);
-  root.dataset["covered"] = "false";
   const dock = createLessonDock({
     tips,
     timeline,
     onSubmit: (text) => {
-      onSend(text, "chat");
+      onSend(text);
     },
     onAnswer: () => undefined,
     onHint: () => undefined,
     onMute: () => undefined,
-    onTranscript: () => {
-      panel.open("transcript");
-    },
     onDropHeard: () => undefined,
     onDraw: () => undefined,
     onDone: () => undefined,
@@ -212,6 +217,15 @@ export const createShell = ({
     },
     true,
   );
+  const closeOnEscape = (event: KeyboardEvent) => {
+    const target = event.target;
+    const editing =
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+    if (event.key !== "Escape" || editing || !panel.model.isOpen) return;
+    panel.close();
+  };
+  if (chrome) window.addEventListener("keydown", closeOnEscape);
   const syncToggle = () => {
     toggle.hidden = panel.model.isOpen || dock.state().running;
   };
@@ -223,10 +237,13 @@ export const createShell = ({
     panel,
     corner,
     dock,
+    boardMenu: menu,
     tips,
     setDock: (state) => {
+      const shown = !dock.element.hidden;
       dock.set(state);
       syncToggle();
+      if (shown === dock.element.hidden) placeChrome();
     },
     setChrome: (state) => {
       toolbar?.set({
@@ -252,8 +269,9 @@ export const createShell = ({
     dockRoom: () => (dock.element.hidden ? 0 : dockBottom() + dock.restHeight()),
     toolbar,
     properties,
-    slots: { top, topRight, dock: dockSlot, center, right },
+    slots: { top, topRight, lessonBar, dock: dockSlot, center, right },
     destroy: () => {
+      window.removeEventListener("keydown", closeOnEscape);
       panel.destroy();
       dock.destroy();
       toolbar?.destroy();

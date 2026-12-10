@@ -257,7 +257,7 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
   const slides = await page.locator(".slot-label").count();
   await done("slides piled right", slides >= 2, `${String(slides)} slides`);
 
-  await page.getByRole("button", { name: "Transcript" }).click();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
   await page.waitForTimeout(600);
   const lines = await page.locator('.nomi-transcript[data-thread="transcript"] [data-who]').count();
   await done("transcript panel", lines >= 2, `${String(lines)} lines`);
@@ -267,9 +267,8 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
   await page.keyboard.press("m");
   await done("mute M", muted, `mic ${muted ? "Muted" : await dockState()}`);
 
-  await page.getByRole("button", { name: "Lesson menu" }).click();
-  await page.getByRole("menuitem", { name: "End lesson" }).click();
   await page.getByRole("button", { name: "End lesson" }).click();
+  await page.getByRole("button", { name: "End", exact: true }).click();
   const ended = await page
     .waitForFunction(() => document.getElementById("app")?.dataset["app"] === "ended", null, {
       timeout: 20_000,

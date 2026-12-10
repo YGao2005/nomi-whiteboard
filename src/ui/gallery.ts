@@ -159,7 +159,7 @@ if (fixture !== null) {
     dockFixture(dockScenario, params.get("tip"), params.get("timeline"), params.get("chrome") === "1"),
   );
 } else if (shellView === "transcript" || shellView === "chat") {
-  root.append(shellFixture(shellView));
+  root.append(shellFixture());
 } else {
   root.append(el("main", { class: "gallery" }, colors, types, spacing, shadows, icons));
 }
