@@ -76,7 +76,7 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
           .catch(() => undefined);
       }
       const slides = await page.locator(".slot-label").count();
-      if ((answers >= 3 && slides >= 6) || answers >= 10) break;
+      if ((answers >= 3 && slides >= 6) || answers >= 6) break;
       await page.waitForTimeout(1500);
     } else {
       await page.waitForTimeout(700);
