@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nomi.app/schemas/board-canvas/host.v1.schema.json",
+  "title": "Messages between the frame (Swift) and the runtime page",
+  "$defs": {
+    "toPage": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cmd",
+            "id",
+            "slide",
+            "floorPt",
+            "viewPt",
+            "backing",
+            "motion"
+          ],
+          "properties": {
+            "cmd": {
+              "const": "load"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "slide": {
+              "$ref": "slide.v1.schema.json"
+            },
+            "floorPt": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "motion": {
+              "type": "boolean",
+              "description": "false: Reduce motion; things appear whole, 3D stays still"
+            },
+            "viewPt": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "w",
+                "h"
+              ],
+              "properties": {
+                "w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "h": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "description": "the size of the board view in points; the runtime maps its 1280 x 720 board (or the camera view) into it and turns floorPt into board px"
+            },
+            "backing": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "device pixels per point (2 on a Retina display); the canvas resolution"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cmd",
+            "id"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "parts"
+              ]
+            },
+            {
+              "required": [
+                "ink"
+              ]
+            }
+          ],
+          "properties": {
+            "cmd": {
+              "const": "add"
+            },
+            "id": {
+              "type": "integer",
+              "description": "the id of the load that started the slide"
+            },
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "description": "the code of each new part, in order; they follow the parts of the slide, so the first one is the next step"
+            },
+            "ink": {
+              "$ref": "slide.v1.schema.json#/$defs/ink",
+              "description": "the strokes that the learner drew after the last part of the slide; the next show or play draws them"
+            }
+          },
+          "description": "appends parts and strokes to the loaded slide; the board stays as it is, with no blank frame. The page ignores it when the id is not the id of the load of the slide that is loaded now. It has no answer: the report of the next play or show lists the errors of the new parts and the fit of the new strokes"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cmd",
+            "id",
+            "step"
+          ],
+          "properties": {
+            "cmd": {
+              "const": "play"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "step": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "speed": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 8,
+              "default": 1,
+              "description": "the rate of the page clock for this play: the pen, the camera moves and the tag fades of the step run at this multiple, so played comes after the length of the step divided by speed. Leave it out for 1"
+            },
+            "within": {
+              "type": "number",
+              "minimum": 0.25,
+              "maximum": 60,
+              "description": "seconds: the page plays the step at the larger of speed and the length of the step divided by within, so the step ends inside that time and never runs slower than speed. The host does not need the length of the step. Leave it out for no limit"
+            }
+          },
+          "description": "plays a step. The page refuses a speed or a within that is not a number in its range: it draws nothing and answers with a report that has a throw error that names the field and has no things, then played"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cmd",
+            "id",
+            "step"
+          ],
+          "properties": {
+            "cmd": {
+              "const": "show"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "step": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cmd",
+            "id"
+          ],
+          "properties": {
+            "cmd": {
+              "const": "snapshot"
+            },
+            "id": {
+              "type": "integer"
+            }
+          },
+          "description": "asks for a picture of the board as it is now; like play and show, it ends the pen of a running play"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cmd",
+            "id",
+            "dx",
+            "dy"
+          ],
+          "properties": {
+            "cmd": {
+              "const": "orbit"
+            },
+            "id": {
+              "type": "integer",
+              "description": "the id of this message; the report that answers an end or a reset has the same id"
+            },
+            "dx": {
+              "type": "number",
+              "description": "pointer move in view points since the last orbit message; a drag to the right turns the camera to the left about the target"
+            },
+            "dy": {
+              "type": "number",
+              "description": "pointer move in view points; a drag down raises the camera"
+            },
+            "end": {
+              "type": "boolean",
+              "description": "true when the pointer goes up: the runtime plans the labels again and answers with a report with the same id"
+            },
+            "reset": {
+              "type": "boolean",
+              "description": "true: the camera goes home, and the runtime answers with a report with the same id"
+            }
+          },
+          "description": "turns the camera of every 3D thing about its pivot while a drag runs; moves without end or reset get no answer and two moves that wait together are added; a play, show or load turns the camera home"
+        }
+      ]
+    },
+    "toHost": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cmd",
+            "webgl"
+          ],
+          "properties": {
+            "cmd": {
+              "const": "ready"
+            },
+            "webgl": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cmd",
+            "id",
+            "report"
+          ],
+          "properties": {
+            "cmd": {
+              "const": "report"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "report": {
+              "$ref": "report.v1.schema.json",
+              "description": "for play: sent when the things of the step are placed (before the pen ends); for load and show: when the step is drawn"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cmd",
+            "id",
+            "step"
+          ],
+          "properties": {
+            "cmd": {
+              "const": "played"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "step": {
+              "type": "integer",
+              "description": "sent after report, when the pen draw-in of the step ends (at the speed of the play)"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cmd",
+            "id",
+            "png"
+          ],
+          "properties": {
+            "cmd": {
+              "const": "snapshot"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "png": {
+              "type": "string",
+              "minLength": 1,
+              "contentEncoding": "base64",
+              "contentMediaType": "image/png",
+              "description": "the pixels of the board canvas as a PNG, in base64 with no data: prefix; the size is viewPt x backing from load, at most 4096 px a side; made from the canvas content, so it does not depend on what the view shows. A snapshot the runtime cannot make is answered with a report with the same id and the error in errors"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/toPage"
+    },
+    {
+      "$ref": "#/$defs/toHost"
+    }
+  ]
+}

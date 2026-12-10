@@ -1,0 +1,476 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nomi.app/schemas/board-canvas/report.v1.schema.json",
+  "title": "What is on the board after a step",
+  "type": "object",
+  "additionalProperties": false,
+  "x-slide-limits": {
+    "things": 240,
+    "meshes": 370,
+    "canvases": 10
+  },
+  "required": [
+    "v",
+    "step",
+    "size",
+    "view",
+    "views",
+    "ink",
+    "things",
+    "credits",
+    "errors",
+    "checks",
+    "webgl"
+  ],
+  "$defs": {
+    "point": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "box": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "step": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "size": {
+      "type": "object",
+      "required": [
+        "w",
+        "h"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        }
+      }
+    },
+    "view": {
+      "$ref": "#/$defs/box"
+    },
+    "views": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/box"
+      },
+      "description": "the view at the end of each camera move of the step, in order; the last one is view. A step with no camera move has one entry. The runtime reads at most 8 view calls of one step"
+    },
+    "things": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "kind",
+          "step",
+          "box",
+          "labels",
+          "parts"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "kind": {
+            "enum": [
+              "ink",
+              "icon",
+              "image",
+              "3d"
+            ]
+          },
+          "step": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "box": {
+            "$ref": "#/$defs/box",
+            "description": "the thing's box at this step, not when it was born"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text",
+                "at"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "at": {
+                  "$ref": "#/$defs/point"
+                },
+                "box": {
+                  "$ref": "#/$defs/box",
+                  "description": "where the label text was placed"
+                },
+                "leader": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "$ref": "#/$defs/point"
+                  },
+                  "description": "the pointer line from the label text to the thing, when the label is not next to it"
+                }
+              }
+            },
+            "maxItems": 32
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "at"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "at": {
+                  "$ref": "#/$defs/point"
+                },
+                "region": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/point"
+                  },
+                  "minItems": 3,
+                  "maxItems": 32
+                }
+              }
+            },
+            "maxItems": 64
+          },
+          "asset": {
+            "type": "string",
+            "description": "pack@version/item for icon and image things",
+            "maxLength": 120
+          },
+          "lit": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "toward"
+            ],
+            "properties": {
+              "toward": {
+                "$ref": "#/$defs/point"
+              }
+            },
+            "description": "3d spheres: unit board direction of the lit side"
+          },
+          "turnable": {
+            "type": "boolean",
+            "description": "3d things: true when a drag turns the view, false when every view of the thing is fixed. The host sends orbit moves only while a thing in the last report is turnable"
+          }
+        }
+      },
+      "maxItems": 64
+    },
+    "light": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "at"
+          ],
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        }
+      ]
+    },
+    "credits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "pack"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "pack": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+@[0-9]+$"
+          }
+        }
+      },
+      "maxItems": 20
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step",
+          "kind",
+          "message"
+        ],
+        "properties": {
+          "step": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "throw",
+              "unknown-asset",
+              "runaway",
+              "crash",
+              "no-webgl",
+              "blocked",
+              "capped",
+              "skipped"
+            ],
+            "description": "capped: a part went past a limit of the slide and stopped, or the parts past 32 were refused, and the message names the limit; the earlier things stay. skipped: the part was not run, because 2 earlier stops in one command ended the run of the later parts"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "near": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "maxItems": 5
+          }
+        }
+      },
+      "maxItems": 20
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "ok"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "step": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "webgl": {
+      "type": "boolean"
+    },
+    "capped": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "asset",
+          "bytes",
+          "credits",
+          "detail",
+          "errors",
+          "message",
+          "name",
+          "near",
+          "parts",
+          "region",
+          "text",
+          "things"
+        ]
+      },
+      "description": "present when the runtime cut the report to keep it small, and names what it cut: a list over its maxItems, a string over its maxLength, or bytes: things dropped from the end so that the JSON stays under 262144 characters. Part code cannot make a report larger"
+    },
+    "ink": {
+      "type": "array",
+      "description": "the strokes of the learner shown after this step (before <= step + 1), as the runtime fitted them",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "before",
+          "kind",
+          "closed",
+          "box",
+          "start",
+          "end",
+          "centre",
+          "len",
+          "fit",
+          "pts"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "enum": [
+              "dot",
+              "line",
+              "curve",
+              "polyline",
+              "circle",
+              "ellipse",
+              "triangle",
+              "rect",
+              "quad",
+              "polygon",
+              "loop"
+            ]
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "box": {
+            "$ref": "#/$defs/box"
+          },
+          "start": {
+            "$ref": "#/$defs/point"
+          },
+          "end": {
+            "$ref": "#/$defs/point"
+          },
+          "centre": {
+            "$ref": "#/$defs/point",
+            "description": "the middle of the shape of a closed stroke; the middle of the box of an open one"
+          },
+          "len": {
+            "type": "number"
+          },
+          "fit": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "the numbers of the fitted shape; angles are radians in board units (y down)",
+            "properties": {
+              "a": {
+                "$ref": "#/$defs/point"
+              },
+              "b": {
+                "$ref": "#/$defs/point"
+              },
+              "angle": {
+                "type": "number"
+              },
+              "length": {
+                "type": "number"
+              },
+              "chord": {
+                "type": "number"
+              },
+              "sag": {
+                "type": "number",
+                "description": "curve: the farthest distance from the chord, positive when the stroke bulges to the right of the drawing direction"
+              },
+              "c": {
+                "$ref": "#/$defs/point"
+              },
+              "r": {
+                "type": "number"
+              },
+              "rx": {
+                "type": "number"
+              },
+              "ry": {
+                "type": "number"
+              },
+              "area": {
+                "type": "number"
+              },
+              "corners": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 2
+              }
+            }
+          },
+          "pts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/point"
+            },
+            "minItems": 1,
+            "maxItems": 14,
+            "description": "the stroke as a simple line, at most 14 points"
+          }
+        }
+      },
+      "maxItems": 64
+    }
+  }
+}

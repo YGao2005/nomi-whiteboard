@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nomi.app/schemas/board-canvas/slide.v1.schema.json",
+  "title": "What a lesson keeps for one slide, so it draws the same later",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "parts",
+    "packs",
+    "seed"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "maxItems": 32,
+      "description": "the code of each part, in order; the first one starts with slide(...). A slide holds at most 32 parts: the runtime refuses the parts past it, from a load or an add, and the report has a capped error"
+    },
+    "packs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+@[0-9]+$"
+      },
+      "uniqueItems": true
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "before": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "the code of the earlier slides of the same turn, in order. Its top-level code runs first with slide, part, thing, remove and view ignored, so the parts can use its names. A part that fails in it is left out"
+    },
+    "ink": {
+      "$ref": "#/$defs/ink"
+    }
+  },
+  "$defs": {
+    "ink": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/stroke"
+      },
+      "description": "the strokes of the learner on this slide, in the order they were drawn; a stroke is final when it is here"
+    },
+    "stroke": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "before",
+        "pts"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "before": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "the number of parts the slide had when the learner drew the stroke, so it came after step before-1; the board after step j shows it when before <= j + 1, and the code of step j sees it when before <= j"
+        },
+        "pts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2000,
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -100000,
+              "maximum": 100000
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "[x, y] in board units, in the order the pen moved"
+        }
+      }
+    }
+  }
+}

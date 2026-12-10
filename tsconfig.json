@@ -14,8 +14,9 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "e2e", "scripts", "vite.config.ts", "playwright.config.ts", "eslint.config.js"],
+  "include": ["src", "e2e", "scripts", "vite", "vite.config.ts", "playwright.config.ts", "eslint.config.js"],
   "exclude": ["vendor", "packages/*/pkg", "node_modules"]
 }

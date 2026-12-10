@@ -1,0 +1,4 @@
+{
+  "page": "default-src 'none'; script-src {origin}; worker-src {origin}; connect-src {origin}; style-src {origin} 'unsafe-inline'; img-src {origin} data:; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'",
+  "worker": "default-src 'none'; script-src {origin} 'unsafe-eval'; connect-src {origin}; img-src {origin} data:; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'"
+}

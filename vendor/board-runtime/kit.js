@@ -1,0 +1,160 @@
+Board.kit = (() => {
+  const { run, math, tags, assets, scene3d, caps, ink } = Board;
+  const ICON_SIDE = { s: 32, m: 56, l: 96 };
+  const TAG_PAD = 40;
+  const STROKE_WIDTH = 8.33;
+
+  const newRecord = () => ({ assets: new Map(), icons: 0, images: 0, labels: [], parts: [], misses: [], view3d: null, views: [], cutTags: 0, noWebgl: false });
+
+  const mapper = (g) => {
+    const m = g.getTransform();
+    return (x, y) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
+  };
+  const asBox = (target) => (Array.isArray(target) ? { x: target[0], y: target[1], w: 0, h: 0 } : { x: target.x, y: target.y, w: target.w || 0, h: target.h || 0 });
+  const pad = (b, n) => ({ x: b.x - n, y: b.y - n, w: b.w + 2 * n, h: b.h + 2 * n });
+
+  const tag = (g, text, target, opts) => {
+    run.call = run.calls++;
+    if (run.call >= caps.LIMIT.labels) {
+      if (run.mode === "record") run.rec.cutTags++;
+      return;
+    }
+    const a = asBox(target);
+    if (run.mode === "record") {
+      if (!(opts && opts.hide)) run.rec.labels.push({ text: String(text), at: mapper(g)(a.x + a.w / 2, a.y + a.h / 2) });
+      return;
+    }
+    if (run.mode === "measure") {
+      if (run.measure && !(opts && opts.hide)) run.measure.push(pad(a, TAG_PAD));
+      return;
+    }
+    if (run.mode !== "live" || run.quiet || (opts && opts.hide)) return;
+    if (opts && opts.size) Board.pen.noteTag(opts.size);
+    const flagged = { ...opts, persist: run.persist };
+    if (run.home) return tags.tag(g, text, target, flagged);
+    if (run.panning) return;
+    const { cam } = run, z = cam.z;
+    const x = (a.x - cam.cx) * z + 640, y = (a.y - cam.cy) * z + 366, w = a.w * z, h = a.h * z;
+    if (x + w / 2 < 0 || x + w / 2 > 1280 || y + h / 2 < 90 || y + h / 2 > 656) return;
+    tags.tag(g, text, { x, y, w, h }, { ...flagged, size: (opts && opts.size || 20) * Math.min(1, z) });
+  };
+
+  const poly = (g, pts) => {
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    pts.slice(1).forEach((p) => g.lineTo(p[0], p[1]));
+    g.closePath();
+  };
+  const head = (g, x, y, ang, s) => {
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x - s * Math.cos(ang - 0.45), y - s * Math.sin(ang - 0.45));
+    g.lineTo(x - s * Math.cos(ang + 0.45), y - s * Math.sin(ang + 0.45));
+    g.closePath();
+    g.fill();
+  };
+
+  const miss = (found) => {
+    if (run.mode === "record") { run.rec.misses.push(found.miss); return; }
+    throw new assets.AssetError(found.miss.message);
+  };
+
+  const icon = (g, words, cx, cy, size = "m", color = "#1d2330") => {
+    const side = ICON_SIDE[size] || Number(size) || ICON_SIDE.m;
+    const box = { x: cx - side / 2, y: cy - side / 2, w: side, h: side };
+    const found = assets.find("icon", words);
+    if (found.miss) { miss(found); return box; }
+    if (g == null) return box;
+    if (run.mode === "record") {
+      run.rec.assets.set(found.item.id, found.item);
+      run.rec.icons++;
+      return box;
+    }
+    const data = assets.file(found.item);
+    const s = side / data.box[2];
+    const m = new DOMMatrix().translate(box.x, box.y).scale(s).translate(-data.box[0], -data.box[1]);
+    const filled = data.style !== "stroke";
+    const rule = data.style === "evenodd" ? "evenodd" : "nonzero";
+    g.save();
+    g.strokeStyle = color;
+    g.fillStyle = color;
+    g.lineWidth = STROKE_WIDTH * s;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    for (const { path, length } of data.paths) {
+      const placed = new Path2D();
+      placed.addPath(path, m);
+      if (filled) { if (g.fillShape) g.fillShape(placed, rule); else g.fill(placed, rule); }
+      else if (g.strokeShape) g.strokeShape(placed, length * s);
+      else g.stroke(placed);
+    }
+    g.restore();
+    return box;
+  };
+
+  const image = (g, name, cx, cy, h) => {
+    const found = assets.find("image", name);
+    if (found.miss) {
+      miss(found);
+      return { x: cx, y: cy, w: 0, h: 0, at: () => [cx, cy] };
+    }
+    const item = found.item, parts = item.parts || [];
+    const w = h * (item.aspect || 1), x0 = cx - w / 2, y0 = cy - h / 2;
+    const placed = {
+      x: x0, y: y0, w, h,
+      at: (part) => {
+        const p = parts.find((q) => q.name === part);
+        if (!p) throw new Error(`"${name}" has no part "${part}"; parts: ${parts.map((q) => q.name).join(", ")}`);
+        return [x0 + p.at[0] * w, y0 + p.at[1] * h];
+      },
+    };
+    if (g == null) return placed;
+    if (run.mode === "record") {
+      const to = mapper(g);
+      run.rec.assets.set(item.id, item);
+      run.rec.images++;
+      for (const p of parts) run.rec.parts.push({ name: p.name, at: to(x0 + p.at[0] * w, y0 + p.at[1] * h), region: p.region.map(([u, v]) => to(x0 + u * w, y0 + v * h)) });
+    } else {
+      g.drawImage(assets.file(item), x0, y0, w, h);
+    }
+    return placed;
+  };
+
+  const beating = (f) => (...args) => {
+    Board.beat();
+    return f(...args);
+  };
+
+  let seen = { list: null, step: -1, count: -1, api: null };
+  const inkAt = () => {
+    const list = run.strokes;
+    if (seen.list !== list || seen.step !== run.step || seen.count !== list.length) seen = { list, step: run.step, count: list.length, api: ink.apiOf(list.filter((b) => b.before <= run.step)) };
+    return seen.api;
+  };
+
+  const K = Object.freeze({
+    clamp: beating(math.clamp),
+    ease: beating(math.ease),
+    lerp: beating(math.lerp),
+    seg: beating(math.seg),
+    tag: beating(tag),
+    poly: beating(poly),
+    head: beating(head),
+    icon: beating(icon),
+    image: beating(image),
+    ball: beating(scene3d.made.ball),
+    rod: beating(scene3d.made.rod),
+    path: beating(scene3d.made.path),
+    arrow: beating(scene3d.made.arrow),
+    box: beating(scene3d.made.box),
+    group: beating(scene3d.made.group),
+    fly: beating(scene3d.fly),
+    view3d: beating((g, camera, box, opts) => scene3d.view3d(g, camera, box, opts)),
+    get ink() { return inkAt(); },
+    get scene() { return scene3d.scene; },
+    get light() { return scene3d.light; },
+    get ambient() { return scene3d.ambient; },
+  });
+
+  return { K, newRecord };
+})();

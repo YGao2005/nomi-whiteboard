@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nomi.app/schemas/board-canvas/pack.v1.schema.json",
+  "title": "packs/<id>@<version>/pack.json: a pack whose items passed the blind checks",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "id",
+    "version",
+    "title",
+    "licence",
+    "source",
+    "credit",
+    "topics",
+    "items"
+  ],
+  "$defs": {
+    "frac": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "minItems": 2,
+      "maxItems": 2
+    }
+  },
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "licence": {
+      "enum": [
+        "CC0-1.0",
+        "CC-BY-4.0",
+        "MIT"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "url"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      }
+    },
+    "credit": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "the slide-corner line; null when the licence needs none"
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "a lesson loads the pack when all words of one topic are in its titles; empty: no lesson loads the pack"
+    },
+    "prompt": {
+      "type": "string",
+      "description": "the page the tutor sees when this pack is loaded"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "kind",
+          "file",
+          "meaning",
+          "check"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "kind": {
+            "enum": [
+              "icon",
+              "image"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "description": "path in the pack folder, read from here, never built from the name: an icon is JSON {d: [svg path], box: [0,0,100,100], style: \"fill\" | \"evenodd\" | \"stroke\"} (fill: fill with the nonzero rule; evenodd: fill with the evenodd rule; stroke: round caps and joins, width 8.33 of 100); an image is WebP"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "meaning": {
+            "type": "string"
+          },
+          "aspect": {
+            "type": "number",
+            "description": "image width / height"
+          },
+          "credit": {
+            "type": "string",
+            "description": "overrides the pack credit for this item"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "at",
+                "region"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "at": {
+                  "$ref": "#/$defs/frac"
+                },
+                "region": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/frac"
+                  },
+                  "minItems": 3
+                }
+              }
+            }
+          },
+          "check": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "by",
+              "named"
+            ],
+            "properties": {
+              "by": {
+                "type": "string"
+              },
+              "named": {
+                "type": "string"
+              },
+              "person": {
+                "type": "boolean",
+                "description": "a person looked at this picture once before it shipped"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

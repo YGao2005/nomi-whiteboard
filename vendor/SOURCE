@@ -1,0 +1,6 @@
+Copied one time from the Nomi repository, main at df57cc488.
+Last commit that touched the copied paths: 3a85a605ca1fa50a40d599ca2b85cd195bedb0a9
+
+vendor/board-runtime/  from apps/board-runtime/ (without test/)
+vendor/packs/          from packs/ (anatomy@2, health-icons@3, tabler@2)
+vendor/schemas/        from schemas/board-canvas/ (the contract files)
