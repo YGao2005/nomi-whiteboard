@@ -40,7 +40,15 @@ test("typing a question while the tutor works gets a reply, with no provider err
     window.fetch = async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (!url.includes("/ai/chat")) return original(input, init);
-      const row = { startedAt: Date.now(), status: 0, firstByteAt: 0, endedAt: 0, error: false, cut: false, bytes: 0 };
+      const row = {
+        startedAt: Date.now(),
+        status: 0,
+        firstByteAt: 0,
+        endedAt: 0,
+        error: false,
+        cut: false,
+        bytes: 0,
+      };
       rows.push(row);
       const response = await original(input, init);
       row.status = response.status;
@@ -67,16 +75,25 @@ test("typing a question while the tutor works gets a reply, with no provider err
   const rowsNow = () => page.evaluate(() => (window as unknown as { __rows: Row[] }).__rows.slice());
   const query = "voice=none&topic=How%20do%20supply%20and%20demand%20set%20a%20price%3F";
   await learner.start(hostedBase ? `${hostedBase}/lesson.html?${query}` : `lesson.html?${query}`);
-  const results: { question: string; typedAt: number; replyStartMs: number | null; replyEndMs: number | null }[] = [];
+  const results: {
+    question: string;
+    typedAt: number;
+    replyStartMs: number | null;
+    replyEndMs: number | null;
+  }[] = [];
   for (const question of interrupts) {
-    await expect.poll(async () => (await learner.state()).caption.length, { timeout: 90_000 }).toBeGreaterThan(0);
+    await expect
+      .poll(async () => (await learner.state()).caption.length, { timeout: 90_000 })
+      .toBeGreaterThan(0);
     const before = (await rowsNow()).length;
     await page.waitForTimeout(1500);
     const typedAt = Date.now();
     await learner.type(question);
     let reply: Row | undefined;
     await expect
-      .poll(async () => (reply = (await rowsNow())[before]) !== undefined && reply.endedAt > 0, { timeout: 90_000 })
+      .poll(async () => (reply = (await rowsNow())[before]) !== undefined && reply.endedAt > 0, {
+        timeout: 90_000,
+      })
       .toBe(true);
     const all = await rowsNow();
     const next = all.slice(before).find((row) => row.startedAt >= typedAt - 50) ?? all[before];
@@ -96,7 +113,14 @@ test("typing a question while the tutor works gets a reply, with no provider err
     join(out, `${label}.json`),
     JSON.stringify(
       {
-        calls: rows.map((r) => ({ status: r.status, error: r.error, cut: r.cut, firstByteMs: r.firstByteAt ? r.firstByteAt - r.startedAt : null, totalMs: r.endedAt ? r.endedAt - r.startedAt : null, bytes: r.bytes })),
+        calls: rows.map((r) => ({
+          status: r.status,
+          error: r.error,
+          cut: r.cut,
+          firstByteMs: r.firstByteAt ? r.firstByteAt - r.startedAt : null,
+          totalMs: r.endedAt ? r.endedAt - r.startedAt : null,
+          bytes: r.bytes,
+        })),
         results,
         failed: failed.length,
         bodyText: (await page.locator("body").innerText()).includes("could not answer"),
