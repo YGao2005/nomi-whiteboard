@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { Learner, browserArgs } from "./learner";
@@ -26,16 +26,49 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
   await page.addInitScript((value) => {
     sessionStorage.setItem("nomi.invite", value);
   }, code);
-  const rec = record(page, info, process.env["S6_ROUND"] ?? "live");
+  mkdirSync(info.outputDir, { recursive: true });
+  const round = process.env["S6_ROUND"] ?? "live";
+  const roundDir = join("/Users/yang/Nomi/local/design/demo/overnight/browser-shots", round);
+  const rec = record(page, info, round);
+  mkdirSync(roundDir, { recursive: true });
+  const repliesFile = join(roundDir, "live-replies.jsonl");
+  page.on("response", (response) => {
+    if (!response.url().includes("/ai/chat")) return;
+    void response
+      .text()
+      .then((body) => {
+        const text = body
+          .split("\n")
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => {
+            try {
+              const event = JSON.parse(line.slice(5)) as { delta?: { text?: string } };
+              return event.delta?.text ?? "";
+            } catch {
+              return "";
+            }
+          })
+          .join("");
+        appendFileSync(repliesFile, `${JSON.stringify({ status: response.status(), text })}\n`);
+      })
+      .catch(() => undefined);
+  });
   const learner = new Learner(page);
   const t0 = Date.now();
   const marks: Record<string, number> = {};
   const query = `voice=none&topic=${encodeURIComponent(topic)}`;
   const url = hostedBase ? `${hostedBase}/lesson.html?${query}` : `lesson.html?${query}`;
   await learner.start(url);
-  await page.waitForFunction(() => document.querySelectorAll(".slot-label").length > 0, null, {
-    timeout: 90_000,
-  });
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll(".slot-label").length > 0 ||
+      /used up|daily limit|not available|could not answer/i.test(document.body.innerText),
+    null,
+    { timeout: 90_000 },
+  );
+  expect(await page.locator("body").innerText()).not.toMatch(
+    /used up|daily limit|not available|could not answer/i,
+  );
   marks["firstSlideMs"] = Date.now() - t0;
   await rec.shot("first-slide");
 
@@ -76,7 +109,7 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
           .catch(() => undefined);
       }
       const slides = await page.locator(".slot-label").count();
-      if ((answers >= 3 && slides >= 6) || answers >= 10) break;
+      if ((answers >= 3 && slides >= 6) || answers >= 6) break;
       await page.waitForTimeout(1500);
     } else {
       await page.waitForTimeout(700);

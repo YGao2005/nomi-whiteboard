@@ -10,6 +10,7 @@ type Until = "report" | "played" | "snapshot";
 
 interface Waiter {
   until: Until;
+  onReport?: () => void;
   report: Report | null;
   settle: (message: ToHost, report: Report | null) => void;
 }
@@ -101,8 +102,12 @@ export class BoardHost {
     return reportOf(answer.report, "show");
   }
 
-  async play(step: number, options: { speed?: number; within?: number } = {}): Promise<Played> {
-    const answer = await this.send({ cmd: "play", id: this.nextId(), step, ...options }, "played");
+  async play(
+    step: number,
+    options: { speed?: number; within?: number; onPlaced?: () => void } = {},
+  ): Promise<Played> {
+    const { onPlaced, ...pen } = options;
+    const answer = await this.send({ cmd: "play", id: this.nextId(), step, ...pen }, "played", onPlaced);
     return { report: reportOf(answer.report, "play"), step };
   }
 
@@ -124,6 +129,7 @@ export class BoardHost {
   private send(
     message: ToPage & { id: number },
     until: Until,
+    onReport?: () => void,
   ): Promise<{ report: Report | null; png: string }> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -132,6 +138,7 @@ export class BoardHost {
       }, COMMAND_TIMEOUT_MS);
       this.waiters.set(message.id, {
         until,
+        ...(onReport ? { onReport } : {}),
         report: null,
         settle: (done, report) => {
           clearTimeout(timer);
@@ -155,6 +162,7 @@ export class BoardHost {
     if (!waiter) return;
     if (message.cmd === "report") {
       waiter.report = message.report;
+      waiter.onReport?.();
       if (waiter.until === "report") waiter.settle(message, message.report);
       return;
     }

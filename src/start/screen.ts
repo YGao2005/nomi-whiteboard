@@ -127,8 +127,13 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
     ),
   };
 
+  const remembered = session.getItem(MODE_KEY);
   let mode: Mode =
-    session.getItem(MODE_KEY) === "invite" || (!hasKeys(saved) && code.value !== "") ? "invite" : "keys";
+    remembered === "keys" || remembered === "invite"
+      ? remembered
+      : hasKeys(saved) && code.value === ""
+        ? "keys"
+        : "invite";
   const showMode = (next: Mode): void => {
     mode = next;
     session.setItem(MODE_KEY, next);

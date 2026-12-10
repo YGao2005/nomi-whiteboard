@@ -93,6 +93,7 @@ export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true):
     notice,
     status: statusOf(ui.lane, flags, ui.listening),
     hears: flags.hears,
+    muted: flags.muted,
     low: ui.low,
   };
 };
