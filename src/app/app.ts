@@ -186,6 +186,19 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     notice.hidden = text === "";
   };
 
+  const toast = el("span", { class: "nomi-pill nomi-app-toast", attrs: { role: "status" } });
+  toast.hidden = true;
+  shell.slots.top.append(toast);
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  const tell = (text: string) => {
+    toast.textContent = text;
+    toast.hidden = text === "";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.hidden = true;
+    }, 10_000);
+  };
+
   const input = el("input", {
     class: "nomi-app-topic nomi-body",
     attrs: { type: "text", "aria-label": "Topic", value: topic, placeholder: "What do you want to learn?" },
@@ -256,7 +269,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         mark("call-ended", reason);
         if (reason !== "leave" && !ended) {
           fallback?.fallBack();
-          say("The video call ended. The lesson goes on with voice only.");
+          tell("The video call ended. The lesson goes on with voice only.");
         }
       },
     });
@@ -283,7 +296,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     } catch (error) {
       const described = describeStartError(error);
       mark("call-failed", described.code);
-      say(`${described.message} The lesson goes on with voice only.`);
+      tell(`${described.message} The lesson goes on with voice only.`);
       switcher.fallBack();
       call = null;
       tavusSpeaker = null;
@@ -372,7 +385,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         },
         onFatal: (error) => {
           mark("fatal", error.message);
-          say("Something went wrong. Try again in a moment.");
+          tell("Something went wrong. Try again in a moment.");
         },
       });
       controller = wired;

@@ -124,3 +124,13 @@ test("the board draws in step, the slide clears the dock, and the next slide pil
   expect(labels[1]).toBeGreaterThan(labels[0] ?? 0);
   expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);
 });
+
+declare global {
+  interface Window {
+    __app: {
+      call: { phase: string } | null;
+      marks: () => { name: string }[];
+      controller: { state: { questionOpen: boolean; lane: string } };
+    };
+  }
+}

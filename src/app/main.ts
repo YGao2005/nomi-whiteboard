@@ -1,4 +1,5 @@
 import type { Fixtures } from "../lesson/types";
+import type { DailyFactory } from "../tavus/daily";
 import { mountLesson, type VoiceMode } from "./app";
 
 const GATEWAY = "https://asyacbakrmlfqchykyki.supabase.co/functions/v1/demo";
@@ -46,6 +47,9 @@ const app = mountLesson({
   tavus: {
     capSeconds: Number(params.get("cap") ?? "140"),
     video: params.get("video") !== "0",
+    ...((window as { __tavusDaily?: DailyFactory }).__tavusDaily
+      ? { daily: (window as unknown as { __tavusDaily: DailyFactory }).__tavusDaily }
+      : {}),
   },
 });
 Object.assign(window, { __app: app });
