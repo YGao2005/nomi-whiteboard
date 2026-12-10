@@ -14,7 +14,7 @@ const hash = new URLSearchParams(location.hash.slice(1));
 const initialCode = hash.get("code") ?? undefined;
 if (hash.has("code")) history.replaceState(null, "", location.pathname + location.search);
 
-const next = params.get("next") ?? "/lesson.html";
+const next = params.get("next") ?? "lesson.html";
 
 mountStart(app, {
   initialCode,
