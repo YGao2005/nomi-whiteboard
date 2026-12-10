@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readFileSync, statSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,5 +82,14 @@ export const vendorServe = (): Plugin => ({
       filter: (source) => !hidden.has(source.slice(runtimeDir.length + 1)),
     });
     cpSync(packsDir, join(out, "pack"), { recursive: true });
+    const pagePolicy = policy().page.replaceAll("{origin}", "'self'");
+    const boardPage = join(out, "board", "index.html");
+    writeFileSync(
+      boardPage,
+      readFileSync(boardPage, "utf8").replace(
+        "<title>",
+        `<meta http-equiv="Content-Security-Policy" content="${pagePolicy}">\n<title>`,
+      ),
+    );
   },
 });

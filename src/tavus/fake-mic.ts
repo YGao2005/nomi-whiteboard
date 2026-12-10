@@ -17,7 +17,9 @@ export const createFakeMic = (note: (name: string, detail?: string) => void): Fa
       await ctx.resume();
       let buffer = buffers.get(file);
       if (!buffer) {
-        buffer = await ctx.decodeAudioData(await (await fetch(`/${file}`)).arrayBuffer());
+        buffer = await ctx.decodeAudioData(
+          await (await fetch(`${import.meta.env.BASE_URL}${file}`)).arrayBuffer(),
+        );
         buffers.set(file, buffer);
       }
       const source = ctx.createBufferSource();
