@@ -600,3 +600,7 @@
 .nomi-shell-top-right > * {
   pointer-events: auto;
 }
+
+.nomi-pill[hidden] {
+  display: none;
+}

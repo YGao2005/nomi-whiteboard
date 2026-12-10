@@ -52,12 +52,8 @@ test("the lesson menu pauses, and ends the lesson after a confirm", async ({ pag
   await page.goto(`${REPLAY}&autostart=1`);
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
   await page.getByRole("button", { name: "Lesson menu" }).click();
-  await expect(page.getByRole("menuitem")).toContainText([
-    "Pause",
-    "Stop speaking",
-    "Show tips again",
-    "End lesson",
-  ]);
+  const items = await page.getByRole("menuitem").allTextContents();
+  for (const name of ["Pause", "Speak aloud", "Show tips again", "End lesson"]) expect(items).toContain(name);
   await page.getByRole("menuitem", { name: "End lesson" }).click();
   await expect(page.getByRole("alertdialog", { name: "End this lesson?" })).toBeVisible();
   await page.getByRole("button", { name: "Keep going" }).click();
@@ -179,4 +175,30 @@ test("a hand-off with own keys says that this page needs an invite for now", asy
   await page.goto("/lesson.html?voice=none");
   await expect(page.locator(".nomi-app-notice")).toContainText("own keys");
   await expect(page.getByRole("button", { name: "Start lesson" })).toBeDisabled();
+});
+
+test("model failures are told in plain words", async () => {
+  const { describeModelFailure } = await import("../src/app/failure");
+  expect(describeModelFailure("HTTP 401: unauthorized", false)).toContain("invite code is not valid");
+  expect(describeModelFailure("HTTP 429: rate_limited", true)).toContain("daily limit");
+  expect(describeModelFailure("HTTP 502: provider_error", false)).toContain("not available");
+  expect(describeModelFailure("HTTP 403: demo_off", false)).toContain("switched off");
+  expect(describeModelFailure("Failed to fetch", false)).toContain("network");
+});
+
+test("a gateway failure shows a plain-words toast and the page does not break", async ({ page }) => {
+  await page.route("https://gw.test/demo/**", async (route) => {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    return route.fulfill({
+      status: 502,
+      headers: cors,
+      contentType: "application/json",
+      body: '{"error":"provider_error"}',
+    });
+  });
+  await page.goto(
+    "/lesson.html?gw=https%3A%2F%2Fgw.test%2Fdemo&voice=none&autostart=1#code=test-code-0000000000",
+  );
+  await expect(page.locator(".nomi-app-toast")).toContainText("not available right now", { timeout: 60_000 });
 });

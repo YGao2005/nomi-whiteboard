@@ -26,6 +26,7 @@ import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/doc
 import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
 import { createShell, type Shell } from "../ui/shell/shell";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
+import { tapFailures } from "./failure";
 import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
@@ -171,7 +172,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const covered =
       Number.parseFloat(getComputedStyle(shell.element).getPropertyValue("--nomi-covered")) || 0;
     return {
-      top: 64,
+      top: 56,
       right: covered,
       bottom: dock ? Math.max(stage.bottom - dock.top + 12, 0) : 0,
       left: 0,
@@ -239,7 +240,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     relay?.dispose();
     menu?.destroy();
     ears?.stop();
+    shell.setDock({ running: false });
+    menu?.element.remove();
     card.querySelector("h1")?.replaceChildren("Lesson ended");
+    card.querySelector(".nomi-app-lede")?.replaceChildren("Thanks for learning with Nomi.");
     input.hidden = true;
     begin.textContent = "Start another lesson";
     begin.disabled = false;
@@ -370,11 +374,15 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       await canvas.ready();
       const prompt = options.prompt ?? (options.replay ? undefined : await loadPromptAssets());
       const clock = options.clock ?? new RealClock();
-      const transport =
+      const base =
         options.transport ??
         (options.replay
           ? new ReplayTransport({ fixtures: options.replay, clock })
           : new GatewayTransport({ url: gateway, code }));
+      const transport = tapFailures(base, (text, detail) => {
+        mark("model-failed", detail.slice(0, 80));
+        tell(text);
+      });
       say(options.voice === "tavus" ? "Starting the video call..." : "Starting the lesson...");
       await speakerFor();
       const wired = new LessonController({
@@ -437,8 +445,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       });
       shell.slots.topRight.append(menu.element);
       wired.subscribe(syncPanel);
-      if (speaker) wired.choose("voice");
-      else wired.choose("quiet");
       cover.hidden = true;
       root.dataset["app"] = "running";
       mark("lesson:start", input.value.trim() || topic);
@@ -448,6 +454,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         conceptual: true,
         learner: { background: [input.value.trim() || topic] },
       });
+      if (!speaker) wired.choose("quiet");
       syncPanel();
     } catch (error) {
       begun = false;

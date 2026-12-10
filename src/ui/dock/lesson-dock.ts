@@ -258,6 +258,7 @@ export const createLessonDock = ({
     timelineSlot,
   );
 
+  element.hidden = true;
   const layer = createTipLayer([
     {
       name: "listening",

@@ -38,13 +38,20 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   private shown: string | null = null;
   private mounted = false;
   private rings = new Set<HTMLElement>();
+  private revealTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly viewport: Viewport,
     private readonly host: BoardHost,
   ) {
     this.frame = host.element;
-    Object.assign(this.frame.style, { position: "absolute", top: "0", left: "0", pointerEvents: "none" });
+    Object.assign(this.frame.style, {
+      position: "absolute",
+      top: "0",
+      left: "0",
+      pointerEvents: "none",
+      visibility: "hidden",
+    });
     viewport.panOnDrag = true;
     viewport.element.dataset["drag"] = "pan";
     viewport.element.classList.add("nomi-grid");
@@ -170,6 +177,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     const id = options.id ?? `slide-${(this.slots.size + 1).toString()}`;
     if (!this.slots.has(id)) this.placeSlide(id, this.slots.size + 1, "");
     await this.keepPicture();
+    this.cover();
     const slot = this.slots.get(id);
     if (slot) {
       this.frame.style.left = `${(slot.index * SLOT_W).toString()}px`;
@@ -179,16 +187,32 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     return this.host.load(slide, options.motion === undefined ? {} : { motion: options.motion });
   }
 
+  private cover(): void {
+    this.frame.style.visibility = "hidden";
+    clearTimeout(this.revealTimer);
+    this.revealTimer = setTimeout(() => {
+      this.reveal();
+    }, 2500);
+  }
+
+  private reveal(): void {
+    clearTimeout(this.revealTimer);
+    this.frame.style.visibility = "visible";
+  }
+
   add(parts: string[]): void {
     this.host.add(parts);
   }
 
   play(step: number, options: { speed?: number; within?: number } = {}): Promise<Played> {
+    this.reveal();
     return this.host.play(step, options);
   }
 
-  show(step: number): Promise<Report> {
-    return this.host.show(step);
+  async show(step: number): Promise<Report> {
+    const report = await this.host.show(step);
+    this.reveal();
+    return report;
   }
 
   zoomBy(move: ZoomMove): void {
@@ -196,7 +220,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     const x = rect.width / 2;
     const y = rect.height / 2;
     if (move === "fit" || move === "selection") {
-      this.viewport.flyTo(this.camera(this.everything(move === "selection"), 48));
+      this.viewport.flyTo(this.camera(this.everything(move === "selection"), 24));
     } else if (move === "actual") {
       this.viewport.zoomAt(1 / this.viewport.view.zoom, x, y);
     } else {
@@ -232,7 +256,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   private flyTo(box: Area): void {
-    this.viewport.flyTo(this.camera(box, 48));
+    this.viewport.flyTo(this.camera(box, 24));
   }
 
   private camera(box: Area, margin: number): Camera {
