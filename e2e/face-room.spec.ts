@@ -32,7 +32,9 @@ test("the face tile never covers the slide: the camera refits when the face goes
 }) => {
   await open(page);
   await page.evaluate(() => {
-    document.querySelector<HTMLElement>(".nomi-face")?.setAttribute("data-state", "live");
+    const { face } = (window as unknown as { __app: { face: { element: HTMLElement } } }).__app;
+    document.querySelector(".nomi-shell-face")?.append(face.element);
+    face.element.setAttribute("data-state", "live");
   });
   await expect.poll(() => overlap(page)).toBe(0);
   const camera = () =>

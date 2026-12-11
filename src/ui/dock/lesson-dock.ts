@@ -13,6 +13,7 @@ export interface DockNotice {
   button: string | null;
   disabled: boolean;
   fault?: "offline" | "error" | null;
+  hint?: boolean;
 }
 
 export interface DockState {
@@ -60,6 +61,7 @@ export const ANSWER_PLACEHOLDER = "Type your answer…";
 export const ASK_PLACEHOLDER = "Ask Nomi…";
 export const DOCK_WIDTH = 640;
 export const NUDGE_MS = 12_000;
+export const HINT_OFFER_MS = 6000;
 export const DOCK_REST_HEIGHT = 106;
 export const DOCK_TIMELINE_HEIGHT = 30;
 
@@ -264,6 +266,35 @@ export const createLessonDock = ({
     },
     icon("hint", { size: "m", weight: "s" }),
   );
+  const offerText = el("span", { class: "nomi-dock-offer-text" });
+  const offer = el(
+    "span",
+    { class: "nomi-dock-offer", attrs: { role: "status" } },
+    offerText,
+    el("span", { class: "nomi-dock-offer-caret" }),
+  );
+  offer.hidden = true;
+  hint.append(offer);
+  let offered: string | null = null;
+  let offerTimer: ReturnType<typeof setTimeout> | undefined;
+  const closeOffer = () => {
+    clearTimeout(offerTimer);
+    offer.hidden = true;
+  };
+  const paintOffer = () => {
+    const nudge = state.notice?.hint === true && state.questionOpen && !state.low ? state.notice.text : null;
+    if (nudge === null) {
+      offered = null;
+      closeOffer();
+      return;
+    }
+    if (offered === nudge) return;
+    offered = nudge;
+    offerText.textContent = nudge;
+    offer.hidden = false;
+    clearTimeout(offerTimer);
+    offerTimer = setTimeout(closeOffer, HINT_OFFER_MS);
+  };
   const keys = el("div", { class: "nomi-dock-keys" }, hint, draw, done, noticeButton);
   const say = el("div", { class: "nomi-dock-say" }, caption, working, hintLine, options, heard, notice);
   const main = el("div", { class: "nomi-dock-main" }, mic, say, keys);
@@ -471,6 +502,11 @@ export const createLessonDock = ({
     noticeButton.hidden = state.notice?.button === null || state.notice === null;
     const fault = state.notice?.fault ?? null;
     noticeIcon.hidden = fault === null;
+    if (state.notice?.hint === true) {
+      notice.hidden = true;
+      noticeButton.hidden = true;
+    }
+    paintOffer();
     if (fault !== null && noticeIcon.dataset["fault"] !== fault) {
       noticeIcon.dataset["fault"] = fault;
       noticeIcon.replaceChildren(icon(fault === "offline" ? "alert" : "warning", { weight: "s" }));
@@ -525,6 +561,11 @@ export const createLessonDock = ({
     }
   };
   window.addEventListener("keydown", keydown);
+  const anyAction = () => {
+    if (!offer.hidden) closeOffer();
+  };
+  window.addEventListener("pointerdown", anyAction, true);
+  window.addEventListener("keydown", anyAction, true);
 
   return {
     element,
@@ -546,6 +587,9 @@ export const createLessonDock = ({
     },
     destroy: () => {
       window.removeEventListener("keydown", keydown);
+      window.removeEventListener("pointerdown", anyAction, true);
+      window.removeEventListener("keydown", anyAction, true);
+      clearTimeout(offerTimer);
       clearTimeout(nudgeTimer);
       watcher.stop();
       tape.destroy();

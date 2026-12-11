@@ -459,6 +459,7 @@ test("no mic: the page says to type, never that it listens, and a typed answer s
   await feed(page, { event: "end", seq: "s1", at: 3 });
   await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
   await expect(page.locator(".nomi-dock")).not.toContainText("Listening");
+  await expect(page.locator(".nomi-dock-mic")).not.toHaveAttribute("data-state", "live");
   await page.locator(".nomi-dock").getByRole("textbox").first().fill("the small one");
   await page.keyboard.press("Enter");
   await expect

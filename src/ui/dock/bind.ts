@@ -98,6 +98,7 @@ export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true):
         button: ui.notice.button,
         disabled: ui.notice.disabled,
         fault: ui.lane === "failed_offline" ? "offline" : ui.lane.startsWith("failed_") ? "error" : null,
+        hint: isHintAction(ui.notice.action),
       }
     : null;
   return {

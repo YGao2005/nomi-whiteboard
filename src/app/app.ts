@@ -21,7 +21,7 @@ import { BrowserSpeaker } from "../tavus/browser-speaker";
 import { TavusCall } from "../tavus/call";
 import { realDaily, type DailyFactory } from "../tavus/daily";
 import { describeStartError } from "../tavus/errors";
-import { createFace, shrinkWhileOpen } from "../tavus/face";
+import { createFace, shrinkWhileOpen, type Face } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
 import { TavusRelay } from "../tavus/relay";
@@ -81,6 +81,7 @@ export interface LessonApp {
   shell: Shell;
   controller: LessonController;
   canvas: LessonCanvas;
+  face: Face;
   start: () => Promise<void>;
   end: () => Promise<void>;
   call: TavusCall | null;
@@ -647,6 +648,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       stepKey: ui.step,
       skipped: ui.skippedSteps,
     });
+    viewport.element.dataset["asked"] = String(ui.questionOpen && ui.lane === "waiting");
     root.dataset["lane"] = ui.lane;
     root.dataset["lines"] = String(lines.length);
     root.dataset["frames"] = String(ui.frames.length);
@@ -782,6 +784,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       return controller;
     },
     canvas,
+    face,
     start: run,
     end: endLesson,
     get call() {
