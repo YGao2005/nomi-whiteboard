@@ -112,7 +112,11 @@ No GitHub Actions run on this repository. Run the tests on your computer.
 | `scripts/`                               | Bootstrap, wasm build, sync from Nomi, Pages deploy, gateway proxy, Tavus persona.                                       |
 | `docs/`                                  | [Self-hosting and the gateway](docs/self-host.md); [design prototypes](docs/design/README.md); screenshots.              |
 
-The wasm output is committed, so you do not need Rust. To build it again you need a checkout of the private Nomi repository: `NOMI_CORE=<nomi>/core pnpm bootstrap`, then `pnpm build:wasm`. To bring the core, board runtime, prompt and fixtures to one Nomi commit: `NOMI=<nomi> pnpm sync:core`.
+The wasm output is committed, so you do not need Rust. To build it again you need a checkout of the private Nomi repository: `NOMI_CORE=<nomi>/core pnpm bootstrap`, then `pnpm build:wasm`.
+
+`NOMI=<nomi> pnpm sync:core` brings everything vendored to one commit of a clean Nomi checkout: board runtime (and `vendor/patches/*.patch`), schemas, prompt, packs, fixtures, golden logs, tokens, icons and the wasm. It writes the commit to `vendor/SOURCE`.
+`NOMI=<nomi> pnpm sync:check` runs the sync and fails if it changes any file. It runs on your computer only.
+Fonts (`.woff2`), `tokens.css` and `src/tavus/drawer.md` have no Nomi file to copy, so the sync leaves them.
 
 Deploy a copy to GitHub Pages: `pnpm deploy:pages`.
 

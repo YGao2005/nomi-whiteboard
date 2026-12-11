@@ -1,0 +1,56 @@
+diff --git a/vendor/board-runtime/engine.js b/vendor/board-runtime/engine.js
+index 3c0e457..3deeb60 100644
+--- a/vendor/board-runtime/engine.js
++++ b/vendor/board-runtime/engine.js
+@@ -80,7 +80,10 @@ Board.engine = (() => {
+     g.save();
+     g.beginPath();
+     g.font = pen.font(20);
+-    try { late.during(() => e.fn(handOf(g, e.step), t)); } finally { g.restore(); }
++    const shift = s.slide.arranged && s.slide.arranged.moved && s.slide.arranged.moved[e.name];
++    run.shift = shift ? [Number(shift[0]) || 0, Number(shift[1]) || 0] : null;
++    if (run.shift) g.translate(run.shift[0], run.shift[1]);
++    try { late.during(() => e.fn(handOf(g, e.step), t)); } finally { g.restore(); run.shift = null; }
+   };
+ 
+   const replay = () => {
+@@ -219,6 +222,13 @@ Board.engine = (() => {
+     return s;
+   };
+ 
++  const arrange = (s, p) => {
++    const gone = new Set(((s.slide.arranged && s.slide.arranged.gone) || []).map(String));
++    if (!gone.size) return;
++    for (const name of gone) p.next.delete(name);
++    p.born = p.born.filter((name) => !gone.has(name));
++  };
++
+   const reset = (s) => {
+     Object.assign(s, { scene: new Map(), stopsOf: [], errors: [], cam: HOME, home: HOME, camOn: false, applied: -1, shown: -1, clockMs: 0, last: null, placed: null, carry: null, prepared: null, minText: Infinity, smallTag: Infinity });
+     compose(s);
+@@ -664,6 +674,7 @@ Board.engine = (() => {
+     let p, a;
+     try {
+       p = plan(s, i);
++      arrange(s, p);
+       await accept(s, p);
+       claim(p);
+       a = aim(s, p);
+diff --git a/vendor/board-runtime/kit.js b/vendor/board-runtime/kit.js
+index 22c20fa..ee73536 100644
+--- a/vendor/board-runtime/kit.js
++++ b/vendor/board-runtime/kit.js
+@@ -35,10 +35,11 @@ Board.kit = (() => {
+     if (run.mode !== "live" || run.quiet || (opts && opts.hide)) return;
+     if (opts && opts.size) Board.pen.noteTag(opts.size);
+     const flagged = { ...opts, persist: run.persist };
+-    if (run.home) return tags.tag(g, text, a, flagged);
++    const d = run.shift || [0, 0];
++    if (run.home) return tags.tag(g, text, { x: a.x + d[0], y: a.y + d[1], w: a.w, h: a.h }, flagged);
+     if (run.panning) return;
+     const { cam } = run, z = cam.z;
+-    const x = (a.x - cam.cx) * z + 640, y = (a.y - cam.cy) * z + 366, w = a.w * z, h = a.h * z;
++    const x = (a.x + d[0] - cam.cx) * z + 640, y = (a.y + d[1] - cam.cy) * z + 366, w = a.w * z, h = a.h * z;
+     if (x + w / 2 < 0 || x + w / 2 > 1280 || y + h / 2 < 90 || y + h / 2 > 656) return;
+     tags.tag(g, text, { x, y, w, h }, { ...flagged, size: (opts && opts.size || tags.TAG_PX) * Math.min(1, z / run.homeZ) });
+   };

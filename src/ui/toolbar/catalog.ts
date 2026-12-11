@@ -1,5 +1,6 @@
 import { iconByGlyph, type IconName } from "../icons";
 import file from "./board-tools.json";
+import { HOSTED_TOOLS } from "./hosted";
 
 export interface BoardTool {
   id: string;
@@ -11,10 +12,16 @@ export interface BoardTool {
   icon: IconName;
 }
 
-export const BOARD_TOOLS: readonly BoardTool[] = file.tools.map((tool) => ({
-  ...tool,
-  icon: iconByGlyph(tool.glyph),
-}));
+const catalogued = (id: string) => {
+  const tool = file.tools.find((candidate) => candidate.id === id);
+  if (tool === undefined) throw new Error(`board-tools.json has no tool ${id}`);
+  return tool;
+};
+
+export const BOARD_TOOLS: readonly BoardTool[] = HOSTED_TOOLS.map((id) => {
+  const tool = catalogued(id);
+  return { ...tool, icon: iconByGlyph(tool.glyph) };
+});
 
 export const DIVIDER_AFTER = "selection";
 

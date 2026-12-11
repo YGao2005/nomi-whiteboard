@@ -20,7 +20,8 @@
     "test:unit": "playwright test --project unit",
     "test:e2e": "playwright test",
     "build:wasm": "sh scripts/build-wasm.sh",
-    "sync:core": "sh scripts/sync-core.sh && NOMI_CORE=$NOMI/core sh scripts/build-wasm.sh",
+    "sync:core": "sh scripts/sync-core.sh",
+    "sync:check": "sh scripts/sync-check.sh",
     "deploy:pages": "sh scripts/deploy-pages.sh"
   },
   "devDependencies": {

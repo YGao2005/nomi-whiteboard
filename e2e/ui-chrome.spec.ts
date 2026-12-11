@@ -1,5 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import file from "../src/ui/toolbar/board-tools.json" with { type: "json" };
+import catalog from "../src/ui/toolbar/board-tools.json" with { type: "json" };
+import { HOSTED_TOOLS } from "../src/ui/toolbar/hosted";
+
+const hosted: readonly string[] = HOSTED_TOOLS;
+const file = {
+  tools: catalog.tools
+    .filter((tool) => hosted.includes(tool.id))
+    .sort((a, b) => hosted.indexOf(a.id) - hosted.indexOf(b.id)),
+};
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
