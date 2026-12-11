@@ -137,6 +137,7 @@ test.describe("notices: hints", () => {
 test.describe("notices: raised hand", () => {
   const MATCH = [
     "raised hands",
+    "Raised hands",
     "The person raised both hands in the air with an expressive face.",
     "The person raised both hands into the air.",
     "The person raised both hands.",
@@ -147,6 +148,8 @@ test.describe("notices: raised hand", () => {
     "hand up",
     "hands up in the air",
     "right hand raised",
+    "both hands are raised",
+    "raises his right hand",
   ];
   const NOT = [
     "The person lowered their hands from an upward position.",
@@ -158,6 +161,12 @@ test.describe("notices: raised hand", () => {
     "The person changed from hands on hips to gesturing with open palm",
     "The person gestures with their hands out to the sides.",
     "The person moved their hands from their waist to their hips.",
+    "Gestures with hands changing from hands on hips to shrugging",
+    "hands move from being raised to being at their sides",
+    "clasping hands",
+    "shrugging",
+    "hands moving in the air",
+    "raises eyebrows and gestures with hands",
     "arms up",
     "waving",
     "stretches their arms",
@@ -178,33 +187,24 @@ test.describe("notices: raised hand", () => {
     return { ...r, raised };
   };
 
-  test("one cue does nothing, and two within 8 s fire once", () => {
+  test("one explicit cue fires once", () => {
     const r = hands();
-    r.cue("nomi_learner_cue", camera("raised hands"));
-    expect(r.raised).toEqual([]);
-    r.advance(5_000);
-    r.cue("nomi_learner_cue", camera("raises both hands"));
+    r.cue("nomi_learner_cue", camera("Raised hands"));
     expect(r.raised).toEqual([false]);
   });
 
-  test("two cues more than 8 s apart do not fire", () => {
+  test("vague gestures do not fire, and a hand cue between other camera cues still does", () => {
     const r = hands();
-    r.cue("nomi_learner_cue", camera("raised hands"));
-    r.advance(9_000);
-    r.cue("nomi_learner_cue", camera("raised hands"));
-    expect(r.raised).toEqual([]);
-  });
-
-  test("a hand cue between other camera cues still counts, and other cues do not", () => {
-    const r = hands();
-    r.cue("nomi_learner_cue", camera("gestures with their hands out to the sides"));
+    r.cue("nomi_learner_cue", camera("Gestures with hands changing from hands on hips to shrugging"));
     r.advance(1_000);
-    r.cue("nomi_learner_cue", camera("raised hands"));
+    r.cue("nomi_learner_cue", camera("clasping hands"));
+    r.advance(1_000);
+    r.cue("nomi_learner_cue", camera("hands move from being raised to being at their sides"));
     r.advance(1_000);
     r.cue("nomi_learner_cue", camera("looks away"));
     expect(r.raised).toEqual([]);
     r.advance(1_000);
-    r.cue("nomi_learner_cue", camera("raised hands"));
+    r.cue("nomi_learner_cue", camera("Raised hands"));
     expect(r.raised).toEqual([false]);
   });
 
@@ -213,29 +213,20 @@ test.describe("notices: raised hand", () => {
     r.cue("nomi_learner_cue", camera("raised hands"));
     r.advance(1_000);
     r.cue("nomi_learner_cue", camera("raised hands"));
-    r.advance(5_000);
-    r.cue("nomi_learner_cue", camera("raised hands"));
-    r.advance(5_000);
+    r.advance(28_000);
     r.cue("nomi_learner_cue", camera("raised hands"));
     expect(r.raised).toEqual([false]);
-    r.advance(30_000);
-    r.cue("nomi_learner_cue", camera("raised hands"));
     r.advance(1_000);
     r.cue("nomi_learner_cue", camera("raised hands"));
     expect(r.raised).toEqual([false, false]);
   });
 
-  test("it never fires while the learner speaks, and cues from before the speech are forgotten", () => {
+  test("it never fires while the learner speaks, and fires on a cue after the speech", () => {
     const r = hands();
-    r.cue("nomi_learner_cue", camera("raised hands"));
     r.emit({ kind: "user_speaking", on: true });
-    r.advance(1_000);
     r.cue("nomi_learner_cue", camera("raised hands"));
     expect(r.raised).toEqual([]);
     r.emit({ kind: "user_speaking", on: false });
-    r.advance(1_000);
-    r.cue("nomi_learner_cue", camera("raised hands"));
-    expect(r.raised).toEqual([]);
     r.advance(1_000);
     r.cue("nomi_learner_cue", camera("raised hands"));
     expect(r.raised).toEqual([false]);
@@ -245,18 +236,12 @@ test.describe("notices: raised hand", () => {
     const r = hands();
     r.speak(true);
     r.cue("nomi_learner_cue", camera("raised hands"));
-    r.advance(1_000);
-    r.cue("nomi_learner_cue", camera("raised hands"));
     expect(r.raised).toEqual([true]);
     const plain = lane();
-    plain.cue("nomi_learner_cue", camera("raised hands"));
-    plain.advance(1_000);
     plain.cue("nomi_learner_cue", camera("raised hands"));
     expect(plain.log).toEqual([]);
     plain.advance(31_000);
     plain.speak(true);
-    plain.cue("nomi_learner_cue", camera("raised hands"));
-    plain.advance(1_000);
     plain.cue("nomi_learner_cue", camera("raised hands"));
     expect(plain.log).toEqual(["interrupt"]);
   });

@@ -36,11 +36,12 @@ export class TavusSpeaker {
   readonly kind = "tavus" as const;
   speed = 1;
   strays = 0;
-  private line: Line | null = null;
+  private lines: Line[] = [];
   private waiting: { text: string; on: SpeechHandlers } | null = null;
   private held = false;
   private palSpeaking = false;
   private timers: unknown[] = [];
+  private lineTimer: unknown = null;
 
   constructor(
     private readonly call: SpeakerCall,
@@ -64,8 +65,8 @@ export class TavusSpeaker {
   }
 
   stop(): void {
-    const busy = this.line !== null || this.palSpeaking;
-    this.line = null;
+    const busy = this.lines.length > 0 || this.palSpeaking;
+    this.lines = [];
     this.waiting = null;
     this.clearTimers();
     if (busy) this.call.interrupt();
@@ -75,7 +76,7 @@ export class TavusSpeaker {
     if (on === this.held) return;
     this.held = on;
     if (on) {
-      if (this.palSpeaking || this.line !== null) this.call.interrupt();
+      if (this.palSpeaking || this.lines.length > 0) this.call.interrupt();
       return;
     }
     const next = this.waiting;
@@ -84,50 +85,71 @@ export class TavusSpeaker {
   }
 
   private send(text: string, on: SpeechHandlers): void {
-    this.clearTimers();
-    this.line = { text, on, started: false, inference: null };
     if (!this.call.echo(text)) {
-      this.line = null;
       this.options.onNote?.("echo-dropped", text.slice(0, 40));
       on.done();
       return;
     }
-    this.timer(this.options.startTimeoutMs ?? 10_000, () => {
-      this.finish("start-timeout", false);
-    });
+    const queued = this.lines.length > 0;
+    this.lines.push({ text, on, started: false, inference: null });
+    if (!queued) {
+      this.clearTimers();
+      this.timer(this.options.startTimeoutMs ?? 10_000, () => {
+        this.finish("start-timeout", false);
+      });
+    } else if (this.lines[0]?.started) {
+      this.armLineTimeout();
+    }
   }
 
-  private timer(ms: number, fn: () => void): void {
+  private timer(ms: number, fn: () => void): unknown {
     const set = this.options.setTimer ?? ((f, t) => setTimeout(f, t));
-    this.timers.push(set(fn, ms));
+    const id = set(fn, ms);
+    this.timers.push(id);
+    return id;
+  }
+
+  private cancel(id: unknown): void {
+    const clear =
+      this.options.clearTimer ??
+      ((handle) => {
+        clearTimeout(handle as ReturnType<typeof setTimeout>);
+      });
+    clear(id);
+    this.timers = this.timers.filter((timer) => timer !== id);
   }
 
   private clearTimers(): void {
-    const clear =
-      this.options.clearTimer ??
-      ((id) => {
-        clearTimeout(id as ReturnType<typeof setTimeout>);
-      });
-    for (const id of this.timers) clear(id);
-    this.timers = [];
+    for (const id of [...this.timers]) this.cancel(id);
+    this.lineTimer = null;
+  }
+
+  private armLineTimeout(): void {
+    if (this.lineTimer !== null) this.cancel(this.lineTimer);
+    const words = this.lines.reduce((sum, line) => sum + (line.text.match(WORDS)?.length ?? 1), 0);
+    this.lineTimer = this.timer(this.options.longestLineMs ?? words * PER_WORD_MS + LINE_SLACK_MS, () => {
+      this.finish("line-timeout", false);
+    });
   }
 
   private finish(note: string | null, cut: boolean): void {
-    const line = this.line;
-    if (!line) return;
-    this.line = null;
+    const run = this.lines.splice(0);
+    const head = run[0];
+    if (!head) return;
     this.clearTimers();
     if (note !== null) {
-      this.options.onNote?.(note, line.text.slice(0, 40));
+      this.options.onNote?.(note, head.text.slice(0, 40));
       this.call.interrupt();
     }
-    if (cut) line.on.cut?.();
-    else line.on.done();
+    for (const line of run) {
+      if (cut) line.on.cut?.();
+      else line.on.done();
+    }
   }
 
   private receive(event: TavusEvent): void {
     if (event.kind === "utterance" && event.role === "pal") {
-      const line = this.line;
+      const line = this.lines[0];
       if (line && line.inference === null && event.inference !== null && !line.started) {
         line.inference = event.inference;
       }
@@ -140,14 +162,14 @@ export class TavusSpeaker {
       return;
     }
     this.palSpeaking = false;
-    const line = this.line;
+    const line = this.lines[0];
     if (!line?.started) return;
     if (event.inference !== null && line.inference !== null && event.inference !== line.inference) return;
     this.finish(null, event.interrupted);
   }
 
   private begin(event: Extract<TavusEvent, { kind: "pal_speaking" }>): void {
-    const line = this.line;
+    const line = this.lines[0];
     if (!line) {
       this.strays += 1;
       this.options.onNote?.("stray-speech");
@@ -160,10 +182,7 @@ export class TavusSpeaker {
     line.inference = line.inference ?? event.inference;
     this.clearTimers();
     this.options.onNote?.("speech-start", line.text.slice(0, 40));
-    const words = line.text.match(WORDS)?.length ?? 1;
-    this.timer(this.options.longestLineMs ?? words * PER_WORD_MS + LINE_SLACK_MS, () => {
-      this.finish("line-timeout", false);
-    });
+    this.armLineTimeout();
     line.on.word?.(0, line.text.length);
     const wordMs = this.options.wordMs ?? 0;
     if (wordMs > 0 && line.on.word) {
