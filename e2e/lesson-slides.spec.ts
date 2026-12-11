@@ -446,6 +446,27 @@ test.describe("the lesson controller plays slides on the stage in order, and kee
     expect(got).toEqual([false, true]);
   });
 
+  test("two redraws in a row both show the step the slide reached, even while the first is opening", async ({
+    page,
+  }) => {
+    const got = await page.evaluate(async () => {
+      const { scene, op, settle, playLoad } = window.kit.testkit;
+      const s = scene();
+      op(s, "m1", playLoad(0));
+      await settle();
+      s.stage.holdLoad = true;
+      s.controller.redraw("t1s1", { ink: [] });
+      await Promise.resolve();
+      s.controller.redraw("t1s1", { ink: [] });
+      s.stage.release();
+      await settle();
+      s.stage.release();
+      await settle();
+      return s.stage.calls;
+    });
+    expect(got).toEqual(["load 1", "play 0", "load 1", "show 0", "load 1", "show 0"]);
+  });
+
   test("a redraw opens the shown slide again with the person's ink and shows the step it was at", async ({
     page,
   }) => {

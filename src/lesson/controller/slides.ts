@@ -137,7 +137,7 @@ export class LessonSlides {
     if (!content || this.intended === slide) return;
     this.latest ??= slide;
     this.intended = slide;
-    const step = this.reached.get(slide) ?? null;
+    const step = this.atStep;
     this.enqueue(async (alive) => {
       try {
         await this.open(slide, content, step, null, alive);
@@ -177,7 +177,7 @@ export class LessonSlides {
     const next = { ...content, ...person };
     this.stored.set(slide, next);
     if (this.shown !== slide || this.intended !== slide) return;
-    const step = this.atStep;
+    const step = this.reached.get(slide) ?? null;
     this.enqueue(async (alive) => {
       try {
         await this.open(slide, next, step, null, alive);
