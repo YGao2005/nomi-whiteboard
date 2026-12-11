@@ -23,12 +23,12 @@ declare global {
 }
 
 const rig = async (page: Page, first: Mic, permission: PermissionState = "prompt") => {
-  const calls: { path: string; at: number }[] = [];
+  const calls: { path: string; at: number; body: string }[] = [];
   await page.route(`${GW}/**`, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = request.url().replace(GW, "");
-    calls.push({ path, at: Date.now() });
+    calls.push({ path, at: Date.now(), body: request.postData() ?? "" });
     if (path === "/status")
       return route.fulfill({
         status: 200,
@@ -45,6 +45,8 @@ const rig = async (page: Page, first: Mic, permission: PermissionState = "prompt
           conversation_id: "c1",
           conversation_url: "https://room.test/r",
           max_seconds: 150,
+          call_token: "t1",
+          channel: "ch1",
         }),
       });
     if (path === "/ai/chat")
@@ -106,8 +108,8 @@ const rig = async (page: Page, first: Mic, permission: PermissionState = "prompt
   return calls;
 };
 
-const open = async (page: Page) => {
-  await page.goto(`/lesson.html?gw=${encodeURIComponent(GW)}#code=test-code-0000000000`);
+const open = async (page: Page, query = "") => {
+  await page.goto(`/lesson.html?gw=${encodeURIComponent(GW)}${query}#code=test-code-0000000000`);
   await expect(page.getByRole("heading", { name: "What do you want to work on?" })).toBeVisible();
 };
 
@@ -174,4 +176,26 @@ test("a second visit with the microphone allowed shows no card", async ({ page }
   await page.getByRole("button", { name: "Teach me how vaccines work" }).click();
   await expect.poll(() => page.evaluate(() => window.__mic.joined.length), { timeout: 30_000 }).toBe(1);
   await expect(page.locator("[data-mic-layer]")).toHaveCount(0);
+});
+
+test("route A from the link: the chip's mic track starts the talker call after Allow, camera off", async ({
+  page,
+}) => {
+  const calls = await rig(page, "wait");
+  await open(page, "&route=a");
+  await page.getByRole("button", { name: "Draw how a website login works" }).click();
+  await expect(card(page)).toContainText("Click Allow at the top of the window");
+  await page.waitForTimeout(1000);
+  expect(calls.some((call) => call.path === "/tavus/start")).toBe(false);
+  await page.evaluate(() => {
+    window.__mic.allow();
+  });
+  await expect(card(page)).toBeHidden();
+  await expect
+    .poll(() => calls.find((call) => call.path === "/tavus/start")?.body, { timeout: 30_000 })
+    .toContain('"route":"a"');
+  await expect
+    .poll(() => page.evaluate(() => window.__mic.joined), { timeout: 30_000 })
+    .toEqual([{ audio: "track", video: false }]);
+  expect(await page.evaluate(() => window.__mic.asked)).toBe(1);
 });

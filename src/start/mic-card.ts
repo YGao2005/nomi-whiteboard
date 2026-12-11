@@ -1,6 +1,6 @@
 import { el } from "../ui/dom";
 import { icon } from "../ui/icons";
-import { askMic, micGranted, type MicResult } from "./mic";
+import { askMic, micGranted, type MicResult } from "../tavus/mic";
 import { PRIVACY } from "./screen";
 
 type Face = "ask" | "blocked" | "missing";
