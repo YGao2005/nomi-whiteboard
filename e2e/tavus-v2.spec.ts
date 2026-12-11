@@ -48,13 +48,13 @@ test("block terms: the tags of a block map to term numbers, and an unknown tag m
   expect(termsOfBlock(terms, ["pedal"])).toEqual([]);
 });
 
-test("reveal: a block comes out before the sentence that names its term, in order, and the rest at the end", () => {
+test("reveal: the first block comes out at once, the others before the sentence that names their term, and the rest at the end", () => {
   const reveal = new Reveal(["big gear", "small gear", "chain"]);
   const blocks = [block("big", "big gear"), block("small", "small gear"), block("loose", "pedal")];
   expect(reveal.sentence("Gears trade speed for force.")).toEqual([]);
-  expect(reveal.arrive(blocks.slice(0, 2))).toEqual([]);
-  expect(reveal.sentence("The small gear turns four times.")).toEqual([]);
-  expect(reveal.sentence("The big gear turns once.")).toEqual([blocks[0], blocks[1]]);
+  expect(reveal.arrive(blocks.slice(0, 2))).toEqual([blocks[0]]);
+  expect(reveal.sentence("The big gear turns once.")).toEqual([]);
+  expect(reveal.sentence("The small gear turns four times.")).toEqual([blocks[1]]);
   expect(reveal.arrive(blocks)).toEqual([]);
   expect(reveal.complete).toBe(false);
   expect(reveal.finish()).toEqual([blocks[2]]);

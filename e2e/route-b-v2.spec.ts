@@ -191,33 +191,25 @@ const start = async (page: Page) => {
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test("route B v2: the talker's sentences go to the face at once, the drawer's parts follow, and the question opens", async ({
+test("route B v2: the sentences go to the face at once, the picture is drawn ahead at lesson start and held out of the prime turn", async ({
   page,
 }) => {
   test.setTimeout(90_000);
-  const calls = await prepare(page, 2500);
+  const calls = await prepare(page, 1500);
   await start(page);
   await speakAll(page, 4);
-  await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as Win).__app.controller.state.questionOpen), {
-      timeout: 30_000,
-    })
+    .poll(async () => (await marks(page)).some((m) => m.name === "drawer:done"), { timeout: 30_000 })
     .toBe(true);
   const said = (await echoes(page)).map((e) => e.text);
   expect(said.slice(0, 4)).toEqual(SENTENCES);
-  const talk = JSON.parse(calls.find((c) => c.path === "/talk")?.body ?? "{}") as {
-    context: string;
-    turns: { role: string; content: string }[];
-  };
-  expect(talk.context).toMatch(/^LESSON NOW\ntopic: gears/);
-  expect(talk.turns.at(-1)?.role).toBe("user");
+  const talks = calls.filter((c) => c.path === "/talk").map((c) => JSON.parse(c.body) as { context: string });
+  expect(talks[0]?.context).toContain("step: teach, part 1: no question yet");
+  expect(talks.some((t) => /step: prime/.test(t.context))).toBe(true);
   const seen = await marks(page);
-  const pen = seen.filter((m) => m.name === "pen:block");
-  expect(pen.map((m) => m.detail)).toEqual(["0", "1"]);
-  const firstEcho = (await echoes(page))[0]?.at ?? 0;
-  const firstInk = (pen[0]?.at ?? 0) - firstEcho;
-  console.log(JSON.stringify({ firstEchoToFirstInkMs: Math.round(firstInk) }));
+  expect(seen.filter((m) => m.name === "pre:draw")).toHaveLength(1);
+  expect(seen.filter((m) => m.name === "pen:block")).toHaveLength(0);
+  expect(seen.some((m) => m.name === "drawer:adopted")).toBe(false);
   const drawer = JSON.parse(calls.find((c) => c.path === "/ai/chat")?.body ?? "{}") as {
     role: string;
     messages: { content: string }[];
@@ -230,7 +222,6 @@ test("route B v2: the talker's sentences go to the face at once, the drawer's pa
   expect(drawer.messages[1]?.content).toContain("LESSON NOW");
   expect(drawer.messages[0]?.content).toContain("Use a real picture");
   expect(calls.filter((c) => c.path === "/ai/chat")).toHaveLength(1);
-  expect(await page.locator("[data-skeleton] .nomi-skeleton-label").count()).toBe(0);
 });
 
 test("route B v2: when the talk call is refused, the default route B transport answers", async ({ page }) => {

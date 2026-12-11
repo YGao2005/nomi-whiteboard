@@ -76,7 +76,21 @@ test("route B v2 live: a short real call, with frames and marks", async ({ page,
   }
   const bodies: string[] = [];
   page.on("request", (r) => {
-    if (/\/talk$/.test(r.url())) bodies.push(`${((Date.now() - t0) / 1000).toFixed(1)} ${r.postData() ?? ""}`);
+    if (/\/talk$/.test(r.url()))
+      bodies.push(`${((Date.now() - t0) / 1000).toFixed(1)} ${r.postData() ?? ""}`);
+  });
+  const gateway: { at: number; path: string }[] = [];
+  page.on("request", (r) => {
+    const at = r.url().indexOf("/functions/v1/demo/");
+    if (at >= 0 && r.method() === "POST")
+      gateway.push({
+        at: (Date.now() - t0) / 1000,
+        path:
+          r
+            .url()
+            .slice(at + 19)
+            .split("?")[0] ?? "",
+      });
   });
   const net: string[] = [];
   page.on("console", (m) => {
@@ -93,7 +107,7 @@ test("route B v2 live: a short real call, with frames and marks", async ({ page,
   await page.goto(
     URL_HOSTED !== ""
       ? URL_HOSTED
-      : `${ORIGIN}/lesson.html?voice=tavus&talk=v2&video=0&fakemic=1&cap=${String(CAP)}&topic=${encodeURIComponent(TOPIC)}#code=${CODE}`,
+      : `${ORIGIN}/lesson.html?voice=tavus&talk=v2&video=0&${WAV === "" ? "fakemic=1&" : ""}cap=${String(CAP)}&topic=${encodeURIComponent(TOPIC)}#code=${CODE}`,
   );
   await page.getByRole("button", { name: "Start lesson" }).click();
   const frames: string[] = [];
@@ -107,7 +121,7 @@ test("route B v2 live: a short real call, with frames and marks", async ({ page,
   }
   await page.screenshot({ path: `${OUT}/board.png` });
   const list = await marks(page);
-  writeFileSync(`${OUT}/run.json`, JSON.stringify({ net, bodies, frames, marks: list }, null, 1));
+  writeFileSync(`${OUT}/run.json`, JSON.stringify({ net, bodies, gateway, frames, marks: list }, null, 1));
   console.log(JSON.stringify({ net, frames: frames.join(" ") }));
   await expect.soft(page.locator("#app")).toBeAttached();
 });
