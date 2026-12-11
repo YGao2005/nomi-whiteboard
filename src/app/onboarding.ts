@@ -92,13 +92,17 @@ export const startOnboarding = (options: OnboardingOptions): Onboarding => {
 
   const ready = (async () => {
     options.quietTips(true);
-    await join();
-    touring = true;
-    choice = await onboard(ports, options.kind);
-    touring = false;
-    note("onboarding", choice);
-    settled = true;
-    if (choice !== "skip") show(null);
+    try {
+      await join();
+      touring = true;
+      choice = await onboard(ports, options.kind);
+      touring = false;
+      note("onboarding", choice);
+      settled = true;
+      if (choice !== "skip") show(null);
+    } finally {
+      options.quietTips(false);
+    }
   })();
 
   return {
