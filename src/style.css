@@ -144,3 +144,23 @@ body {
     transparent calc(var(--nomi-grid-dot) + 0.3px)
   );
 }
+
+.nomi-skeleton {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.nomi-skeleton-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 4px 10px;
+  border: 1px dashed rgb(143 150 163 / 55%);
+  border-radius: 8px;
+  color: rgb(143 150 163 / 80%);
+  font:
+    500 18px/1.2 system-ui,
+    sans-serif;
+  white-space: nowrap;
+}

@@ -37,7 +37,9 @@ import { createNotices, type Notices } from "../tavus/notices-ui";
 import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import { FaceSpeaker } from "../tavus/face-speaker";
-import { gatewayDraw, realtimeFeed, sseFeed, TalkerTransport, type TalkerFeed } from "../tavus/talker";
+import { gatewayDraw, realtimeFeed, sseFeed, TalkerTransport, type TalkerFeed, type TalkerOptions } from "../tavus/talker";
+import { createSkeleton } from "../tavus/skeleton";
+import { TalkerV2Transport } from "../tavus/talker2";
 import { CallWatch } from "../tavus/watch";
 import {
   ALMOST_READY_TEXT,
@@ -86,6 +88,7 @@ export interface LessonAppOptions {
     audioSource?: MediaStreamTrack | boolean | Promise<MediaStreamTrack | boolean>;
     gateway?: TavusGateway;
     route?: "a" | "b";
+    talk?: "v2";
     feed?: (channel: string) => TalkerFeed;
     hiddenMs?: number;
     idleMs?: number;
@@ -179,7 +182,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let speaker: Speaker | undefined;
   let tavusSpeaker: TavusSpeaker | null = null;
   let ears: BrowserEars | undefined;
-  let talker: TalkerTransport | null = null;
+  let talker: TalkerTransport | TalkerV2Transport | null = null;
   let lane: NoticeLane | null = null;
   let offEmotion: (() => void) | null = null;
   let mic: MicState = "ok";
@@ -623,7 +626,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   ): Promise<void> => {
     const tavus = options.tavus ?? {};
     const tavusGateway =
-      tavus.gateway ?? httpGateway({ url: gateway, code, talker: { cap: tavus.capSeconds ?? 120 } });
+      tavus.gateway ??
+      httpGateway({
+        url: gateway,
+        code,
+        talker: { cap: tavus.capSeconds ?? 120, ...(tavus.talk ? { talk: tavus.talk } : {}) },
+      });
     const voice = new FaceSpeaker();
     const switcher = new FallbackSpeaker(voice, browser);
     speaker = switcher;
@@ -760,7 +768,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       if (phrase !== null) saw(phrase, true);
       talker?.noticeChanged();
     });
-    talker = new TalkerTransport({
+    const talkerOptions: TalkerOptions = {
       call: live,
       feed,
       noticed: () => lane?.lines() ?? [],
@@ -785,7 +793,19 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         controller?.talk();
       },
       note: mark,
-    });
+    };
+    talker =
+      tavus.talk === "v2"
+        ? new TalkerV2Transport({
+            ...talkerOptions,
+            skeleton: createSkeleton(() => viewport.element),
+            heard: (fn) =>
+              live.subscribe((event) => {
+                if (event.kind === "pal_speaking") fn({ kind: event.on ? "start" : "stop" });
+                if (event.kind === "spoken") fn({ kind: "speech", text: event.speech });
+              }),
+          })
+        : new TalkerTransport(talkerOptions);
     say(JOINING_TEXT);
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 8000);

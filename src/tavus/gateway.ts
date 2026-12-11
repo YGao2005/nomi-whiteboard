@@ -16,7 +16,7 @@ export interface TavusGateway {
 export interface GatewayOptions {
   url: string;
   code: string;
-  talker?: { cap: number };
+  talker?: { cap: number; talk?: string };
   fetch?: typeof fetch;
   sendBeacon?: (url: string, body: Blob) => boolean;
 }
@@ -54,7 +54,10 @@ export const httpGateway = ({ url, code, talker, fetch: send, sendBeacon }: Gate
     });
   return {
     async start() {
-      const response = await post("/tavus/start", talker ? { route: "a", cap: talker.cap } : {});
+      const response = await post(
+        "/tavus/start",
+        talker ? { route: "a", cap: talker.cap, ...(talker.talk ? { talk: talker.talk } : {}) } : {},
+      );
       if (!response.ok) throw await failure(response);
       const body = (await response.json()) as {
         conversation_id?: unknown;

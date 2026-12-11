@@ -99,7 +99,7 @@ const LEAD_MS = 1_000;
 const THING = /thing\(\s*"([^"]+)"/g;
 const TAG = /K\.tag\(\s*\w+\s*,\s*"([^"]+)"/g;
 const SAY_NAME = /^say\[([^\]]+)\]:/;
-const CUES: Record<string, string> = {
+export const CUES: Record<string, string> = {
   question: "Ask the next question: a new case one step on. Teach one or two lines first if it needs them.",
   teach: "Teach the next idea, with a picture.",
   worked_example: "Walk through one worked example on the board.",
@@ -109,8 +109,8 @@ const CUES: Record<string, string> = {
   hint: "Give a hint for the open question. Do not give the answer.",
   feedback: "Give feedback on the person's last answer.",
 };
-const NULL_DONE = '<done grade="null" finished="false"/>';
-const CODE = /```js\n([\s\S]*?)```/g;
+export const NULL_DONE = '<done grade="null" finished="false"/>';
+export const CODE = /```js\n([\s\S]*?)```/g;
 
 export const sseFeed = (gateway: string, channel: string): TalkerFeed => {
   const source = new EventSource(
@@ -310,13 +310,13 @@ export const lessonContext = (
   return base.slice(0, Math.max(0, CONTEXT_MOST - extra.length)) + extra;
 };
 
-const askFixed = (text: string): string =>
+export const askFixed = (text: string): string =>
   text.replace(/<ask\b([^>]*)\bformat="([^"]*)"/, (whole, before: string, format: string) => {
     if (!format.includes("|")) return whole;
     return `<ask${before}format="${text.includes("<option") ? "choice" : "talk"}"`;
   });
 
-const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
+export const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
 export class TalkerTransport implements ModelTransport {
   private readonly turns: Turn[] = [];
