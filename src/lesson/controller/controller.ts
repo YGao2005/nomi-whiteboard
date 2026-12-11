@@ -46,7 +46,7 @@ import {
   type Words,
 } from "./rules";
 import { LessonCamera } from "./camera";
-import { inWorld, loopOf, RING_MS, toSlot, viewOf } from "./circle";
+import { circleWords, inWorld, loopOf, RING_MS, toSlot, viewOf } from "./circle";
 import { chatLines, lineId, type LessonLine, type PersonVia } from "./lines";
 import { LessonSlides, playOf, slideOf, type PlayOp } from "./slides";
 import { LessonTimers } from "./timers";
@@ -875,7 +875,10 @@ export class LessonController {
     const found = circle(ring, report);
     const area = origin ? inWorld(origin, toSlot(viewOf(report), found.area)) : null;
     if (area) board.ring(area, RING_MS, found.hit === null);
-    this.personSaid(found.question, "circle", area ? { area } : {});
+    this.personSaid(found.question, "circle", {
+      ...(found.hit ? circleWords(found.question) : null),
+      ...(area ? { area } : {}),
+    });
     this.send({ type: "circled", text: found.question, near: found.near });
     return true;
   }

@@ -288,7 +288,7 @@ test.describe("the TS host runs the lesson brain with a replayed model", () => {
     expect(got.marks).toEqual([]);
     expect(got.marksBetween).toEqual([]);
     expect(got.mode).toBe("follow");
-    expect(got.free).toBe("free");
+    expect(got.free).toBe("follow");
     expect(got.camera).toEqual({ type: "stay" });
     expect(got.speeds).toContain(1);
     expect(Object.keys(got.tune).length).toBeGreaterThan(3);

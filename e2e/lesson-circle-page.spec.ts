@@ -150,7 +150,7 @@ const askedAbout = async (page: Page, bodies: string[], expected: Box, slot: num
   const prompt = (JSON.parse(bodies[1] ?? "{}") as { messages: { content: string }[] }).messages.at(
     -1,
   )?.content;
-  expect(prompt).toContain("PERSON ANSWERED: I circled the left box. What is it?");
+  expect(prompt).toContain("Person: I circled the left box. What is it?");
   expect(prompt).toContain("PERSON DID SINCE YOUR LAST TURN: added s1");
   expect(prompt).not.toContain("outside the view");
   expect(prompt).toMatch(/FOCUSED:\n/);
@@ -211,7 +211,7 @@ test("a loop on the second slide uses that slide's own place", async ({ page }) 
 });
 
 const askedUnsure = async (page: Page, bodies: string[]): Promise<string> => {
-  await page.getByRole("button", { name: "Transcript" }).click();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
   await expect(
     page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]').last(),
   ).toContainText("I circled this. What is it?");
@@ -219,7 +219,7 @@ const askedUnsure = async (page: Page, bodies: string[]): Promise<string> => {
   await expect(page.locator(".nomi-dock")).not.toContainText("can't tell");
   const prompt =
     (JSON.parse(bodies[1] ?? "{}") as { messages: { content: string }[] }).messages.at(-1)?.content ?? "";
-  expect(prompt).toContain("PERSON ANSWERED: I circled this. What is it?");
+  expect(prompt).toContain("Person: I circled this. What is it?");
   expect(prompt).toMatch(/\nCIRCLED: the ring \[[-\d,]+\] \(slide units\) /);
   expect(prompt).toMatch(/\bs1\b[^\n]*pen/);
   return prompt;

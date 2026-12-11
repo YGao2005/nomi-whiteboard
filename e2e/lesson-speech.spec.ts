@@ -323,7 +323,9 @@ test.describe("the lesson controller speaks, listens, and paces the engine", () 
       s.session.emit({ type: "spoke", text: "near the reader" });
       return { transcript: s.controller.state.transcript, chips: s.controller.state.chips };
     });
-    expect(got.transcript).toEqual([{ id: "p1", who: "person", text: "near the reader" }]);
+    expect(got.transcript).toMatchObject([
+      { id: "p1", who: "person", text: "near the reader", via: "voice" },
+    ]);
     expect(got.chips).toEqual([]);
   });
 

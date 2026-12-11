@@ -25,6 +25,13 @@ export const loopOf = (points: [number, number][]): [number, number][] | null =>
   return Math.hypot(last[0] - first[0], last[1] - first[1]) <= size * LOOP_GAP ? points : null;
 };
 
+const CIRCLED = /^I circled (.+)\. (What .*\?)$/;
+
+export const circleWords = (question: string): { thing: string; ask: string } | null => {
+  const found = CIRCLED.exec(question);
+  return found?.[1] && found[2] ? { thing: found[1], ask: found[2] } : null;
+};
+
 export const inWorld = (slide: Area, area: Area): Area => {
   const scale = slide.w / SLIDE_W;
   return { x: slide.x + area.x * scale, y: slide.y + area.y * scale, w: area.w * scale, h: area.h * scale };
