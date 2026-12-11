@@ -7,3 +7,6 @@ vendor/schemas/        from schemas/board-canvas/ (the contract files)
 vendor/prompts/board-lesson/v17.md  from prompts/board-lesson/v17.md. The web lesson uses v17 (v16 plus a new slide for every KIND when PREVIOUS SLIDE cannot go on; K.picture; the gateway serves pictures at /demo/ai/picture).
 
 vendor/board-runtime/ then copied (the runtime step of scripts/sync-core.sh only) from the Nomi branch nomi-2770-board-frames (Nomi PRs #2778 and #2780): 28 px labels, an 18 px text floor, label placement, and slide frames up to 1920 x 1080. The wasm and the prompt were not synced again.
+
+vendor/board-runtime/tags.js and README.md then copied from the Nomi branch nomi-board-label-center (bcd7c0871): a label is centred over its part (above, else below) and on the middle of an arrow. engine.js and kit.js keep the board-tools change (move and delete Nomi's things).
+vendor/board-runtime/ (scene3d.js, engine.js, page.js) and vendor/schemas/host.v1.schema.json then changed by hand for the learner's 3D view (Nomi branch nomi-board-orbit, f367e8370): the orbit message has pan (px, py) and zoom (dz), and show has keep.

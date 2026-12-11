@@ -9,7 +9,6 @@ test("every tool on the toolbar works: no Coming soon, no image, no frame", asyn
   await expect(page.locator("[data-tip*='Coming soon']")).toHaveCount(0);
   await expect(page.locator(".nomi-toolbar .nomi-tool:disabled")).toHaveCount(0);
   for (const name of [
-    "Lock",
     "Hand",
     "Selection",
     "Rectangle",
@@ -19,6 +18,7 @@ test("every tool on the toolbar works: no Coming soon, no image, no frame", asyn
     "Line",
     "Draw",
     "Text",
+    "Sticky note",
     "Eraser",
   ]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
@@ -26,8 +26,9 @@ test("every tool on the toolbar works: no Coming soon, no image, no frame", asyn
   for (const name of ["Image", "Frame"]) {
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
   }
-  await page.getByRole("button", { name: "More tools" }).click();
-  await expect(page.getByRole("button", { name: "Sticky note" })).toBeVisible();
+  for (const name of ["More tools", "Lock"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  }
 });
 
 test("two labelled boxes and an arrow from one to the other, drawn with the mouse", async ({ page }) => {
@@ -151,7 +152,6 @@ test("stroke colour, width and style from the properties panel reach the shape",
 
 test("a sticky note with a click opens for typing and keeps its words", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "More tools" }).click();
   await page.getByRole("button", { name: "Sticky note" }).click();
   await page.mouse.click(500, 320);
   await expect(page.locator(".nomi-sketch-editor")).toBeFocused();
@@ -161,7 +161,9 @@ test("a sticky note with a click opens for typing and keeps its words", async ({
   await expect(page.locator(".nomi-sketch-label")).toHaveText(["short links"]);
 });
 
-test("the tool keys pick tools, and Lock keeps a tool after one use", async ({ page }) => {
+test("the tool keys pick tools, a shape tool goes back to Selection after one use, and the pen stays", async ({
+  page,
+}) => {
   await open(page);
   await page.locator(".viewport").focus();
   await page.keyboard.press("r");
@@ -169,15 +171,15 @@ test("the tool keys pick tools, and Lock keeps a tool after one use", async ({ p
     "aria-pressed",
     "true",
   );
-  await page.keyboard.press("q");
-  await expect(page.getByRole("button", { name: "Lock", exact: true })).toHaveAttribute(
+  await drag(page, [380, 300], [500, 380]);
+  await expect(shapes(page)).toHaveAttribute("data-shapes", "1");
+  await expect(page.getByRole("button", { name: "Selection", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await drag(page, [380, 300], [500, 380]);
-  await drag(page, [700, 300], [820, 380]);
-  await expect(shapes(page)).toHaveAttribute("data-shapes", "2");
-  await expect(page.getByRole("button", { name: "Rectangle", exact: true })).toHaveAttribute(
+  await page.keyboard.press("p");
+  await scribble(page, 420, 500);
+  await expect(page.getByRole("button", { name: "Draw", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );

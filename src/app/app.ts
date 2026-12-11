@@ -29,10 +29,10 @@ import { TavusCall } from "../tavus/call";
 import { realDaily, type DailyFactory } from "../tavus/daily";
 import { watchEmotion } from "../tavus/emotion";
 import { describeStartError } from "../tavus/errors";
-import { createFace } from "../tavus/face";
+import { createFace, type Face } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
-import { NoticeLane, observed, PAUSED_PHRASE } from "../tavus/notice";
+import { NoticeLane, observed, PAUSED_PHRASE, RAISED_PHRASE } from "../tavus/notice";
 import { createNotices, type Notices } from "../tavus/notices-ui";
 import { noted } from "../tavus/seen";
 import { TavusRelay } from "../tavus/relay";
@@ -96,6 +96,7 @@ export interface LessonApp {
   shell: Shell;
   controller: LessonController;
   canvas: LessonCanvas;
+  face: Face;
   start: () => Promise<void>;
   end: () => Promise<void>;
   call: TavusCall | null;
@@ -118,8 +119,8 @@ const STEP_TITLES: Record<string, string> = {
   summary: "Summary",
 };
 
-const FACE_ROOM = 20;
 const LEARNER_HOLD_MS = 600;
+const RAISED_HAND_TURN = "The person raised their hand.";
 
 const chatLineOf =
   (frames: readonly LessonFrame[]) =>
@@ -186,7 +187,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let bar: LessonBar | null = null;
   const steps = createLessonSteps();
   let idleTool = "selection";
-  let locked = false;
   let begun = false;
   let ended = false;
   let stopped: ModelFailure | null = null;
@@ -214,11 +214,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     chrome: {
       keys: false,
       onTool: (id) => {
-        if (id === "lock") {
-          locked = !locked;
-          shell.setChrome({ locked });
-          return;
-        }
         if (id === "draw") mark("pen");
         useTool(id);
       },
@@ -320,7 +315,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     canRedo: false,
   });
   canvas.sketch.onMade = () => {
-    if (!locked) useTool("selection");
+    useTool("selection");
   };
   canvas.sketch.onSelect = (ids) => {
     shell.setChrome({ selected: ids.length, ...(canvas.sketch.selectedLook() ?? canvas.sketch.look) });
@@ -352,11 +347,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const dock = shell.dock.state();
     if (/^[0-9]$/.test(event.key) && dock.questionOpen && Number(event.key) <= dock.options.length) return;
     event.preventDefault();
-    if (tool.id === "lock") {
-      locked = !locked;
-      shell.setChrome({ locked });
-      return;
-    }
     useTool(tool.id);
   });
   canvas.onUserMove = () => {
@@ -394,14 +384,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   canvas.onZoom = (zoom) => {
     shell.corner.setPercent(zoom * 100);
   };
-  canvas.insets = () => {
-    return {
-      top: 72,
-      right: face.covers() ? shell.slots.face.offsetWidth + FACE_ROOM : 0,
-      bottom: shell.dockRoom(),
-      left: 0,
-    };
-  };
+  canvas.room = () => shell.boardRoom();
   root.append(shell.element);
   if (options.voice === "tavus") shell.slots.face.append(face.element);
 
@@ -573,6 +556,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     chosen();
     try {
       await call.start();
+      startFaceTools(call, await video);
       await faceReady(call);
     } catch (error) {
       const described = describeStartError(error);
@@ -588,10 +572,17 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     call.subscribe((event) => {
       if (event.kind === "pal_speaking" && !event.on && event.interrupted) face.interrupted();
     });
-    const camera = await video;
-    startFaceTools(call, camera);
-    lane = startNoticeLane(call, camera, () =>
-      controller?.state.questionOpen ? (controller.state.caption ?? "") : "",
+    const hand = call;
+    lane = startNoticeLane(
+      hand,
+      await video,
+      () => (controller?.state.questionOpen ? (controller.state.caption ?? "") : ""),
+      () => {
+        mark("raised-hand");
+        hand.interrupt();
+        controller?.hear(RAISED_HAND_TURN, "");
+        controller?.talk();
+      },
     );
     relay = new TavusRelay(
       call,
@@ -675,7 +666,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     notices = null;
   };
 
-  const startNoticeLane = (live: TavusCall, video: boolean, question: () => string): NoticeLane => {
+  const startNoticeLane = (
+    live: TavusCall,
+    video: boolean,
+    question: () => string,
+    raised?: () => void,
+  ): NoticeLane => {
     const seen: string[] = [];
     const saw = (phrase: string, chip: boolean): void => {
       seen.push(phrase);
@@ -686,6 +682,11 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const own = new NoticeLane(live, {
       interrupt: () => {
         live.interrupt();
+      },
+      raised: (speaking) => {
+        saw(RAISED_PHRASE, true);
+        if (raised) raised();
+        else if (speaking) live.interrupt();
       },
       stuck: () => {
         saw(PAUSED_PHRASE, false);
@@ -892,14 +893,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
 
   const refitOnInsets = () => {
     requestAnimationFrame(() => {
-      const now = canvas.insets();
-      const used = canvas.fittedWith;
-      if (Math.abs(now.right - used.right) < 8 && Math.abs(now.bottom - used.bottom) < 24) return;
-      controller?.refit();
+      if (canvas.roomMoved()) controller?.refit();
     });
   };
-  const insetWatch = new MutationObserver(refitOnInsets);
-  insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state", "data-size"] });
+  new ResizeObserver(refitOnInsets).observe(shell.slots.face);
   new ResizeObserver(refitOnInsets).observe(viewport.element);
   let faceVoice = true;
   const setFaceVoice = (on: boolean) => {
@@ -978,6 +975,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
           draw: gatewayDraw(gateway, code),
           fallback: plain,
           skeleton: createSkeleton(() => viewport.element),
+          speaking: () => tavusSpeaker?.speaking ?? false,
           note: mark,
         });
         return talkV2;
@@ -1010,6 +1008,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         ...(prompt ? { prompt } : {}),
         board: canvas,
         stage: canvas,
+        webgl: canvas.webgl,
         ...(speaker ? { speaker } : {}),
         ...(ears ? { ears } : {}),
         ...(pictures ? { pictures } : {}),
@@ -1113,6 +1112,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       return controller;
     },
     canvas,
+    face,
     start: run,
     end: endLesson,
     get call() {

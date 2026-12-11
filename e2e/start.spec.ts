@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DEMO_PROMPTS } from "../src/demo-prompts";
+
+const BICYCLE = "How do the gears on a bicycle work?";
 import { mock, type Handler } from "./support/mock-api";
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -56,12 +58,12 @@ test("an invite link opens entry A: the code is checked, hidden, and a chip star
   expect(gateway[0]?.url).toBe(`${GW}/status`);
   expect(gateway[0]?.headers["authorization"]).toBe("Bearer code-123");
 
-  await page.getByRole("button", { name: "How does Redis make apps faster?" }).click();
+  await page.getByRole("button", { name: BICYCLE }).click();
   await expect(page.locator("#app")).toHaveAttribute("data-app", /starting|running|error/, {
     timeout: 60_000,
   });
   await expect(page.getByRole("button", { name: "Start lesson" })).toBeHidden();
-  await expect.poll(() => started(page), { timeout: 60_000 }).toEqual(["How does Redis make apps faster?"]);
+  await expect.poll(() => started(page), { timeout: 60_000 }).toEqual([BICYCLE]);
   expect(navigations).toHaveLength(1);
   expect(await page.evaluate(() => sessionStorage.getItem("nomi.invite"))).toBe("code-123");
 });

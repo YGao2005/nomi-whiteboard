@@ -200,7 +200,7 @@ export class Reveal {
     const out: string[] = [];
     for (let code = this.blocks[this.next]; code !== undefined; code = this.blocks[this.next]) {
       const key = this.keyOf(code);
-      const seen = key !== undefined && found(this.said, this.terms[key] ?? "", 0) >= 0;
+      const seen = this.next === 0 || (key !== undefined && found(this.said, this.terms[key] ?? "", 0) >= 0);
       if (!seen && !this.done) break;
       out.push(code);
       this.next += 1;
@@ -208,3 +208,23 @@ export class Reveal {
     return out;
   }
 }
+
+export interface Said {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export const turnsOf = (talk: string[]): Said[] => {
+  const turns: Said[] = [];
+  for (const line of talk) {
+    const nomi = /^Nomi:\s*/.exec(line);
+    const person = /^Person:\s*/.exec(line);
+    const role = nomi ? "assistant" : "user";
+    const content = line.slice((nomi ?? person)?.[0].length ?? 0).trim();
+    if (content === "") continue;
+    const last = turns.at(-1);
+    if (last?.role === role) last.content += ` ${content}`;
+    else turns.push({ role, content });
+  }
+  return turns;
+};

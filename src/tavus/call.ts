@@ -43,6 +43,7 @@ export class TavusCall {
   private present = false;
   private readonly seen = new Set<string>();
   private sharing = false;
+  private readonly unparsed = new Set<string>();
   private mic: MicLevel | null = null;
   private readonly unload = () => {
     void this.end("pagehide");
@@ -139,7 +140,14 @@ export class TavusCall {
       this.mark("msg", type);
     }
     const event = parseEvent(data);
-    if (!event) return;
+    if (!event) {
+      const type = (data as { event_type?: unknown } | null)?.event_type;
+      if (typeof type === "string" && !this.unparsed.has(type)) {
+        this.unparsed.add(type);
+        this.mark("event", type);
+      }
+      return;
+    }
     if (event.kind === "present") {
       if (this.present) return;
       this.present = true;
@@ -154,6 +162,7 @@ export class TavusCall {
       if (event.on === this.userOn) return;
       this.userOn = event.on;
     }
+    if (event.kind === "perception") this.mark("perception", `${event.name} ${event.args.slice(0, 80)}`);
     for (const fn of [...this.listeners]) fn(event);
   }
 

@@ -156,6 +156,10 @@
             "step": {
               "type": "integer",
               "minimum": 0
+            },
+            "keep": {
+              "type": "boolean",
+              "description": "true: the turn of the camera that the person made stays; a show without keep turns the camera home"
             }
           }
         },
@@ -201,6 +205,18 @@
               "type": "number",
               "description": "pointer move in view points; a drag down raises the camera"
             },
+            "px": {
+              "type": "number",
+              "description": "pan in view points since the last orbit message: the picture moves with the pointer"
+            },
+            "py": {
+              "type": "number",
+              "description": "pan in view points: a positive value moves the picture down"
+            },
+            "dz": {
+              "type": "number",
+              "description": "zoom as the natural log of the scale since the last orbit message: a positive value zooms in"
+            },
             "end": {
               "type": "boolean",
               "description": "true when the pointer goes up: the runtime plans the labels again and answers with a report with the same id"
@@ -210,7 +226,7 @@
               "description": "true: the camera goes home, and the runtime answers with a report with the same id"
             }
           },
-          "description": "turns the camera of every 3D thing about its pivot while a drag runs; moves without end or reset get no answer and two moves that wait together are added; a play, show or load turns the camera home"
+          "description": "turns, pans and zooms the camera of every 3D thing while a drag runs; moves without end or reset get no answer and two moves that wait together are added; a play, show or load turns the camera home"
         }
       ]
     },

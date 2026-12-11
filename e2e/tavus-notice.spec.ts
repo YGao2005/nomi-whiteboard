@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { watchEmotion } from "../src/tavus/emotion";
 import type { TavusEvent } from "../src/tavus/events";
-import { NoticeLane, type NoticeOptions } from "../src/tavus/notice";
+import { isRaisedHand, NoticeLane, type NoticeOptions } from "../src/tavus/notice";
 import type { TalkerEvent } from "../src/tavus/talker";
 
 const lane = (over: Partial<NoticeOptions> = {}) => {
@@ -134,34 +134,135 @@ test.describe("notices: hints", () => {
   });
 });
 
-test.describe("notices: interrupt policy", () => {
-  test("a raised hand interrupts only while the face speaks", () => {
-    const r = lane();
-    r.cue("nomi_learner_cue", camera("raises a hand"));
-    expect(r.log).toEqual([]);
-    r.advance(11_000);
-    r.speak(true);
+test.describe("notices: raised hand", () => {
+  const MATCH = [
+    "raised hands",
+    "The person raised both hands in the air with an expressive face.",
+    "The person raised both hands into the air.",
+    "The person raised both hands.",
+    "The person raised their hands up with palms facing forward",
+    "The person raises both hands with palms facing forward.",
+    "The person raises their hands, palms facing forward, moving from",
+    "raises a hand",
+    "hand up",
+    "hands up in the air",
+    "right hand raised",
+  ];
+  const NOT = [
+    "The person lowered their hands from an upward position.",
+    "The person lowers their hands from an upright position to their w",
+    "The man lowered his hands from being raised to his sides.",
+    "The person's hands move from being raised to gesturing near their chest",
+    "The person's hands moved from raised palms to a gesturing positio",
+    "The person's hands moved from their hips to a shrugging gesture, ",
+    "The person changed from hands on hips to gesturing with open palm",
+    "The person gestures with their hands out to the sides.",
+    "The person moved their hands from their waist to their hips.",
+    "arms up",
+    "waving",
+    "stretches their arms",
+    "brings their hand to their chin",
+    "raises a hand to their face",
+    "hand near the face",
+    "looks away from the screen",
+  ];
+
+  test("the matcher takes an explicit raised hand and nothing near it", () => {
+    for (const text of MATCH) expect(isRaisedHand(text), text).toBe(true);
+    for (const text of NOT) expect(isRaisedHand(text), text).toBe(false);
+  });
+
+  const hands = (over: Partial<NoticeOptions> = {}) => {
+    const raised: boolean[] = [];
+    const r = lane({ raised: (speaking) => raised.push(speaking), ...over });
+    return { ...r, raised };
+  };
+
+  test("one cue does nothing, and two within 8 s fire once", () => {
+    const r = hands();
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    expect(r.raised).toEqual([]);
+    r.advance(5_000);
+    r.cue("nomi_learner_cue", camera("raises both hands"));
+    expect(r.raised).toEqual([false]);
+  });
+
+  test("two cues more than 8 s apart do not fire", () => {
+    const r = hands();
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    r.advance(9_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    expect(r.raised).toEqual([]);
+  });
+
+  test("a hand cue between other camera cues still counts, and other cues do not", () => {
+    const r = hands();
+    r.cue("nomi_learner_cue", camera("gestures with their hands out to the sides"));
+    r.advance(1_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    r.advance(1_000);
     r.cue("nomi_learner_cue", camera("looks away"));
-    r.advance(11_000);
-    r.cue("nomi_learner_cue", camera("brings their hand to their chin"));
-    expect(r.log).toEqual([]);
-    r.advance(11_000);
-    r.cue("nomi_learner_cue", camera("raises a hand"));
-    expect(r.log).toEqual(["interrupt"]);
-    r.advance(11_000);
-    r.cue("nomi_learner_cue", camera("hand up"));
-    expect(r.log).toEqual(["interrupt", "interrupt"]);
+    expect(r.raised).toEqual([]);
+    r.advance(1_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    expect(r.raised).toEqual([false]);
   });
 
-  test("a raised hand repeating inside the window interrupts once", () => {
-    const r = lane();
+  test("after a fire nothing fires for 30 s", () => {
+    const r = hands();
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    r.advance(1_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    r.advance(5_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    r.advance(5_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    expect(r.raised).toEqual([false]);
+    r.advance(30_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    r.advance(1_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    expect(r.raised).toEqual([false, false]);
+  });
+
+  test("it never fires while the learner speaks, and cues from before the speech are forgotten", () => {
+    const r = hands();
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    r.emit({ kind: "user_speaking", on: true });
+    r.advance(1_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    expect(r.raised).toEqual([]);
+    r.emit({ kind: "user_speaking", on: false });
+    r.advance(1_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    expect(r.raised).toEqual([]);
+    r.advance(1_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    expect(r.raised).toEqual([false]);
+  });
+
+  test("it says whether the face was speaking, and without a raised handler it interrupts only then", () => {
+    const r = hands();
     r.speak(true);
-    r.cue("nomi_learner_cue", camera("raises a hand"));
-    r.advance(700);
-    r.cue("nomi_learner_cue", camera("raises a hand"));
-    expect(r.log).toEqual(["interrupt"]);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    r.advance(1_000);
+    r.cue("nomi_learner_cue", camera("raised hands"));
+    expect(r.raised).toEqual([true]);
+    const plain = lane();
+    plain.cue("nomi_learner_cue", camera("raised hands"));
+    plain.advance(1_000);
+    plain.cue("nomi_learner_cue", camera("raised hands"));
+    expect(plain.log).toEqual([]);
+    plain.advance(31_000);
+    plain.speak(true);
+    plain.cue("nomi_learner_cue", camera("raised hands"));
+    plain.advance(1_000);
+    plain.cue("nomi_learner_cue", camera("raised hands"));
+    expect(plain.log).toEqual(["interrupt"]);
   });
+});
 
+test.describe("notices: interrupt policy", () => {
   test("a board cue is marked seen only after a local pen stroke in the last 8 s", () => {
     const r = lane();
     r.cue("nomi_board_cue", board("A red oval was drawn around 'x = 5'"));

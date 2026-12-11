@@ -2,11 +2,10 @@ import "./toolbar.css";
 import { el } from "../dom";
 import { setTip } from "../tooltip";
 import { icon } from "../icons";
-import { BAR_TOOLS, DIVIDER_AFTER, MORE_TOOLS, toolForKey, type BoardTool } from "./catalog";
+import { BOARD_TOOLS, DIVIDER_AFTER, toolForKey, type BoardTool } from "./catalog";
 
 export interface ToolbarState {
   tool: string;
-  locked: boolean;
 }
 
 export interface Toolbar {
@@ -24,8 +23,7 @@ const isEditable = (target: EventTarget | null): boolean =>
     target.tagName === "SELECT");
 
 export const createToolbar = (onTool: (id: string) => void, keys = true): Toolbar => {
-  let state: ToolbarState = { tool: "selection", locked: false };
-  let trayOpen = false;
+  let state: ToolbarState = { tool: "selection" };
   const tiles = new Map<string, HTMLButtonElement>();
 
   const tile = (tool: BoardTool): HTMLButtonElement => {
@@ -41,63 +39,34 @@ export const createToolbar = (onTool: (id: string) => void, keys = true): Toolba
           },
         },
       },
-      el("span", { class: "nomi-tool-glyph" }),
+      el("span", { class: "nomi-tool-glyph" }, icon(tool.icon, { size: "l" })),
       tool.number === null
         ? null
         : el("span", { class: "nomi-tool-number", text: tool.number, attrs: { "aria-hidden": "true" } }),
     );
+    setTip(button, tool.tooltip);
     tiles.set(tool.id, button);
     return button;
   };
 
-  const divider = () => el("span", { class: "nomi-bar-divider" });
-  const bar = el("div", {
+  const element = el("div", {
     class: "nomi-bar-panel nomi-toolbar",
     attrs: { role: "toolbar", "aria-label": "Tools" },
   });
-  for (const tool of BAR_TOOLS) {
-    bar.append(tile(tool));
-    if (tool.id === DIVIDER_AFTER) bar.append(divider());
+  for (const tool of BOARD_TOOLS) {
+    element.append(tile(tool));
+    if (tool.id === DIVIDER_AFTER) element.append(el("span", { class: "nomi-bar-divider" }));
   }
-  const more = el(
-    "button",
-    {
-      class: "nomi-tool nomi-tool-more",
-      attrs: { type: "button", "aria-label": "More tools", "aria-haspopup": "true" },
-      tip: "More tools",
-    },
-    el("span", { class: "nomi-tool-glyph" }, icon("chevronDown", { size: "l" })),
-  );
-  const tray = el("div", {
-    class: "nomi-bar-panel nomi-toolbar-tray",
-    attrs: { role: "toolbar", "aria-label": "More tools" },
-  });
-  tray.hidden = true;
-  for (const tool of MORE_TOOLS) tray.append(tile(tool));
-  bar.append(divider(), more);
-  const element = el("div", { class: "nomi-toolbar-wrap" }, bar, tray);
 
   const paint = () => {
-    for (const tool of [...BAR_TOOLS, ...MORE_TOOLS]) {
+    for (const tool of BOARD_TOOLS) {
       const button = tiles.get(tool.id);
       if (!button) continue;
-      const on = tool.id === "lock" ? state.locked : tool.id === state.tool;
+      const on = tool.id === state.tool;
       button.dataset["on"] = String(on);
       button.setAttribute("aria-pressed", String(on));
-      setTip(button, tool.tooltip);
-      const glyph = button.querySelector(".nomi-tool-glyph");
-      glyph?.replaceChildren(icon(on && tool.iconOn ? tool.iconOn : tool.icon, { size: "l" }));
     }
-    const inTray = MORE_TOOLS.some((tool) => tool.id === state.tool);
-    more.dataset["on"] = String(inTray || trayOpen);
-    more.setAttribute("aria-expanded", String(trayOpen));
-    tray.hidden = !trayOpen;
   };
-
-  more.addEventListener("click", () => {
-    trayOpen = !trayOpen;
-    paint();
-  });
 
   const keydown = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || isEditable(event.target)) return;
@@ -112,9 +81,7 @@ export const createToolbar = (onTool: (id: string) => void, keys = true): Toolba
   return {
     element,
     set: (next) => {
-      const previous = state.tool;
       state = { ...state, ...next };
-      if (state.tool !== previous) trayOpen = false;
       paint();
     },
     state: () => state,

@@ -15,7 +15,6 @@ export interface Face {
   interrupted(): void;
   size(): FaceSize;
   setSize(size: FaceSize): void;
-  covers(): boolean;
   onSize: (size: FaceSize) => void;
 }
 
@@ -132,7 +131,6 @@ export const createFace = (): Face => {
     },
     size: () => element.dataset["size"] as FaceSize,
     setSize,
-    covers: () => element.isConnected && element.dataset["size"] === "full",
     onSize: () => undefined,
   };
   return face;

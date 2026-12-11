@@ -28,18 +28,17 @@ test("the toolbar lists the tools of board-tools.json in order, with numbers and
   page,
 }) => {
   const problems = await open(page);
-  const bar = file.tools.filter((tool) => !tool.tray);
-  const tiles = page.locator(".nomi-toolbar > .nomi-tool:not(.nomi-tool-more)");
-  await expect(tiles).toHaveCount(bar.length);
+  const tiles = page.locator(".nomi-toolbar > .nomi-tool");
+  await expect(tiles).toHaveCount(file.tools.length);
   const names = await tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label")));
-  expect(names).toEqual(bar.map((tool) => tool.name));
+  expect(names).toEqual(file.tools.map((tool) => tool.name));
   const titles = await tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-tip")));
-  expect(titles).toEqual(bar.map((tool) => tool.tooltip));
+  expect(titles).toEqual(file.tools.map((tool) => tool.tooltip));
   await expect(page.locator(".nomi-toolbar .nomi-tool-number")).toHaveText(
-    bar.filter((tool) => tool.number !== null).map((tool) => tool.number),
+    file.tools.filter((tool) => tool.number !== null).map((tool) => tool.number),
   );
   await expect(page.getByRole("button", { name: "Selection" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".nomi-toolbar .nomi-bar-divider")).toHaveCount(2);
+  await expect(page.locator(".nomi-toolbar .nomi-bar-divider")).toHaveCount(1);
   expect(problems).toEqual([]);
 });
 
@@ -48,7 +47,7 @@ test("a click, a letter and a number choose the tool, but not while typing", asy
   await page.getByRole("button", { name: "Ellipse" }).click();
   await page.keyboard.press("r");
   await page.keyboard.press("3");
-  await page.keyboard.press("q");
+  await page.keyboard.press("n");
   await page.keyboard.press("m");
   await page.keyboard.press("/");
   await page.keyboard.type("rect 3");
@@ -56,26 +55,21 @@ test("a click, a letter and a number choose the tool, but not while typing", asy
     "tool:ellipse",
     "tool:rectangle",
     "tool:diamond",
-    "tool:lock",
+    "tool:sticky",
     "mute:true",
     "typing:true",
   ]);
 });
 
-test("the active tool, the lock and the more tray follow the state", async ({ page }) => {
+test("the active tool follows the state", async ({ page }) => {
   await open(page);
-  await setChrome(page, { tool: "draw", locked: true });
+  await setChrome(page, { tool: "draw" });
   await expect(page.getByRole("button", { name: "Draw" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Selection" })).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("button", { name: "Lock" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator('[data-tool="lock"] [data-icon="toolLock"]')).toHaveCount(1);
-  await expect(page.locator(".nomi-toolbar-tray")).toBeHidden();
-  await page.getByRole("button", { name: "More tools" }).click();
-  await expect(page.locator(".nomi-toolbar-tray .nomi-tool")).toHaveCount(1);
   await page.getByRole("button", { name: "Sticky note" }).click();
   await setChrome(page, { tool: "sticky" });
-  await expect(page.locator(".nomi-toolbar-tray")).toBeHidden();
-  await expect(page.locator(".nomi-tool-more")).toHaveAttribute("data-on", "true");
+  await expect(page.getByRole("button", { name: "Sticky note" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Draw" })).toHaveAttribute("aria-pressed", "false");
   expect(await events(page)).toEqual(["tool:sticky"]);
 });
 

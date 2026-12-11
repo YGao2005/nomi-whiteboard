@@ -1,5 +1,5 @@
 import { el } from "../ui/dom";
-import { DEMO_PROMPTS } from "../demo-prompts";
+import { startPrompts } from "../demo-prompts";
 import { forgetKeys, hasKeys, loadKeys, saveKeys, type Keys } from "../keys/store";
 import { explainError, type Explained } from "./errors";
 import { CODE_KEY, MODE_KEY, type Chosen } from "./handoff";
@@ -114,7 +114,7 @@ const keyField = (id: string, label: string, placeholder: string, value: string)
 export const mountStart = (root: HTMLElement, options: StartOptions): void => {
   const storage = options.storage ?? localStorage;
   const session = options.session ?? sessionStorage;
-  const prompts = options.prompts ?? DEMO_PROMPTS;
+  const prompts = options.prompts ?? startPrompts();
   let way: Way | null = null;
 
   const show = (page: HTMLElement) => {

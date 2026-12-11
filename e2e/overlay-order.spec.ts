@@ -29,13 +29,12 @@ const addFace = (page: Page) =>
     document.querySelector(".nomi-shell-top")?.append(face);
   });
 
-test("every menu and tray draws above the tutor's face tile", async ({ page }) => {
+test("every menu draws above the tutor's face tile", async ({ page }) => {
   await page.goto(REPLAY);
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
   for (const [button, menu] of [
     ["Lesson menu", ".nomi-lesson-menu-list"],
     ["Board menu", ".nomi-shell-menu .nomi-menu-list"],
-    ["More tools", ".nomi-toolbar-tray"],
   ] as const) {
     await page.getByRole("button", { name: button }).click();
     const list = page.locator(menu);

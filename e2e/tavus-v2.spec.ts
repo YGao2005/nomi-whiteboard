@@ -10,6 +10,7 @@ import {
   TalkSse,
   termsIn,
   termsOfBlock,
+  turnsOf,
 } from "../src/tavus/lines2";
 
 const DRAW = {
@@ -47,13 +48,13 @@ test("block terms: the tags of a block map to term numbers, and an unknown tag m
   expect(termsOfBlock(terms, ["pedal"])).toEqual([]);
 });
 
-test("reveal: a block comes out before the sentence that names its term, in order, and the rest at the end", () => {
+test("reveal: the first block comes out at once, the others before the sentence that names their term, and the rest at the end", () => {
   const reveal = new Reveal(["big gear", "small gear", "chain"]);
   const blocks = [block("big", "big gear"), block("small", "small gear"), block("loose", "pedal")];
   expect(reveal.sentence("Gears trade speed for force.")).toEqual([]);
-  expect(reveal.arrive(blocks.slice(0, 2))).toEqual([]);
-  expect(reveal.sentence("The small gear turns four times.")).toEqual([]);
-  expect(reveal.sentence("The big gear turns once.")).toEqual([blocks[0], blocks[1]]);
+  expect(reveal.arrive(blocks.slice(0, 2))).toEqual([blocks[0]]);
+  expect(reveal.sentence("The big gear turns once.")).toEqual([]);
+  expect(reveal.sentence("The small gear turns four times.")).toEqual([blocks[1]]);
   expect(reveal.arrive(blocks)).toEqual([]);
   expect(reveal.complete).toBe(false);
   expect(reveal.finish()).toEqual([blocks[2]]);
@@ -98,4 +99,13 @@ test("drawer limit: 3D asks get 120 s, others 60 s", () => {
   expect(drawerLimit(DRAW)).toBe(60_000);
   expect(drawerLimit({ ...DRAW, idea: "a cube that rotates" })).toBe(120_000);
   expect(drawerLimit({ ...DRAW, terms: ["the model", "orbit"] })).toBe(120_000);
+});
+
+test("turns: Nomi lines are the tutor's turns and Person lines are the learner's, never Nomi's own words as the user", () => {
+  expect(turnsOf(["Nomi: Hi there.", "Nomi: What do you know?", "Person: not much", "Nomi: Fine."])).toEqual([
+    { role: "assistant", content: "Hi there. What do you know?" },
+    { role: "user", content: "not much" },
+    { role: "assistant", content: "Fine." },
+  ]);
+  expect(turnsOf([])).toEqual([]);
 });

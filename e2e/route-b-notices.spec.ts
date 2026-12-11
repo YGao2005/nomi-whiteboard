@@ -119,3 +119,30 @@ test("route B: what Tavus notices goes to the tutor as notes, not as the person'
   expect(user).toContain("noticed: voice: an excited tone");
   expect(user).toContain("the small one");
 });
+
+test("route B: a raised hand becomes a turn for the tutor", async ({ page }) => {
+  const chats = await open(page);
+  await expect.poll(() => chats.length).toBeGreaterThan(0);
+  await page.evaluate(() => {
+    window.__roomB.emit({ message_type: "conversation", event_type: "system.pal_present" });
+  });
+  await expect(page.locator(".nomi-notices-pill")).toBeVisible();
+  const before = chats.length;
+  const raise = () =>
+    page.evaluate(() => {
+      window.__roomB.emit({
+        message_type: "conversation",
+        event_type: "conversation.perception_tool_call",
+        conversation_id: "c1",
+        properties: { name: "nomi_learner_cue", arguments: { cue: "raises a hand" } },
+      });
+    });
+  await raise();
+  await page.waitForTimeout(500);
+  expect(chats.length).toBe(before);
+  await raise();
+  await expect(page.locator(".nomi-notices-chip")).toContainText("You raised your hand");
+  await expect.poll(() => chats.length).toBeGreaterThan(before);
+  const last = JSON.parse(chats.at(-1) ?? "{}") as { messages: { role: string; content: string }[] };
+  expect(last.messages.find((m) => m.role === "user")?.content).toContain("The person raised their hand.");
+});

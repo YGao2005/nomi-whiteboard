@@ -31,13 +31,21 @@ export interface Size {
   h: number;
 }
 
+export interface Turn {
+  dx: number;
+  dy: number;
+  px: number;
+  py: number;
+  dz: number;
+}
+
 export type ToPage =
   | { cmd: "load"; id: number; slide: Slide; floorPt: number; viewPt: Size; backing: number; motion: boolean }
   | { cmd: "add"; id: number; parts?: string[]; ink?: Stroke[] }
   | { cmd: "play"; id: number; step: number; speed?: number; within?: number }
-  | { cmd: "show"; id: number; step: number }
+  | { cmd: "show"; id: number; step: number; keep?: boolean }
   | { cmd: "snapshot"; id: number }
-  | { cmd: "orbit"; id: number; dx: number; dy: number; end?: boolean; reset?: boolean };
+  | ({ cmd: "orbit"; id: number; end?: boolean; reset?: boolean } & Partial<Turn>);
 
 export interface ReportError {
   step: number;
