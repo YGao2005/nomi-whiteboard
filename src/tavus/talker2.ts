@@ -39,15 +39,24 @@ interface Line {
   text: string;
   norm: string;
   started: boolean;
+  release: (() => void) | null;
+}
+
+interface Drawing {
+  reveal: Reveal;
+  abort: AbortController;
+  running: boolean;
+  held: string[];
 }
 
 interface Run {
   call: ModelCall;
   sink: ModelSink;
   controller: AbortController;
-  drawer: AbortController | null;
   reveal: Reveal | null;
   lines: Line[];
+  queue: string[];
+  inflight: number;
   ask: string | null;
   done: string | null;
   ended: boolean;
@@ -63,6 +72,8 @@ const DRAWER_BRIEF =
 const SLIDE_SIZE =
   "Call `slide(title, T, draw, { w, h })` with the board size given above when it is not 1280 x 720.";
 const SAID_KEPT = 6;
+const AHEAD = 2;
+const LINE_RELEASE_MS = 6000;
 
 const threeDOf = (system: string): string => {
   const a = system.indexOf("3D: when the topic");
@@ -118,6 +129,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
   private readonly url: string;
   private readonly send: typeof fetch;
   private run: Run | null = null;
+  private drawing: Drawing | null = null;
   private begun = false;
   private asked = "";
 
@@ -138,6 +150,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     const line = run.lines.find((l) => !l.started && l.norm.startsWith(head));
     if (!line) return;
     line.started = true;
+    line.release?.();
     for (const at of termsIn(line.text, run.reveal.terms)) skeleton.show(at);
   }
 
@@ -149,9 +162,10 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       call,
       sink,
       controller: new AbortController(),
-      drawer: null,
       reveal: null,
       lines: [],
+      queue: [],
+      inflight: 0,
       ask: null,
       done: null,
       ended: false,
@@ -161,6 +175,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     };
     this.run = run;
     this.options.skeleton?.clear();
+    this.adopt(run);
     let cancelFallback: (() => void) | null = null;
     const fallBack = () => {
       if (run.closed) return;
@@ -176,11 +191,20 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     return () => {
       run.closed = true;
       run.controller.abort();
-      run.drawer?.abort();
       this.options.skeleton?.clear();
       cancelFallback?.();
       if (this.run === run) this.run = null;
     };
+  }
+
+  private adopt(run: Run): void {
+    const drawing = this.drawing;
+    if (!drawing) return;
+    this.note("drawer:adopted", String(drawing.held.length));
+    run.reveal = drawing.reveal;
+    run.drawing = drawing.running;
+    const held = drawing.held.splice(0);
+    if (held.length > 0) this.blocks(run, held);
   }
 
   private note(name: string, detail?: string): void {
@@ -225,6 +249,29 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     run.sink.delta(text);
   }
 
+  private pump(run: Run): void {
+    while (!run.closed && run.queue.length > 0 && run.inflight < AHEAD) {
+      const text = run.queue.shift() ?? "";
+      if (run.reveal) this.blocks(run, run.reveal.sentence(text));
+      const line: Line = { text, norm: normalize(text), started: false, release: null };
+      run.inflight += 1;
+      let cancel: (() => void) | null = null;
+      line.release = () => {
+        if (!line.release) return;
+        line.release = null;
+        cancel?.();
+        run.inflight -= 1;
+        this.pump(run);
+      };
+      cancel = this.after(() => {
+        line.release?.();
+      }, LINE_RELEASE_MS);
+      run.lines.push(line);
+      this.push(run, `say: ${text}\n`);
+    }
+    this.settle(run);
+  }
+
   private blocks(run: Run, codes: string[]): void {
     const first = (run.reveal?.pushed ?? codes.length) - codes.length;
     for (const [at, code] of codes.entries()) {
@@ -238,9 +285,8 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     if (event.name === "say") {
       const text = typeof event.data["text"] === "string" ? event.data["text"].trim() : "";
       if (text === "") return;
-      if (run.reveal) this.blocks(run, run.reveal.sentence(text));
-      run.lines.push({ text, norm: normalize(text), started: false });
-      this.push(run, `say: ${text}\n`);
+      run.queue.push(text);
+      this.pump(run);
     } else if (event.name === "draw") {
       const draw = drawOf(event.data);
       if (draw && !run.reveal) this.startDrawer(run, draw, chat, context);
@@ -255,15 +301,21 @@ export class TalkerV2GatewayTransport implements ModelTransport {
   }
 
   private startDrawer(run: Run, draw: DrawCall, chat: Chat, context: string): void {
+    this.drawing?.abort.abort();
     const reveal = new Reveal(draw.terms);
+    const abort = new AbortController();
+    const drawing: Drawing = { reveal, abort, running: true, held: [] };
+    this.drawing = drawing;
     run.reveal = reveal;
     run.drawing = true;
     this.options.skeleton?.plan(draw.terms);
-    const abort = new AbortController();
-    run.drawer = abort;
     const stop = this.after(() => {
       abort.abort();
     }, drawerLimit(draw));
+    const live = (): Run | null => {
+      const now = this.run;
+      return now && !now.closed && now.reveal === reveal ? now : null;
+    };
     let text = "";
     let seen = 0;
     this.note("drawer:start");
@@ -271,19 +323,26 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       .draw(drawerChatV2(chat, briefOf(draw), context), abort.signal, (delta) => {
         text += delta;
         const codes = [...text.matchAll(CODE)].map((m) => m[1] ?? "");
-        if (codes.length === seen || run.closed) return;
+        if (codes.length === seen) return;
         if (seen === 0) this.note("drawer:first-block");
         seen = codes.length;
-        this.blocks(run, reveal.arrive(codes));
+        const due = reveal.arrive(codes);
+        const now = live();
+        if (now) this.blocks(now, due);
+        else drawing.held.push(...due);
       })
       .catch((error: unknown) => {
         this.note("drawer:failed", error instanceof Error ? error.message : String(error));
       })
       .finally(() => {
         stop();
-        run.drawing = false;
+        drawing.running = false;
         this.note("drawer:done", String(seen));
-        if (!run.closed) this.settle(run);
+        const now = live();
+        if (now) {
+          now.drawing = false;
+          this.settle(now);
+        }
       });
   }
 
@@ -296,8 +355,9 @@ export class TalkerV2GatewayTransport implements ModelTransport {
   }
 
   private settle(run: Run): void {
-    if (run.closed || !run.ended || run.drawing) return;
+    if (run.closed || !run.ended || run.drawing || run.queue.length > 0) return;
     if (run.reveal) this.blocks(run, run.reveal.finish());
+    if (this.drawing?.reveal === run.reveal) this.drawing = null;
     this.finish(run, false);
   }
 
