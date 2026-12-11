@@ -116,3 +116,59 @@
 [data-app="starting"] .nomi-app-begin {
   display: none;
 }
+
+.nomi-orbit-reset {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--nomi-space-l);
+  height: var(--nomi-space-l);
+  padding: 0;
+  border: var(--nomi-stroke-heavy) solid var(--nomi-field-edge);
+  border-radius: var(--nomi-radius-xl);
+  background: var(--nomi-surface);
+  color: var(--nomi-text-primary);
+  cursor: pointer;
+}
+
+.nomi-orbit-reset[hidden],
+.nomi-orbit-hint[hidden] {
+  display: none;
+}
+
+.nomi-orbit-hint {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  padding: 3px 7px;
+  border: var(--nomi-stroke-light) solid color-mix(in srgb, var(--nomi-text-primary) 18%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--nomi-secondary-fill) 92%, var(--nomi-surface));
+  color: var(--nomi-text-secondary);
+  font: 400 11px/14px var(--nomi-font-ui);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: nomi-orbit-hint 6s ease-out forwards;
+}
+
+@keyframes nomi-orbit-hint {
+  0%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.viewport[data-drag="select"][data-orbit="ready"] {
+  cursor: grab;
+}
+
+.viewport[data-drag="select"][data-orbit="drag"] {
+  cursor: grabbing;
+}

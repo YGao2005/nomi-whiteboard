@@ -1,5 +1,5 @@
 import { BOARD_SIZE } from "../canvas/slots";
-import type { BoardPage, Report, Slide, Stroke, ToHost, ToPage } from "./messages";
+import type { BoardPage, Report, Slide, Stroke, ToHost, ToPage, Turn } from "./messages";
 import { canRenderWebgl } from "./webgl";
 
 export { BOARD_SIZE };
@@ -104,8 +104,11 @@ export class BoardHost {
     this.post({ cmd: "add", id: this.slideId, ink: strokes });
   }
 
-  async show(step: number): Promise<Report> {
-    const answer = await this.send({ cmd: "show", id: this.nextId(), step }, "report");
+  async show(step: number, options: { keep?: boolean } = {}): Promise<Report> {
+    const answer = await this.send(
+      { cmd: "show", id: this.nextId(), step, ...(options.keep ? { keep: true } : {}) },
+      "report",
+    );
     return reportOf(answer.report, "show");
   }
 
@@ -116,6 +119,20 @@ export class BoardHost {
     const { onPlaced, ...pen } = options;
     const answer = await this.send({ cmd: "play", id: this.nextId(), step, ...pen }, "played", onPlaced);
     return { report: reportOf(answer.report, "play"), step };
+  }
+
+  orbit(move: Partial<Turn>): void {
+    this.post({ cmd: "orbit", id: this.nextId(), ...move });
+  }
+
+  async endOrbit(move: Partial<Turn> = {}): Promise<Report> {
+    const answer = await this.send({ cmd: "orbit", id: this.nextId(), end: true, ...move }, "report");
+    return reportOf(answer.report, "orbit");
+  }
+
+  async resetOrbit(): Promise<Report> {
+    const answer = await this.send({ cmd: "orbit", id: this.nextId(), reset: true }, "report");
+    return reportOf(answer.report, "orbit");
   }
 
   async snapshot(): Promise<string> {

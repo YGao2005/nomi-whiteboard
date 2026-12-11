@@ -30,6 +30,7 @@ const CLICK_SIZE: Record<string, [number, number]> = {
 const CLICK_LENGTH = 160;
 const HEAD = 14;
 const SELECT_PAD = 6;
+const MOVE_BAND = 14;
 const FILL_SHARE = 22;
 const NOTE_FILL = 2;
 
@@ -390,6 +391,27 @@ export class SketchLayer {
 
   private own(): Shape[] {
     return this.board.list().filter((shape) => shape.kind !== "pen" && shape.kind !== "thing");
+  }
+
+  claims(at: Point): boolean {
+    const zoom = this.viewport.view.zoom;
+    if (topmostAt(this.own(), at, zoom)) return true;
+    const band = MOVE_BAND / zoom;
+    return this.selected.some((id) => {
+      const shape = this.board.get(id);
+      if (shape?.kind !== "thing") return false;
+      const inBox = (pad: number) =>
+        at[0] >= shape.x + pad &&
+        at[0] <= shape.x + shape.w - pad &&
+        at[1] >= shape.y + pad &&
+        at[1] <= shape.y + shape.h - pad;
+      return inBox(-band) && !inBox(band);
+    });
+  }
+
+  pick(at: Point): void {
+    const hit = this.findThing?.(at);
+    if (hit) this.select([hit.id]);
   }
 
   private erase(at: Point): void {
