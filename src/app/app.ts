@@ -80,6 +80,7 @@ export interface LessonAppOptions {
   gateway: string;
   topic: string;
   voice: VoiceMode;
+  talkOver?: boolean;
   replay?: Fixtures;
   transport?: ModelTransport;
   pictures?: PictureSource;
@@ -690,6 +691,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   const makeVoice = (): DeepgramVoice =>
     new DeepgramVoice({
       link: speechLink({ url: gateway, code }),
+      ...(options.talkOver === undefined ? {} : { talkOver: options.talkOver }),
       onBarge: () => {
         mark("barge-in");
         controller?.talk();

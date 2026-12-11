@@ -116,6 +116,9 @@ const launch = async (
     ...(media || plan?.tour ? { onboarding: { kind: "lesson" as const } } : {}),
     ...(plan?.notice ? { notice: `${NO_FACE} The lesson goes on with voice only.` } : {}),
     ...(plan?.speech || params.get("speech") === "1" ? { speech: true } : {}),
+    ...(params.get("talkover") === "1" || params.get("talkover") === "0"
+      ? { talkOver: params.get("talkover") === "1" }
+      : {}),
     tavus: {
       capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : "600")),
       ...(routeA ? { route: "a" as const } : {}),

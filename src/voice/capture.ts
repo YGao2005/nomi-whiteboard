@@ -39,6 +39,7 @@ registerProcessor("nomi-downsample", Downsample);
 
 export interface Capture {
   echoCancel: boolean;
+  label: string;
   stop(): void;
 }
 
@@ -83,6 +84,7 @@ export const startCapture = async (options: CaptureOptions): Promise<Capture> =>
   source.connect(node);
   return {
     echoCancel: track.getSettings().echoCancellation === true,
+    label: track.label,
     stop: () => {
       source.disconnect();
       node.port.onmessage = null;

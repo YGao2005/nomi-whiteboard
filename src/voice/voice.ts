@@ -3,7 +3,16 @@ import type { Refusal } from "../lesson/gateway";
 import { AuraSpeaker, type AuraTiming } from "./aura";
 import { BargeGuard } from "./barge";
 import { startCapture, type Capture } from "./capture";
+import { VoiceGate } from "./gate";
 import { ListenLink, type ListenOptions } from "./link";
+import {
+  listeningOf,
+  talksOver,
+  wearsHeadphones,
+  type DeviceList,
+  type Listening,
+  type TalkOver,
+} from "./route";
 import type { SpeechLink } from "./session";
 import { Transcript } from "./transcript";
 
@@ -18,6 +27,8 @@ export interface VoiceOptions {
   onRefused: (refusal: Refusal) => void;
   onNote?: (name: string, detail?: string) => void;
   rotateBeforeMs?: number;
+  talkOver?: TalkOver;
+  devices?: DeviceList & Pick<EventTarget, "addEventListener" | "removeEventListener">;
 }
 
 export class VoiceEars implements Ears {
@@ -39,6 +50,8 @@ export class DeepgramVoice {
   readonly context: AudioContext;
   readonly ears = new VoiceEars(this);
   echoCancel = false;
+  listening: Listening = "speakers";
+  private readonly gate = new VoiceGate();
   private readonly transcript = new Transcript();
   private readonly guard = new BargeGuard();
   private readonly listen: ListenLink;
@@ -46,7 +59,8 @@ export class DeepgramVoice {
   private handlers: EarsHandlers | null = null;
   private carry = false;
   private closed = false;
-  private silence = new ArrayBuffer(0);
+  private inputLabel = "";
+  private routed = false;
 
   constructor(private readonly options: VoiceOptions) {
     this.context = options.context ?? new AudioContext();
@@ -100,7 +114,10 @@ export class DeepgramVoice {
     });
     this.capture = capture;
     this.echoCancel = capture.echoCancel;
-    this.options.onNote?.("voice:mic", capture.echoCancel ? "echo-cancel" : "gated");
+    this.inputLabel = capture.label;
+    this.options.onNote?.("voice:mic", capture.echoCancel ? "echo-cancel" : "no-echo-cancel");
+    await this.route();
+    this.watchDevices();
     try {
       await this.listen.start();
     } catch (error) {
@@ -110,8 +127,31 @@ export class DeepgramVoice {
     }
   }
 
+  private get devices(): NonNullable<VoiceOptions["devices"]> | null {
+    return this.options.devices ?? (typeof navigator === "undefined" ? null : navigator.mediaDevices);
+  }
+
+  private readonly rerouted = (): void => {
+    void this.route();
+  };
+
+  private async route(): Promise<void> {
+    const devices = this.devices;
+    const headphones = devices ? await wearsHeadphones(devices, this.inputLabel) : false;
+    const next = listeningOf(this.options.talkOver ?? null, headphones);
+    if (next === this.listening && this.routed) return;
+    this.routed = true;
+    this.listening = next;
+    this.options.onNote?.("voice:route", next);
+  }
+
+  private watchDevices(): void {
+    this.devices?.addEventListener("devicechange", this.rerouted);
+  }
+
   close(): void {
     this.closed = true;
+    this.devices?.removeEventListener("devicechange", this.rerouted);
     this.speaker.stop();
     this.listen.close();
     this.capture?.stop();
@@ -138,19 +178,25 @@ export class DeepgramVoice {
     this.transcript.rebase();
   }
 
+  private get deaf(): boolean {
+    return this.muted || (this.speaker.recentlySpoke() && !talksOver(this.listening));
+  }
+
   private chunk(pcm: ArrayBuffer): void {
     if (this.closed) return;
-    const deaf = this.muted || (!this.echoCancel && this.speaker.recentlySpoke());
-    if (!deaf) {
-      this.listen.send(pcm);
+    if (this.deaf) {
+      this.gate.reset();
+      this.listen.idle();
       return;
     }
-    if (this.silence.byteLength !== pcm.byteLength) this.silence = new ArrayBuffer(pcm.byteLength);
-    this.listen.send(this.silence.slice(0));
+    const voiced = this.gate.push(pcm);
+    for (const piece of voiced) this.listen.send(piece);
+    if (voiced.length === 0) this.listen.idle();
   }
 
   private heard(isFinal: boolean, text: string): void {
     if (this.closed || this.muted) return;
+    if (!this.attached && this.deaf) return;
     this.transcript.push(isFinal, text);
     if (this.handlers) {
       const view = this.transcript.view();

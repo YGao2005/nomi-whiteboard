@@ -1,7 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { open } from "./support/entry";
 import { drag, shapes, tool } from "./support/sketch";
-import { dayLimitSocket, deepgram, speak, ticket, ticketRefused, type Rig } from "./support/deepgram";
+import {
+  dayLimitSocket,
+  deepgram,
+  KEEP_ALIVE,
+  speak,
+  ticket,
+  ticketRefused,
+  type Rig,
+  type RigOptions,
+} from "./support/deepgram";
 import {
   FACE_ENDED,
   RESET,
@@ -24,13 +33,11 @@ test.use({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
 const OPENING = "A vaccine shows your body a harmless piece of a germ.";
 const SERVED = { ai: true, tavus: false, lessons_left: 3, voice: "deepgram", speech: true };
 
-interface Setup {
-  aec?: boolean;
+interface Setup extends RigOptions {
   ms?: number;
   query?: string;
   scripts?: Script[];
   served?: Record<string, unknown>;
-  refuse?: Record<string, unknown>;
   speakFails?: boolean;
 }
 
@@ -54,6 +61,9 @@ const begin = async (page: Page, setup: Setup = {}) => {
   const dg = await deepgram(page, {
     ...(setup.aec === undefined ? {} : { aec: setup.aec }),
     ...(setup.refuse ? { refuse: setup.refuse } : {}),
+    ...(setup.quiet === undefined ? {} : { quiet: setup.quiet }),
+    ...(setup.inputLabel === undefined ? {} : { inputLabel: setup.inputLabel }),
+    ...(setup.outputLabel === undefined ? {} : { outputLabel: setup.outputLabel }),
   });
   held.rig = dg;
   await open(page, setup.query ?? "");
@@ -68,6 +78,19 @@ const firstAudio = (page: Page, nth = 1) =>
     .toBeGreaterThanOrEqual(nth);
 
 const names = async (page: Page, name: string) => (await marks(page)).filter((m) => m.name === name);
+
+const played = async (page: Page): Promise<number[]> =>
+  (await names(page, "aura:first-audio")).map(
+    (m) => (JSON.parse(m.detail ?? "{}") as { chars: number }).chars,
+  );
+
+const SECOND = "Your body learns its shape.";
+const TALK_OVER = "&talkover=1";
+
+const listening = async (dg: Rig) => (await dg.constructed()).filter((s) => s.url.includes("/speech/listen"));
+
+const keepAlives = (dg: Rig, socket = 0) =>
+  (dg.sockets[socket]?.texts ?? []).filter((t) => t === KEEP_ALIVE).length;
 
 test("the server names Deepgram: no Tavus call, the tutor's lines are Aura's, the browser voice and ears stay silent", async ({
   page,
@@ -96,8 +119,10 @@ test("the mic is asked for with echo cancellation, and audio goes to the one lis
     noiseSuppression: true,
     channelCount: 1,
   });
-  expect(dg.sockets[0]?.url).toContain("/demo/speech/listen?ticket=ticket-");
-  expect(dg.sockets[0]?.url.startsWith("wss://")).toBe(true);
+  expect(dg.sockets[0]?.url).toBe("wss://gw.test/demo/speech/listen");
+  expect(await listening(dg)).toEqual([
+    { url: "wss://gw.test/demo/speech/listen", protocols: ["nomi.ticket", "ticket-0"] },
+  ]);
   await expect.poll(() => dg.sockets[0]?.frames.length ?? 0, { timeout: 15_000 }).toBeGreaterThan(5);
   expect((await names(page, "voice:mic"))[0]?.detail).toBe("echo-cancel");
 });
@@ -105,10 +130,9 @@ test("the mic is asked for with echo cancellation, and audio goes to the one lis
 test("talking over Nomi with three real words stops it and the words are the person's answer", async ({
   page,
 }) => {
-  const { dg, roles } = await begin(page, { ms: 6_000 });
+  const { dg, roles } = await begin(page, { ms: 6_000, query: TALK_OVER });
   await reach(page);
   await firstAudio(page);
-  const before = dg.speaks.length;
   dg.say("wait why", false);
   await page.waitForTimeout(400);
   expect(await names(page, "barge-in")).toHaveLength(0);
@@ -121,51 +145,115 @@ test("talking over Nomi with three real words stops it and the words are the per
   const asked = roles().length;
   await expect.poll(() => roles().length, { timeout: 30_000 }).toBeGreaterThan(asked);
   await expect.poll(() => dg.speaks.map((s) => s.text), { timeout: 30_000 }).toContain("Voice only now.");
-  expect(dg.speaks.map((s) => s.text)).not.toContain("Your body learns its shape.");
-  expect(before).toBe(1);
+  const lines = await played(page);
+  expect(lines[0]).toBe(OPENING.length);
+  expect(lines).not.toContain(SECOND.length);
 });
 
 test("Nomi's own words coming back through the mic never cut it, and its lines go on", async ({ page }) => {
-  const { dg } = await begin(page, { ms: 1_500 });
+  const { dg } = await begin(page, { ms: 1_500, query: TALK_OVER });
   await reach(page);
   await firstAudio(page);
   dg.say("a vaccine shows your body", false);
   dg.say("a vaccine shows your body a harmless piece", true);
   dg.say("harmless piece of a germ", false);
-  await expect
-    .poll(() => dg.speaks.map((s) => s.text), { timeout: 30_000 })
-    .toContain("Your body learns its shape.");
+  await expect.poll(() => played(page), { timeout: 30_000 }).toEqual([OPENING.length, SECOND.length]);
   expect(await names(page, "barge-in")).toHaveLength(0);
 });
 
-test("with echo cancellation the open mic carries sound while Nomi speaks", async ({ page }) => {
-  const on = await begin(page, { aec: true, ms: 2_500 });
-  await reach(page);
+const duringLine = async (page: Page, dg: Rig, ms = 1_100) => {
   await firstAudio(page);
   const started = Date.now();
-  await page.waitForTimeout(1_200);
-  const open = (on.dg.sockets[0]?.frames ?? []).filter((f) => f.at > started && f.at < started + 1_100);
-  expect(open.length).toBeGreaterThan(3);
-  expect(open.some((f) => !f.silent)).toBe(true);
-});
+  await page.waitForTimeout(ms + 100);
+  return (dg.sockets[0]?.frames ?? []).filter((f) => f.at > started && f.at < started + ms);
+};
 
-test("without echo cancellation the mic still streams, but only silence while Nomi speaks and just after", async ({
+test("on speakers the open mic is gated while Nomi speaks, even when the browser reports echo cancellation", async ({
   page,
 }) => {
-  const { dg } = await begin(page, { aec: false, ms: 2_500 });
+  const { dg } = await begin(page, { aec: true, ms: 2_500 });
+  await reach(page);
+  expect(await duringLine(page, dg)).toEqual([]);
+  expect((await names(page, "voice:route"))[0]?.detail).toBe("speakers");
+  await expect.poll(() => keepAlives(dg), { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect.poll(() => (dg.sockets[0]?.frames ?? []).length, { timeout: 15_000 }).toBeGreaterThan(3);
+});
+
+test("talk over Nomi, asked for on the address, opens the mic during its turn", async ({ page }) => {
+  const { dg } = await begin(page, { ms: 2_500, query: TALK_OVER });
+  await reach(page);
+  const open = await duringLine(page, dg);
+  expect(open.length).toBeGreaterThan(3);
+  expect(open.some((f) => !f.silent)).toBe(true);
+  expect((await names(page, "voice:route"))[0]?.detail).toBe("asked-on");
+});
+
+test("headphones named by the default output open the mic during Nomi's turn with no option", async ({
+  page,
+}) => {
+  const { dg } = await begin(page, { ms: 2_500, outputLabel: "Default - AirPods Pro" });
+  await reach(page);
+  expect((await duringLine(page, dg)).length).toBeGreaterThan(3);
+  expect((await names(page, "voice:route"))[0]?.detail).toBe("headphones");
+});
+
+test("a headset named by the microphone counts when the browser lists no outputs", async ({ page }) => {
+  const { dg } = await begin(page, { ms: 2_500, outputLabel: null, inputLabel: "Headset Microphone" });
+  await reach(page);
+  expect((await duringLine(page, dg)).length).toBeGreaterThan(3);
+  expect((await names(page, "voice:route"))[0]?.detail).toBe("headphones");
+});
+
+test("talk over off keeps the mic gated even with headphones", async ({ page }) => {
+  const { dg } = await begin(page, { ms: 2_500, outputLabel: "Default - AirPods Pro", query: "&talkover=0" });
+  await reach(page);
+  expect(await duringLine(page, dg)).toEqual([]);
+  expect((await names(page, "voice:route"))[0]?.detail).toBe("asked-off");
+});
+
+test("on speakers a person cannot cut Nomi with their voice, and the line is played to its end", async ({
+  page,
+}) => {
+  const { dg } = await begin(page, { ms: 3_000 });
   await reach(page);
   await firstAudio(page);
-  expect((await names(page, "voice:mic"))[0]?.detail).toBe("gated");
-  const started = Date.now();
+  dg.say("wait why does that happen", false);
+  await page.waitForTimeout(500);
+  expect(await names(page, "barge-in")).toHaveLength(0);
+});
+
+test("an idle mic is not streamed: nothing but KeepAlive reaches the socket while nobody speaks", async ({
+  page,
+}) => {
+  const { dg } = await begin(page, { quiet: true, outputLabel: "Default - AirPods Pro" });
+  await reach(page);
+  await expect.poll(() => keepAlives(dg), { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+  expect(dg.sockets[0]?.frames).toEqual([]);
+  expect(dg.sockets[0]?.texts.every((t) => t === KEEP_ALIVE)).toBe(true);
+});
+
+test("when a voice starts, a short pre-roll goes first, then the voice, then a hangover, and the socket goes quiet again", async ({
+  page,
+}) => {
+  const { dg } = await begin(page, { quiet: true, outputLabel: "Default - AirPods Pro" });
+  await reach(page);
+  await expect.poll(() => keepAlives(dg), { timeout: 20_000 }).toBeGreaterThanOrEqual(1);
+  const frames = () => dg.sockets[0]?.frames ?? [];
+  expect(frames()).toEqual([]);
+  await dg.loud(true);
+  await page.waitForTimeout(1_000);
+  await dg.loud(false);
+  await expect.poll(() => frames().length, { timeout: 10_000 }).toBeGreaterThan(14);
+  await page.waitForTimeout(1_500);
+  const all = frames();
+  const first = all.findIndex((f) => !f.silent);
+  const last = all.findLastIndex((f) => !f.silent);
+  expect(first).toBeGreaterThanOrEqual(2);
+  expect(first).toBeLessThanOrEqual(5);
+  expect(all.length - 1 - last).toBe(8);
+  const count = all.length;
   await page.waitForTimeout(1_200);
-  const during = (dg.sockets[0]?.frames ?? []).filter((f) => f.at > started && f.at < started + 1_100);
-  expect(during.length).toBeGreaterThan(3);
-  expect(during.every((f) => f.silent)).toBe(true);
-  await expect
-    .poll(() => (dg.sockets[0]?.frames ?? []).some((f) => f.at > started + 1_200 && !f.silent), {
-      timeout: 15_000,
-    })
-    .toBe(true);
+  expect(frames()).toHaveLength(count);
 });
 
 test("the listen socket moves to a fresh ticket before the server's limit, and the old one is asked to finish", async ({
@@ -175,7 +263,9 @@ test("the listen socket moves to a fresh ticket before the server's limit, and t
   await reach(page);
   await expect.poll(() => dg.sockets.length, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
   expect(dg.sockets[0]?.texts).toContain('{"type":"CloseStream"}');
-  expect(dg.sockets[1]?.url).not.toBe(dg.sockets[0]?.url);
+  const [first, second] = await listening(dg);
+  expect(first?.protocols[1]).not.toBe(second?.protocols[1]);
+  expect(second?.url).toBe(first?.url);
   await expect.poll(() => dg.sockets[1]?.frames.length ?? 0, { timeout: 10_000 }).toBeGreaterThan(3);
   expect(seen.filter((call) => call.path === "/speech/ticket").length).toBeGreaterThanOrEqual(2);
   await expect(page.locator("#app")).toHaveAttribute("data-app", "running");
@@ -313,7 +403,7 @@ test("typing over Aura cuts it and goes to the tutor, as it does with the other 
   await typeText(page, "hold on, what is a germ?");
   await expect.poll(() => roles().length, { timeout: 30_000 }).toBeGreaterThan(before);
   await expect.poll(() => dg.speaks.map((s) => s.text), { timeout: 30_000 }).toContain("Voice only now.");
-  expect(dg.speaks.map((s) => s.text)).not.toContain("Your body learns its shape.");
+  expect(await played(page)).not.toContain(SECOND.length);
   expect(await names(page, "barge-in")).toHaveLength(0);
 });
 
@@ -329,4 +419,39 @@ test("the pen works while Aura speaks: a stroke lands on the board and the voice
   await expect.poll(() => shapes(page).locator("*").count()).toBeGreaterThan(before);
   await expect(page.locator("#app")).toHaveAttribute("data-app", "running");
   expect(dg.speaks.length).toBeGreaterThan(0);
+});
+
+test("the next line is fetched while the current one plays, once, and its audio starts with no wait", async ({
+  page,
+}) => {
+  const { dg } = await begin(page, { ms: 2_500 });
+  await reach(page);
+  await firstAudio(page);
+  await expect.poll(() => dg.speaks.map((s) => s.text)).toEqual([OPENING, SECOND]);
+  expect((dg.speaks[1]?.at ?? 0) - (dg.speaks[0]?.at ?? 0)).toBeLessThan(2_000);
+  await firstAudio(page, 2);
+  const second = (await names(page, "aura:first-audio"))[1];
+  const timing = JSON.parse(second?.detail ?? "{}") as { warm: boolean; firstChunkMs: number; gapMs: number };
+  expect(timing.warm).toBe(true);
+  expect(timing.firstChunkMs).toBeLessThan(100);
+  expect(timing.gapMs).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  expect(dg.speaks.map((s) => s.text).filter((t) => t === SECOND)).toHaveLength(1);
+});
+
+test("a cut drops the line that was fetched ahead: it is aborted, never played, and the next turn asks again", async ({
+  page,
+}) => {
+  const { dg, roles } = await begin(page, { ms: 6_000 });
+  await reach(page);
+  await firstAudio(page);
+  await expect.poll(() => dg.speaks.map((s) => s.text)).toEqual([OPENING, SECOND]);
+  const before = roles().length;
+  await typeText(page, "hold on, what is a germ?");
+  await expect
+    .poll(async () => (await dg.fetched()).filter((c) => c.text === SECOND && c.aborted).length)
+    .toBe(1);
+  await expect.poll(() => roles().length, { timeout: 30_000 }).toBeGreaterThan(before);
+  await expect.poll(() => dg.speaks.map((s) => s.text), { timeout: 30_000 }).toContain("Voice only now.");
+  expect(await played(page)).not.toContain(SECOND.length);
 });

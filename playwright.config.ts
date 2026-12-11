@@ -30,6 +30,8 @@ const moduleSpecs = [
   "tavus-words",
   "ui-bind",
   "voice-barge",
+  "voice-gate",
+  "voice-prefetch",
   "voice-retry",
 ].map((name) => `${name}.spec.ts`);
 

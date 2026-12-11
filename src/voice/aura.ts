@@ -16,7 +16,27 @@ export interface AuraTiming {
   headersMs: number;
   firstChunkMs: number;
   firstAudioMs: number;
+  warm: boolean;
+  gapMs: number | null;
 }
+
+interface Warm {
+  text: string;
+  abort: AbortController;
+  asked: number;
+  chunks: Uint8Array[];
+  complete: boolean;
+  failed: boolean;
+  headersMs: number;
+  wake: (() => void) | null;
+}
+
+interface Source {
+  read(): Promise<ReadableStreamReadResult<Uint8Array>>;
+  cancel(): Promise<void>;
+}
+
+const MAX_UPCOMING = 8;
 
 export interface AuraOptions {
   link: SpeechLink;
@@ -49,6 +69,8 @@ export class AuraSpeaker {
   private before = "";
   private lastEnd = Number.NEGATIVE_INFINITY;
   private failed = false;
+  private warm: Warm | null = null;
+  private upcoming: string[] = [];
 
   constructor(private readonly options: AuraOptions) {}
 
@@ -69,9 +91,17 @@ export class AuraSpeaker {
     return { current: this.line?.text ?? this.before, before: this.line ? this.before : "" };
   }
 
+  prefetch(text: string): void {
+    if (this.failed || text.trim() === "") return;
+    this.upcoming = [...this.upcoming, text].slice(-MAX_UPCOMING);
+    this.preload();
+  }
+
   say(text: string, on: SpeechHandlers): void {
     this.drop();
+    const warm = this.claim(text);
     if (this.failed) {
+      warm?.abort.abort();
       queueMicrotask(() => {
         on.done();
       });
@@ -91,12 +121,15 @@ export class AuraSpeaker {
       ticker: undefined,
     };
     this.line = line;
-    void this.fetch(line, this.now());
+    void this.fetch(line, this.now(), warm);
+    this.preload();
   }
 
   stop(): void {
     const line = this.line;
     this.drop();
+    this.dropWarm();
+    this.upcoming = [];
     if (!line) return;
     this.before = line.text;
     this.lastEnd = this.now();
@@ -120,9 +153,97 @@ export class AuraSpeaker {
     line.sources = [];
   }
 
-  private async fetch(line: Line, asked: number): Promise<void> {
+  private claim(text: string): Warm | null {
+    const at = this.upcoming.indexOf(text);
+    this.upcoming = at >= 0 ? this.upcoming.slice(at + 1) : [];
+    const warm = this.warm;
+    if (warm?.text === text && !warm.failed) {
+      this.warm = null;
+      return warm;
+    }
+    this.dropWarm();
+    return null;
+  }
+
+  private dropWarm(): void {
+    this.warm?.abort.abort();
+    this.warm = null;
+  }
+
+  private preload(): void {
+    const text = this.upcoming[0];
+    if (this.warm || text === undefined || this.failed) return;
+    const warm: Warm = {
+      text,
+      abort: new AbortController(),
+      asked: this.now(),
+      chunks: [],
+      complete: false,
+      failed: false,
+      headersMs: 0,
+      wake: null,
+    };
+    this.warm = warm;
+    void this.download(warm);
+  }
+
+  private async download(warm: Warm): Promise<void> {
     try {
       await this.options.context.resume();
+      const response = await this.options.link.speak(
+        warm.text,
+        this.options.voice ?? AURA_VOICE,
+        warm.abort.signal,
+      );
+      warm.headersMs = this.now() - warm.asked;
+      if (!response.ok || !response.body)
+        throw new SpeechError("the speech reply could not be fetched ahead");
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        warm.chunks.push(value);
+        warm.wake?.();
+      }
+      warm.complete = true;
+    } catch {
+      warm.failed = true;
+      if (this.warm === warm) this.warm = null;
+    } finally {
+      warm.wake?.();
+    }
+  }
+
+  private sourceOf(warm: Warm): Source {
+    return {
+      read: async () => {
+        for (;;) {
+          const chunk = warm.chunks.shift();
+          if (chunk) return { done: false, value: chunk };
+          if (warm.failed) throw new SpeechError("the speech reply failed");
+          if (warm.complete) return { done: true, value: undefined };
+          await new Promise<void>((resolve) => {
+            warm.wake = resolve;
+          });
+        }
+      },
+      cancel: () => {
+        warm.abort.abort();
+        return Promise.resolve();
+      },
+    };
+  }
+
+  private async fetch(line: Line, asked: number, warm: Warm | null): Promise<void> {
+    try {
+      await this.options.context.resume();
+      if (warm) {
+        line.abort.signal.addEventListener("abort", () => {
+          warm.abort.abort();
+        });
+        await this.play(line, this.sourceOf(warm), asked, warm.headersMs, true);
+        return;
+      }
       const response = await this.options.link.speak(
         line.text,
         this.options.voice ?? AURA_VOICE,
@@ -134,7 +255,7 @@ export class AuraSpeaker {
         const refused = response.ok ? null : await refusal(response);
         throw new SpeechError(refused?.message ?? "the speech reply had no body", refused);
       }
-      await this.play(line, response.body, asked, headersMs);
+      await this.play(line, response.body.getReader(), asked, headersMs, false);
     } catch (error) {
       if (line.ended) return;
       this.broke(line, error);
@@ -157,11 +278,11 @@ export class AuraSpeaker {
 
   private async play(
     line: Line,
-    body: ReadableStream<Uint8Array>,
+    reader: Source,
     asked: number,
     headersMs: number,
+    warm: boolean,
   ): Promise<void> {
-    const reader = body.getReader();
     type Bytes = Uint8Array<ArrayBuffer>;
     let leftover: Bytes = new Uint8Array(0);
     let pending: Bytes = new Uint8Array(0);
@@ -186,7 +307,7 @@ export class AuraSpeaker {
       if (line.startedAt === null) {
         line.nextAt = context.currentTime + LEAD_SECONDS;
         line.startedAt = line.nextAt;
-        this.begin(line, asked, headersMs, firstChunkMs);
+        this.begin(line, asked, headersMs, firstChunkMs, warm);
       }
       const at = Math.max(line.nextAt, context.currentTime);
       source.start(at);
@@ -224,14 +345,17 @@ export class AuraSpeaker {
     if (line.sources.length === 0) this.finish(line);
   }
 
-  private begin(line: Line, asked: number, headersMs: number, firstChunkMs: number): void {
+  private begin(line: Line, asked: number, headersMs: number, firstChunkMs: number, warm: boolean): void {
     const context = this.options.context;
     const latency = (context.outputLatency || context.baseLatency || 0) * 1000;
+    const startsAt = this.now() + LEAD_SECONDS * 1000;
     this.options.onTiming?.({
       chars: line.text.length,
       headersMs: Math.round(headersMs),
       firstChunkMs: Math.round(firstChunkMs),
       firstAudioMs: Math.round(this.now() - asked + LEAD_SECONDS * 1000 + latency),
+      warm,
+      gapMs: Number.isFinite(this.lastEnd) ? Math.round(startsAt - this.lastEnd) : null,
     });
     line.on.word?.(0, line.text.length);
     line.lastWord = 0;

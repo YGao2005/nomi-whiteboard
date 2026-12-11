@@ -21,7 +21,8 @@ export class SpeechError extends Error {
 
 export interface SpeechLink {
   ticket(): Promise<Ticket>;
-  listenUrl(ticket: string): string;
+  listenUrl(): string;
+  listenProtocols(ticket: string): string[];
   speak(text: string, voice: string, signal: AbortSignal): Promise<Response>;
 }
 
@@ -32,6 +33,7 @@ export interface SpeechLinkOptions {
 }
 
 const DEFAULT_SECONDS = 60;
+export const TICKET_PROTOCOL = "nomi.ticket";
 
 export const speechLink = (options: SpeechLinkOptions): SpeechLink => {
   const base = options.url.replace(/\/+$/, "");
@@ -61,12 +63,12 @@ export const speechLink = (options: SpeechLinkOptions): SpeechLink => {
         maxSeconds: typeof body.max_seconds === "number" ? body.max_seconds : DEFAULT_SECONDS,
       };
     },
-    listenUrl: (ticket) => {
+    listenUrl: () => {
       const socket = new URL(`${base}/speech/listen`, location.href);
       socket.protocol = socket.protocol === "https:" ? "wss:" : "ws:";
-      socket.searchParams.set("ticket", ticket);
       return socket.toString();
     },
+    listenProtocols: (ticket) => [TICKET_PROTOCOL, ticket],
     speak: (text, voice, signal) =>
       send(`${base}/speech/speak`, {
         method: "POST",

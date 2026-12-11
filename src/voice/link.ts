@@ -10,7 +10,7 @@ export interface ListenEvents {
 export interface ListenOptions {
   link: SpeechLink;
   events: ListenEvents;
-  socket?: (url: string) => WebSocket;
+  socket?: (url: string, protocols: string[]) => WebSocket;
   rotateBeforeMs?: number;
   openTimeoutMs?: number;
   retries?: number;
@@ -18,6 +18,8 @@ export interface ListenOptions {
 }
 
 const CLOSE_STREAM = '{"type":"CloseStream"}';
+const KEEP_ALIVE = '{"type":"KeepAlive"}';
+export const KEEP_ALIVE_MS = 4_000;
 const ROTATE_BEFORE_MS = 8_000;
 const OPEN_TIMEOUT_MS = 8_000;
 const RETRIES = 3;
@@ -59,6 +61,7 @@ export class ListenLink {
   private stopped = false;
   private failures = 0;
   private openedAt = 0;
+  private lastSentAt = 0;
   sent = 0;
 
   constructor(private readonly options: ListenOptions) {}
@@ -80,7 +83,17 @@ export class ListenLink {
     const socket = this.active;
     if (socket?.readyState !== WebSocket.OPEN) return;
     this.sent += pcm.byteLength;
+    this.lastSentAt = Date.now();
     socket.send(pcm);
+  }
+
+  idle(): void {
+    const socket = this.active;
+    if (socket?.readyState !== WebSocket.OPEN) return;
+    const now = Date.now();
+    if (now - this.lastSentAt < KEEP_ALIVE_MS) return;
+    this.lastSentAt = now;
+    socket.send(KEEP_ALIVE);
   }
 
   close(): void {
@@ -100,8 +113,8 @@ export class ListenLink {
   private async connect(): Promise<WebSocket> {
     const ticket = await this.options.link.ticket();
     this.maxSeconds = ticket.maxSeconds;
-    const make = this.options.socket ?? ((url) => new WebSocket(url));
-    const socket = make(this.options.link.listenUrl(ticket.ticket));
+    const make = this.options.socket ?? ((url, protocols) => new WebSocket(url, protocols));
+    const socket = make(this.options.link.listenUrl(), this.options.link.listenProtocols(ticket.ticket));
     socket.binaryType = "arraybuffer";
     return await new Promise<WebSocket>((resolve, reject) => {
       let settled = false;
@@ -142,6 +155,7 @@ export class ListenLink {
     const old = this.active;
     this.active = socket;
     this.openedAt = Date.now();
+    this.lastSentAt = this.openedAt;
     if (old && old.readyState === WebSocket.OPEN) {
       this.draining.add(old);
       old.send(CLOSE_STREAM);

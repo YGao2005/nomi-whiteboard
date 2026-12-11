@@ -54,6 +54,7 @@ export interface Speaker {
   speed: number;
   say(text: string, on: SpeechHandlers): void;
   stop(): void;
+  prefetch?(text: string): void;
 }
 
 export interface EarsHandlers {

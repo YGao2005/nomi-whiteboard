@@ -13,6 +13,7 @@ import type {
   Plan,
   PromptAssets,
   Sketch,
+  Step,
 } from "../types";
 import type { Slide, Stroke } from "../../host/messages";
 import type { Ears, LessonBoard, LessonSession, PicturePort, SlideStage, Speaker } from "./ports";
@@ -749,12 +750,22 @@ export class LessonController {
       onAction: (action) => {
         this.received(action);
       },
+      onStep: (step) => {
+        this.upcoming(step);
+      },
       onBatch: () => {
         this.batch(() => {
           this.refresh();
         });
       },
     };
+  }
+
+  private upcoming(step: Step): void {
+    const { event } = step;
+    if (step.from !== "model" || (event.type !== "first_block" && event.type !== "block_done")) return;
+    const say = (event["unit"] as { say?: unknown } | undefined)?.say;
+    if (typeof say === "string") this.options.speaker?.prefetch?.(say);
   }
 
   private received(action: Action): void {
