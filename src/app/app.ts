@@ -1088,7 +1088,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         (options.replay
           ? new ReplayTransport({ fixtures: options.replay, clock: realClock })
           : (talker ?? new GatewayTransport({ url: gateway, code })));
-      const writer = options.transport ?? (options.replay ? null : new GatewayTransport({ url: gateway, code }));
+      const writer =
+        options.transport ?? (options.replay ? null : new GatewayTransport({ url: gateway, code }));
       complete = writer?.complete ? writer.complete.bind(writer) : null;
       const transport = tapFailures(gated(base, gate), (failure) => {
         mark("model-failed", failure.detail.slice(0, 80));
