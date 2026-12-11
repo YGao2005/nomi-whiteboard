@@ -71,5 +71,3 @@ export const probeMic = async (
 };
 
 export const NO_MIC_TEXT = "Nomi cannot hear you. Type your answer in the box.";
-export const MIC_FIRST_TEXT =
-  "Your browser will ask to use your microphone. Press Allow to talk with Nomi. You can also type.";

@@ -42,7 +42,7 @@ import { gatewayDraw, realtimeFeed, sseFeed, TalkerTransport, type TalkerFeed } 
 import { createSkeleton } from "../tavus/skeleton";
 import { TalkerV2GatewayTransport } from "../tavus/talker2";
 import { CallWatch } from "../tavus/watch";
-import { MIC_FIRST_TEXT, NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
+import { NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
 import { el } from "../ui/dom";
 import type { TranscriptLine } from "../ui/panel/transcript";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
@@ -405,13 +405,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   root.append(shell.element);
   if (options.voice === "tavus") shell.slots.face.append(face.element);
 
-  const notice = el("p", { class: "nomi-app-notice nomi-secondary-body", attrs: { role: "status" } });
-  notice.hidden = true;
-  const say = (text: string) => {
-    notice.textContent = text;
-    notice.hidden = text === "";
-  };
-
   const toast = el("span", { class: "nomi-pill nomi-app-toast", attrs: { role: "status" } });
   toast.hidden = true;
   const banner = el("span", { class: "nomi-pill nomi-app-limit", attrs: { role: "status" } });
@@ -446,16 +439,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     }),
     input,
     begin,
-    notice,
   );
-  const progress = createStartProgress({
-    note: mark,
-    onLeave: () => {
-      if (!ended) cover.hidden = true;
-    },
-  });
-  card.append(progress.element);
-  viewport.element.append(progress.hint);
+  const progress = createStartProgress({ note: mark });
+  viewport.element.append(progress.element);
   canvas.onDrawing = (what) => {
     progress.drawing(what);
   };
@@ -470,15 +456,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     again.searchParams.set("autostart", "1");
     location.assign(again);
   };
-  const failStart = (step: Parameters<typeof progress.fail>[0], text: string, again?: () => void) => {
-    progress.fail(
-      step,
-      text,
-      again ??
-        (() => {
-          void retry();
-        }),
-    );
+  const failStart = (step: Parameters<typeof progress.fail>[0], text: string) => {
+    progress.fail(step, text, () => {
+      void retry();
+    });
   };
 
   const finish = async (outcome: LessonOutcome | null) => {
@@ -498,9 +479,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     shell.setDock({ running: false });
     bar?.element.remove();
     steps.element.remove();
-    progress.element.hidden = true;
-    progress.hint.hidden = true;
-    delete card.dataset["progress"];
+    progress.stop();
     shell.boardMenu?.setUndoTurn(null);
     card.querySelector("h1")?.replaceChildren("Lesson ended");
     card.querySelector(".nomi-app-lede")?.replaceChildren(stopped?.text ?? "Thanks for learning with Nomi.");
@@ -510,7 +489,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     begin.onclick = () => {
       location.reload();
     };
-    say("");
     const kept = controller?.state;
     if (stopped && kept && (kept.visibleTranscript.length > 0 || kept.frames.length > 0)) {
       banner.textContent = stopped.text;
@@ -534,14 +512,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       return;
     }
     const tavus = options.tavus ?? {};
-    if (tavus.micFirst) say(MIC_FIRST_TEXT);
     progress.begin("mic");
     const asked = Promise.resolve(tavus.micFirst ? false : (tavus.video ?? true));
     if (typeof tavus.audioSource !== "object") mic = await probeMic(await asked);
     const video = Promise.all([asked, tavus.audioSource]).then(([on]) => {
       mark("mic", mic);
       progress.done("mic");
-      say("");
       if (mic !== "ok") {
         banner.textContent = NO_MIC_TEXT;
         banner.hidden = false;
@@ -975,14 +951,13 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     begun = true;
     begin.disabled = true;
     root.dataset["app"] = "starting";
-    say("");
-    card.dataset["progress"] = "";
-    card.querySelector("h1")?.replaceChildren(topicNow());
+    cover.hidden = true;
     progress.begin("board");
     try {
       mark("click:start");
       await load();
       await canvas.ready();
+      canvas.showTitle(topicNow());
       const prompt = options.prompt ?? (options.replay ? undefined : await loadPromptAssets());
       const realClock = options.clock ?? new RealClock();
       const pictures = options.pictures ? await openPictures(options.pictures) : undefined;
@@ -1013,8 +988,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
           ? new ReplayTransport({ fixtures: options.replay, clock: realClock })
           : (talker ?? noted(routeBTransport(), () => lane?.lines() ?? [])));
       const watched = tapModel(base, {
-        opened: () => {
-          mark("model:open");
+        opened: (first) => {
+          if (first) mark("model:open");
           progress.begin("plan");
         },
         first: () => {
@@ -1025,10 +1000,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       const transport = tapFailures(gated(watched, joined), (failure) => {
         mark("model-failed", failure.detail.slice(0, 80));
         stopped = failure;
-        tell(failure.text);
-        failStart("plan", failure.text, () => {
-          controller?.lane("retry");
-        });
+        if (progress.over) tell(failure.text);
+        else progress.fail("plan", failure.text);
       });
       const clock = heldClock(realClock, joined);
       const wired = new LessonController({

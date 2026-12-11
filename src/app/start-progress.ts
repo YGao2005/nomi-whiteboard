@@ -15,99 +15,113 @@ export const STEP_TEXT: Record<StartStep, string> = {
   draw: "The first drawing is on the way",
 };
 
+type State = "now" | "done" | "failed";
+
 export interface StartProgress {
   readonly element: HTMLElement;
-  readonly hint: HTMLElement;
   readonly over: boolean;
   begin(step: StartStep): void;
   done(step: StartStep): void;
   fail(step: StartStep, text: string, retry?: () => void): void;
   spoke(): void;
   drawing(what: "started" | "inked"): void;
+  stop(): void;
 }
 
 export interface StartProgressOptions {
-  onLeave: () => void;
   note: (name: string, detail?: string) => void;
 }
 
 export const createStartProgress = (options: StartProgressOptions): StartProgress => {
-  const rows = new Map<StartStep, HTMLLIElement>();
-  const list = el("ol", { class: "nomi-app-steps", attrs: { "aria-live": "polite" } });
+  const states = new Map<StartStep, State>();
+  const failed = new Map<StartStep, string>();
+  const dots = el("span", { class: "nomi-start-dots" }, el("i"), el("i"), el("i"));
+  const mark = el(
+    "span",
+    { class: "nomi-start-mark", attrs: { "aria-hidden": "true" } },
+    dots,
+    icon("toolDraw", { size: "s", weight: "s" }),
+    icon("warning", { size: "s", weight: "s" }),
+  );
+  const text = el("span", { class: "nomi-start-text" });
   const retry = el("button", {
-    class: "nomi-primary-button nomi-control nomi-app-retry",
+    class: "nomi-ghost nomi-control nomi-start-retry",
     text: "Try again",
     attrs: { type: "button" },
   });
   retry.hidden = true;
-  const element = el("div", { class: "nomi-app-progress" }, list, retry);
-  element.hidden = true;
-  const hint = el(
-    "p",
-    { class: "nomi-app-board-hint nomi-secondary-body", attrs: { role: "status" } },
-    icon("toolDraw", { size: "s", weight: "s" }),
-    el("span", { text: STEP_TEXT.draw }),
+  const element = el(
+    "div",
+    { class: "nomi-start-line nomi-body", attrs: { role: "status", "aria-live": "polite" } },
+    mark,
+    text,
+    retry,
   );
-  hint.hidden = true;
+  element.hidden = true;
   let over = false;
+  let stopped = false;
   let drawn: "no" | "started" | "inked" = "no";
+  let shown: StartStep | null = null;
 
-  const row = (step: StartStep): HTMLLIElement => {
-    const found = rows.get(step);
-    if (found) return found;
-    const made = el(
-      "li",
-      { class: "nomi-app-step nomi-body", data: { step, state: "now" } },
-      el(
-        "span",
-        { class: "nomi-app-step-mark", attrs: { "aria-hidden": "true" } },
-        icon("check", { size: "s", weight: "s" }),
-        icon("warning", { size: "s", weight: "s" }),
-      ),
-      el("span", { class: "nomi-app-step-text", text: STEP_TEXT[step] }),
-    );
-    rows.set(step, made);
-    const after = ORDER.slice(ORDER.indexOf(step) + 1)
-      .map((later) => rows.get(later))
-      .find((later) => later !== undefined);
-    list.insertBefore(made, after ?? null);
-    element.hidden = false;
-    return made;
+  const current = (): StartStep | null => {
+    const broken = ORDER.find((step) => states.get(step) === "failed");
+    if (broken) return broken;
+    if (over) return drawn === "started" ? "draw" : null;
+    return ORDER.find((step) => states.get(step) === "now") ?? shown;
   };
 
-  const set = (step: StartStep, state: "now" | "done" | "failed") => {
-    const target = row(step);
-    if (target.dataset["state"] === state || target.dataset["state"] === "failed") return;
-    target.dataset["state"] = state;
+  const render = () => {
+    const step = stopped ? null : current();
+    element.hidden = step === null;
+    if (step === null) return;
+    const state = states.get(step) ?? "now";
+    element.dataset["step"] = step;
+    element.dataset["state"] = state === "done" && !over ? "now" : state;
+    const words = failed.get(step) ?? STEP_TEXT[step];
+    if (text.textContent === words) return;
+    text.textContent = words;
+    shown = step;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    text.animate(
+      reduce
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [
+            { opacity: 0, transform: "translateY(4px)", filter: "blur(2px)" },
+            { opacity: 1, transform: "translateY(0)", filter: "blur(0)" },
+          ],
+      { duration: 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    );
+  };
+
+  const set = (step: StartStep, state: State) => {
+    const now = states.get(step);
+    if (now === state || (now === "done" && state === "now")) return;
+    if (state !== "failed") failed.delete(step);
+    states.set(step, state);
     options.note(`start:${step}`, state);
+    render();
   };
 
   return {
     element,
-    hint,
     get over() {
       return over;
     },
     begin(step) {
-      if (over || rows.has(step)) return;
-      set(step, "now");
+      if (!over) set(step, "now");
     },
     done(step) {
-      if (over) return;
-      set(step, "done");
+      if (!over) set(step, "done");
     },
-    fail(step, text, again) {
+    fail(step, words, again) {
       if (over) return;
+      failed.set(step, words);
+      states.delete(step);
       set(step, "failed");
-      const target = row(step);
-      const words = target.querySelector(".nomi-app-step-text");
-      words?.replaceChildren(text);
+      retry.hidden = again === undefined;
       if (!again) return;
-      retry.hidden = false;
       retry.onclick = () => {
         retry.hidden = true;
-        target.dataset["state"] = "now";
-        words?.replaceChildren(STEP_TEXT[step]);
         options.note(`start:${step}`, "retry");
         again();
       };
@@ -117,31 +131,35 @@ export const createStartProgress = (options: StartProgressOptions): StartProgres
       if (over) return;
       over = true;
       options.note("start:spoke");
-      options.onLeave();
+      for (const [step, state] of states) if (state === "failed") states.set(step, "done");
+      retry.hidden = true;
+      render();
     },
     drawing(what) {
       if (drawn === "inked" || drawn === what) return;
-      if (what === "started") this.begin("draw");
-      else this.done("draw");
       drawn = what;
-      hint.hidden = drawn !== "started";
+      states.set("draw", what === "started" ? "now" : "done");
+      options.note("start:draw", what === "started" ? "now" : "done");
+      render();
+    },
+    stop() {
+      stopped = true;
+      render();
     },
   };
 };
 
 export const tapModel = (
   transport: ModelTransport,
-  on: { opened: () => void; first: () => void },
+  on: { opened: (first: boolean) => void; first: () => void },
 ): ModelTransport => {
   let opened = false;
   let first = false;
   return {
     ...(transport.complete ? { complete: transport.complete.bind(transport) } : {}),
     open: (call, sink) => {
-      if (!opened) {
-        opened = true;
-        on.opened();
-      }
+      on.opened(!opened);
+      opened = true;
       return transport.open(call, {
         budget: (low) => {
           sink.budget(low);

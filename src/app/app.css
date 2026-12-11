@@ -52,15 +52,6 @@
   height: var(--nomi-control-large-height);
 }
 
-.nomi-app-notice {
-  margin: 0;
-  color: var(--nomi-text-secondary);
-}
-
-.nomi-app-notice[hidden] {
-  display: none;
-}
-
 .nomi-cue {
   position: absolute;
   z-index: 3;
@@ -117,118 +108,96 @@
   display: none;
 }
 
-.nomi-app-card[data-progress] .nomi-app-lede,
-.nomi-app-card[data-progress] .nomi-app-topic,
-.nomi-app-card[data-progress] .nomi-app-begin {
-  display: none;
-}
-
-.nomi-app-progress[hidden],
-.nomi-app-retry[hidden],
-.nomi-app-board-hint[hidden] {
-  display: none;
-}
-
-.nomi-app-progress {
-  display: flex;
-  flex-direction: column;
-  gap: var(--nomi-space-s);
-}
-
-.nomi-app-retry {
-  align-self: flex-start;
-  height: var(--nomi-control-large-height);
-}
-
-.nomi-app-steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--nomi-space-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.nomi-app-step {
-  display: flex;
-  align-items: center;
-  gap: var(--nomi-space-xs);
-  color: var(--nomi-text-secondary);
-  animation: nomi-step-in 220ms ease-out;
-}
-
-.nomi-app-step-mark {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-}
-
-.nomi-app-step-mark > * {
-  display: none;
-}
-
-.nomi-app-step[data-state="done"] .nomi-app-step-mark > [data-icon="check"],
-.nomi-app-step[data-state="failed"] .nomi-app-step-mark > [data-icon="warning"] {
-  display: inline-flex;
-}
-
-.nomi-app-step[data-state="now"] {
-  color: var(--nomi-text-primary);
-}
-
-.nomi-app-step[data-state="now"] .nomi-app-step-mark::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: nomi-hint-breathe 1.6s ease-in-out infinite;
-}
-
-.nomi-app-step[data-state="failed"] {
-  align-items: flex-start;
-  color: var(--nomi-text-primary);
-}
-
-.nomi-app-step[data-state="failed"] .nomi-app-step-mark {
-  margin-top: 2px;
-  color: var(--nomi-warning);
-}
-
-.nomi-app-board-hint {
+.nomi-start-line {
   position: absolute;
   left: 50%;
-  bottom: 30%;
+  bottom: max(31%, 200px);
   z-index: 5;
   display: inline-flex;
   align-items: center;
   gap: var(--nomi-space-xs);
-  margin: 0;
+  max-width: min(560px, calc(100% - 2 * var(--nomi-space-l)));
   transform: translateX(-50%);
   color: var(--nomi-text-secondary);
-  pointer-events: none;
-  animation: nomi-hint-breathe 2.4s ease-in-out infinite;
 }
 
-@keyframes nomi-hint-breathe {
-  50% {
-    opacity: 0.4;
+.nomi-start-line[hidden],
+.nomi-start-retry[hidden] {
+  display: none;
+}
+
+.nomi-start-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 18px;
+}
+
+.nomi-start-mark > * {
+  display: none;
+}
+
+.nomi-start-line[data-state="now"]:not([data-step="draw"]) .nomi-start-dots,
+.nomi-start-line[data-step="draw"][data-state="now"] .nomi-start-mark > [data-icon="toolDraw"],
+.nomi-start-line[data-state="failed"] .nomi-start-mark > [data-icon="warning"] {
+  display: inline-flex;
+}
+
+.nomi-start-line[data-state="failed"] {
+  color: var(--nomi-text-primary);
+}
+
+.nomi-start-line[data-state="failed"] .nomi-start-mark {
+  color: var(--nomi-warning);
+}
+
+.nomi-start-line[data-step="draw"] {
+  animation: nomi-start-breathe 2.4s ease-in-out infinite;
+}
+
+.nomi-start-dots {
+  gap: 3px;
+}
+
+.nomi-start-dots > i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: nomi-start-pulse 1.2s ease-in-out infinite;
+}
+
+.nomi-start-dots > i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.nomi-start-dots > i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.nomi-start-retry {
+  margin-left: var(--nomi-space-xxs);
+}
+
+@keyframes nomi-start-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
   }
 }
 
-@keyframes nomi-step-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
+@keyframes nomi-start-breathe {
+  50% {
+    opacity: 0.45;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nomi-app-step,
-  .nomi-app-board-hint,
-  .nomi-app-step[data-state="now"] .nomi-app-step-mark::before {
+  .nomi-start-line[data-step="draw"],
+  .nomi-start-dots > i {
     animation: none;
   }
 }
