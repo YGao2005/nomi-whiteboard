@@ -137,7 +137,7 @@ export class LessonSlides {
     if (!content || this.intended === slide) return;
     this.latest ??= slide;
     this.intended = slide;
-    const step = this.reached.get(slide) ?? null;
+    const step = this.atStep;
     this.enqueue(async (alive) => {
       try {
         await this.open(slide, content, step, null, alive);
@@ -168,6 +168,22 @@ export class LessonSlides {
         if (alive()) this.hooks.onFault(`show ${slide} step ${String(step)}: ${message(error)}`);
       }
       if (alive()) this.ended({ slide, step });
+    });
+  }
+
+  redraw(slide: string, person: Pick<Slide, "ink" | "arranged">): void {
+    const content = this.stored.get(slide);
+    if (!content) return;
+    const next = { ...content, ...person };
+    this.stored.set(slide, next);
+    if (this.shown !== slide || this.intended !== slide) return;
+    const step = this.reached.get(slide) ?? null;
+    this.enqueue(async (alive) => {
+      try {
+        await this.open(slide, next, step, null, alive);
+      } catch (error) {
+        if (alive()) this.hooks.onFault(`redraw ${slide}: ${message(error)}`);
+      }
     });
   }
 

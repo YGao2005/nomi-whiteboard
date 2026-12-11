@@ -224,6 +224,11 @@ test("a fault notice takes the caption slot with a warning glyph, and its button
   await open(page, "dock=fault&tip=none");
   await expect(page.locator(".nomi-dock-notice-text")).toHaveText("Nomi could not answer.");
   await expect(page.locator(".nomi-dock-notice-icon")).toBeVisible();
+  await expect(page.locator(".nomi-dock-notice-icon")).toHaveAttribute("data-fault", "error");
+  const mic = await page.locator(".nomi-dock-mic").boundingBox();
+  const line = await page.locator(".nomi-dock-notice").boundingBox();
+  expect(Math.round((line?.y ?? 0) - (mic?.y ?? 0))).toBe(10);
+  await expect(page.locator(".nomi-dock-caption")).toBeHidden();
   await expect(page.locator(".nomi-dock-keys").getByRole("button", { name: "Try again" })).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
   expect(await events(page)).toEqual(["notice"]);
@@ -231,92 +236,58 @@ test("a fault notice takes the caption slot with a warning glyph, and its button
   await expect(page.locator(".nomi-dock-notice-icon")).toBeHidden();
 });
 
-test("the Transcript button opens the side panel and the toggle is gone", async ({ page }) => {
+test("the card has no Transcript button and the toggle is hidden while the lesson runs", async ({ page }) => {
   await open(page, "dock=listening&tip=none");
   await expect(page.locator(".nomi-shell-toggle")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Transcript" })).toHaveAttribute(
-    "data-tip",
-    "Open the transcript",
-  );
-  await page.getByRole("button", { name: "Transcript" }).click();
-  await expect(page.locator(".nomi-board-panel")).toHaveAttribute("data-shown", "true");
-  await expect(page.locator(".nomi-dock")).toBeVisible();
+  await expect(page.locator(".nomi-dock").getByRole("button", { name: /Transcript|Chat/ })).toHaveCount(0);
 });
 
-test("first-run tips show one at a time and go away on a click or on use", async ({ page }) => {
-  await open(page, "dock=talking&tip=listening");
+test("there are two first-run tips, one at a time, and each goes on a click or on use", async ({ page }) => {
+  await open(page, "dock=talking&tip=chat");
   const tip = page.locator(".nomi-coach-tip");
   await expect(tip).toHaveCount(1);
-  await expect(tip).toContainText("I'm listening. Just talk, or press M to mute.");
-  await tip.click();
-  await expect(tip).toContainText("Type here instead of talking. Press / to jump here.");
-  await page.keyboard.press("/");
-  await expect(tip).toContainText("Your transcript is here.");
-  await page.getByRole("button", { name: "Transcript" }).click();
+  await expect(tip).toContainText("Type to answer or ask. Press C.");
+  await page.keyboard.press("c");
   await expect(tip).toContainText("Circle anything on the board to ask about it.");
   await tip.click();
   await expect(tip).toHaveCount(0);
+  await open(page, "dock=question&tip=none");
+  await expect(page.locator(".nomi-coach-tip")).toHaveCount(0);
 });
 
 test("a tip goes away by itself after 6 seconds, and the next tip waits a quiet time before it gets its own 6 seconds", async ({
   page,
 }) => {
   await page.clock.install();
-  await open(page, "dock=talking&tip=listening");
+  await open(page, "dock=talking&tip=chat");
   const tip = page.locator(".nomi-coach-tip");
-  await expect(tip).toContainText("I'm listening");
+  await expect(tip).toContainText("Type to answer");
   await page.clock.runFor(5900);
-  await expect(tip).toContainText("I'm listening");
+  await expect(tip).toContainText("Type to answer");
   await page.clock.runFor(200);
   await expect(tip).toHaveCount(0);
   await page.clock.runFor(29_000);
   await expect(tip).toHaveCount(0);
   await page.clock.runFor(1500);
-  await expect(tip).toContainText("Type here instead of talking");
+  await expect(tip).toContainText("Circle anything");
   await page.clock.runFor(6100);
   await expect(tip).toHaveCount(0);
 });
 
 test("an answer by row or by typing takes the shown tip away", async ({ page }) => {
-  await open(page, "dock=question&tip=listening");
-  await page.evaluate(() => {
-    (window as unknown as { __setDock: (s: object) => void }).__setDock({
-      questionOpen: true,
-      options: ["a", "b"],
-    });
-  });
-  await expect(page.locator(".nomi-coach-tip")).toContainText("I'm listening");
-  await page.getByRole("button", { name: "a", exact: true }).click();
-  await expect(page.locator(".nomi-coach-tip")).not.toContainText("I'm listening");
-});
-
-test("the hint tip waits for a question and the mute key counts as using the listening control", async ({
-  page,
-}) => {
-  await open(page, "dock=listening&tip=hint");
-  await expect(page.locator(".nomi-coach-tip")).toHaveCount(0);
-  await page.evaluate(() => {
-    (window as unknown as { __setDock: (s: object) => void }).__setDock({
-      questionOpen: true,
-      options: ["a", "b"],
-    });
-  });
-  await expect(page.locator(".nomi-coach-tip")).toContainText("Get a hint here.");
-  await page.getByRole("button", { name: "Get a hint" }).click();
-  await expect(page.locator(".nomi-coach-tip")).toHaveCount(0);
-
-  await open(page, "dock=talking&tip=listening");
-  await page.keyboard.press("m");
-  await expect(page.locator(".nomi-coach-tip")).toContainText("Type here instead of talking");
+  await open(page, "dock=question&tip=chat");
+  await expect(page.locator(".nomi-coach-tip")).toContainText("Type to answer");
+  await page.getByRole("button", { name: "At a CDN" }).click();
+  await expect(page.locator(".nomi-coach-tip")).not.toContainText("Type to answer");
 });
 
 test("a seen tip stays seen after a reload", async ({ page }) => {
   await page.goto("/ui.html?shell=transcript");
   await page.evaluate(() => {
-    window.localStorage.setItem("nomi.lesson.tips", JSON.stringify(["listening"]));
+    window.localStorage.setItem("nomi.lesson.tips", JSON.stringify(["chat"]));
   });
   const stored = await page.evaluate(() => window.localStorage.getItem("nomi.lesson.tips"));
-  expect(JSON.parse(stored ?? "[]")).toEqual(["listening"]);
+  expect(JSON.parse(stored ?? "[]")).toEqual(["chat"]);
 });
 
 test("the hint is disabled when the budget is low", async ({ page }) => {

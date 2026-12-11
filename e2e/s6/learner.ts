@@ -92,7 +92,7 @@ export class Learner {
   }
 
   async transcript(): Promise<void> {
-    await this.page.getByRole("button", { name: "Transcript" }).click();
+    await this.page.getByRole("button", { name: "Chat", exact: true }).click();
     await expect(this.page.locator(".nomi-board-panel")).toHaveAttribute("data-shown", "true");
   }
 
@@ -120,9 +120,8 @@ export class Learner {
   }
 
   async endLesson(): Promise<void> {
-    await this.page.getByRole("button", { name: "Lesson menu" }).click();
-    await this.page.getByRole("menuitem", { name: "End lesson" }).click();
     await this.page.getByRole("button", { name: "End lesson" }).click();
+    await this.page.getByRole("button", { name: "End", exact: true }).click();
     await expect(this.page.locator("#app")).toHaveAttribute("data-app", "ended", { timeout: 15_000 });
   }
 }

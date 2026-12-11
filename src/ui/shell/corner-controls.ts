@@ -87,6 +87,8 @@ export const createCornerControls = ({
   const redo = glyph("retry", "Redo", () => {
     onRedo?.();
   });
+  setTip(undo, "Undo — ⌘Z");
+  setTip(redo, "Redo — ⇧⌘Z");
   undo.disabled = true;
   redo.disabled = true;
   const hasHistory = withMenu || onUndo !== undefined || onRedo !== undefined;
@@ -124,7 +126,7 @@ export const createCornerControls = ({
   const element = el(
     "div",
     { class: "nomi-corner" },
-    el("div", { class: "nomi-corner-pills" }, camera, back),
+    withMenu ? null : el("div", { class: "nomi-corner-pills" }, camera, back),
     zoom,
   );
 

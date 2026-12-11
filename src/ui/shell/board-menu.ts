@@ -5,6 +5,7 @@ import type { ZoomAction } from "./corner-controls";
 
 export interface BoardMenu {
   element: HTMLElement;
+  setUndoTurn: (undo: (() => void) | null) => void;
   destroy: () => void;
 }
 
@@ -35,21 +36,49 @@ export const createBoardMenu = (onZoom: (action: ZoomAction) => void): BoardMenu
     list.hidden = true;
     button.setAttribute("aria-expanded", "false");
   };
-  list.replaceChildren(
-    ...ITEMS.map(([action, label]) =>
-      el("button", {
-        class: "nomi-menu-item nomi-control",
-        text: label,
-        attrs: { type: "button", role: "menuitem" },
-        on: {
-          click: () => {
-            close();
-            onZoom(action);
-          },
+  const item = (label: string, action: () => void) =>
+    el("button", {
+      class: "nomi-menu-item nomi-control",
+      text: label,
+      attrs: { type: "button", role: "menuitem" },
+      on: {
+        click: () => {
+          close();
+          action();
         },
+      },
+    });
+  let undoTurn: (() => void) | null = null;
+  const lessonHeading = el("div", {
+    class: "nomi-menu-heading",
+    text: "Lesson",
+    attrs: { role: "presentation" },
+  });
+  const undoItem = item("Undo Nomi's turn", () => {
+    undoTurn?.();
+  });
+  const viewHeading = el("div", {
+    class: "nomi-menu-heading",
+    text: "View",
+    attrs: { role: "presentation" },
+  });
+  list.replaceChildren(
+    lessonHeading,
+    undoItem,
+    viewHeading,
+    ...ITEMS.map(([action, label]) =>
+      item(label, () => {
+        onZoom(action);
       }),
     ),
   );
+  const setUndoTurn = (undo: (() => void) | null) => {
+    undoTurn = undo;
+    lessonHeading.hidden = undo === null;
+    undoItem.hidden = undo === null;
+    viewHeading.hidden = undo === null;
+  };
+  setUndoTurn(null);
   close();
   button.addEventListener("click", () => {
     const open = list.hidden;
@@ -66,6 +95,7 @@ export const createBoardMenu = (onZoom: (action: ZoomAction) => void): BoardMenu
   window.addEventListener("keydown", escape);
   return {
     element,
+    setUndoTurn,
     destroy: () => {
       window.removeEventListener("pointerdown", outside);
       window.removeEventListener("keydown", escape);

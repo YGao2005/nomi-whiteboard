@@ -58,7 +58,7 @@ test("the P key turns the pen on, a loop around a thing asks about it, a plain l
   await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
   await loopAround(page, box, 30);
   await expect(page.locator(".nomi-ring")).toBeVisible();
-  await page.getByRole("button", { name: "Transcript" }).click();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
   const person = page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]');
   await expect(person.last()).toContainText("I circled the");
   const asked = await person.count();

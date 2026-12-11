@@ -4,7 +4,8 @@
 export class Lesson {
     free(): void;
     [Symbol.dispose](): void;
-    board_ink(id: string, pts: string): void;
+    board_put(sketches: string): void;
+    board_remove(ids: string): void;
     event(event: string, now: number): string;
     fail(turn: number, message: string, limit: boolean, now: number): string;
     fast_may_say(text: string): boolean;
@@ -56,7 +57,8 @@ export interface InitOutput {
     readonly camera_tune: () => [number, number, number, number];
     readonly circle: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly default_mode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly lesson_board_ink: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly lesson_board_put: (a: number, b: number, c: number) => [number, number];
+    readonly lesson_board_remove: (a: number, b: number, c: number) => [number, number];
     readonly lesson_event: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly lesson_fail: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly lesson_fast_may_say: (a: number, b: number, c: number) => number;

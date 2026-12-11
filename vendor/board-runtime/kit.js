@@ -31,10 +31,11 @@ Board.kit = (() => {
     if (run.mode !== "live" || run.quiet || (opts && opts.hide)) return;
     if (opts && opts.size) Board.pen.noteTag(opts.size);
     const flagged = { ...opts, persist: run.persist };
-    if (run.home) return tags.tag(g, text, target, flagged);
+    const d = run.shift || [0, 0];
+    if (run.home) return tags.tag(g, text, { x: a.x + d[0], y: a.y + d[1], w: a.w, h: a.h }, flagged);
     if (run.panning) return;
     const { cam } = run, z = cam.z;
-    const x = (a.x - cam.cx) * z + 640, y = (a.y - cam.cy) * z + 366, w = a.w * z, h = a.h * z;
+    const x = (a.x + d[0] - cam.cx) * z + 640, y = (a.y + d[1] - cam.cy) * z + 366, w = a.w * z, h = a.h * z;
     if (x + w / 2 < 0 || x + w / 2 > 1280 || y + h / 2 < 90 || y + h / 2 > 656) return;
     tags.tag(g, text, { x, y, w, h }, { ...flagged, size: (opts && opts.size || tags.TAG_PX) * Math.min(1, z / run.homeZ) });
   };

@@ -7,7 +7,8 @@ export const camera: (a: number, b: number, c: number, d: number, e: number, f: 
 export const camera_tune: () => [number, number, number, number];
 export const circle: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const default_mode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-export const lesson_board_ink: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+export const lesson_board_put: (a: number, b: number, c: number) => [number, number];
+export const lesson_board_remove: (a: number, b: number, c: number) => [number, number];
 export const lesson_event: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const lesson_fail: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const lesson_fast_may_say: (a: number, b: number, c: number) => number;

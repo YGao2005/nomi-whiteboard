@@ -17,6 +17,7 @@ import type {
   Pushed,
   Repair,
   Reported,
+  Sketch,
   SlideDrawn,
   Snapshot,
   Step,
@@ -73,8 +74,12 @@ export class LessonHost {
     this.enqueue("person", () => this.step(event));
   }
 
-  boardInk(id: string, pts: [number, number][]): void {
-    this.open().board_ink(id, JSON.stringify(pts));
+  boardPut(sketches: Sketch[]): void {
+    this.open().board_put(JSON.stringify(sketches));
+  }
+
+  boardRemove(ids: string[]): void {
+    this.open().board_remove(JSON.stringify(ids));
   }
 
   personDid(diff: PersonDiff): void {

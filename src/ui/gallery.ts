@@ -4,6 +4,7 @@ import "./gallery.css";
 import { el } from "./dom";
 import { ICON_NAMES, icon } from "./icons";
 import figma from "./figma-tokens.json";
+import type { FaceLook, FaceSize } from "../tavus/face";
 import { FIXTURES, dockFixture, shellFixture } from "./fixtures";
 
 const params = new URLSearchParams(location.search);
@@ -156,10 +157,21 @@ if (fixture !== null) {
   root.append(build());
 } else if (dockScenario !== null) {
   root.append(
-    dockFixture(dockScenario, params.get("tip"), params.get("timeline"), params.get("chrome") === "1"),
+    dockFixture(
+      dockScenario,
+      params.get("tip"),
+      params.get("timeline"),
+      params.get("chrome") === "1",
+      params.get("face") === null
+        ? null
+        : {
+            size: (params.get("face") ?? "full") as FaceSize,
+            look: (params.get("look") ?? "idle") as FaceLook,
+          },
+    ),
   );
 } else if (shellView === "transcript" || shellView === "chat") {
-  root.append(shellFixture(shellView));
+  root.append(shellFixture());
 } else {
   root.append(el("main", { class: "gallery" }, colors, types, spacing, shadows, icons));
 }

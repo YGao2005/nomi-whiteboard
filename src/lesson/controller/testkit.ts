@@ -10,6 +10,7 @@ import type {
   Move,
   PersonDiff,
   Plan,
+  Sketch,
   SlideDrawn,
   Snapshot,
 } from "../types";
@@ -135,6 +136,7 @@ export class FakeStage implements SlideStage {
   calls: string[] = [];
   speeds: number[] = [];
   befores: string[][] = [];
+  inks: string[][] = [];
   motions: boolean[] = [];
   holdLoad = false;
   holdPlay = false;
@@ -148,6 +150,7 @@ export class FakeStage implements SlideStage {
   async load(slide: Slide, options: { motion?: boolean; id?: string } = {}): Promise<Report> {
     this.note(`load ${String(slide.parts.length)}`);
     this.befores.push(slide.before ?? []);
+    this.inks.push((slide.ink ?? []).map((stroke) => stroke.id));
     this.motions.push(options.motion ?? true);
     if (this.failLoad) throw new Error("the board is gone");
     if (this.holdLoad) await new Promise<void>((resolve) => this.gates.push(resolve));
@@ -266,7 +269,8 @@ export class FakeSession implements LessonSession {
   drawn: SlideDrawn[] = [];
   reports: [string, string][] = [];
   diffs: PersonDiff[] = [];
-  inks: [string, [number, number][]][] = [];
+  sketches: Sketch[] = [];
+  unsketched: string[] = [];
   drawings: string[] = [];
 
   constructor(private readonly log: CallLog) {}
@@ -314,8 +318,12 @@ export class FakeSession implements LessonSession {
     };
   }
 
-  boardInk(id: string, pts: [number, number][]): void {
-    this.inks.push([id, pts]);
+  boardPut(sketches: Sketch[]): void {
+    this.sketches.push(...sketches);
+  }
+
+  boardRemove(ids: string[]): void {
+    this.unsketched.push(...ids);
   }
 
   personDid(diff: PersonDiff): void {

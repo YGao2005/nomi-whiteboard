@@ -29,7 +29,7 @@ test("a learner starts, takes a hint, answers by typing, pans, zooms, reads the 
   const before = await learner.view();
   await learner.wheelPan(0, 200);
   await expect.poll(async () => (await learner.view()).y).not.toBe(before.y);
-  await expect(page.getByText("Free")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeVisible();
   await rec.shot("panned");
 
   const zoomed = await learner.view();
@@ -66,7 +66,7 @@ test("dragging the board with the mouse pans it and drops follow", async ({ page
   await rec.shot("dragged");
   const after = await learner.view();
   expect(after.x).not.toBe(before.x);
-  await expect(page.getByText("Free")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeVisible();
 });
 
 test("typing a question while the tutor is still writing interrupts it and gets an answer", async ({

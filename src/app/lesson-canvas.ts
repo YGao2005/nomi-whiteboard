@@ -1,10 +1,13 @@
 import type { Camera, Viewport } from "../canvas/viewport";
 import { BOARD_SIZE, SLOT_W } from "../canvas/slots";
 import type { BoardHost, Played } from "../host/board-host";
-import type { Report, Slide, Stroke } from "../host/messages";
+import type { Arranged, Report, Slide, Stroke } from "../host/messages";
 import { toFrame } from "../lesson/controller/circle";
 import type { Cue, LessonBoard, SlideStage } from "../lesson/controller/ports";
 import type { Area, Move } from "../lesson/types";
+import { SketchBoard, type Change } from "../sketch/board";
+import { boundsOf, boxOfPoints, unionOf, type Box, type Point, type Shape } from "../sketch/shapes";
+import { SketchLayer } from "../sketch/layer";
 
 export const LABEL_H = 56;
 const CUE_MARGIN = 12;
@@ -21,7 +24,8 @@ interface Slot {
   frame: HTMLElement;
   picture: HTMLImageElement | null;
   strokes: Stroke[];
-  sent: number;
+  sent: Set<string>;
+  report: Report | null;
 }
 
 export interface Insets {
@@ -61,8 +65,12 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   } | null = null;
   private strokeCount = 0;
   pen = false;
+  readonly sketches = new SketchBoard();
+  readonly sketch: SketchLayer;
+  private readonly things = new Map<string, { slide: string; name: string; origin: Box }>();
   onPen: ((down: boolean) => void) | null = null;
   onStroke: ((slide: string, stroke: Stroke) => void) | null = null;
+  onRedraw: ((slide: string, person: Pick<Slide, "ink" | "arranged">) => void) | null = null;
 
   constructor(
     private readonly viewport: Viewport,
@@ -85,6 +93,16 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     }).observe(viewport.element);
     viewport.panOnDrag = true;
     viewport.element.dataset["drag"] = "pan";
+    this.sketch = new SketchLayer(viewport, this.sketches);
+    this.sketch.onPen = (down) => {
+      this.onPen?.(down);
+    };
+    viewport.world.append(this.sketch.element);
+    this.sketches.subscribe((change) => {
+      this.syncInk(change);
+      this.syncThings(change);
+    });
+    this.sketch.findThing = (at) => this.thingAt(at);
     viewport.element.classList.add("nomi-grid");
     this.paintGrid();
     viewport.element.addEventListener("pointerdown", (event) => {
@@ -186,7 +204,18 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       height: `${BOARD_SIZE.h.toString()}px`,
     });
     this.viewport.world.append(label, frame);
-    this.slots.set(id, { id, n, title, index, label, frame, picture: null, strokes: [], sent: 0 });
+    this.slots.set(id, {
+      id,
+      n,
+      title,
+      index,
+      label,
+      frame,
+      picture: null,
+      strokes: [],
+      sent: new Set(),
+      report: null,
+    });
   }
 
   run(move: Move): Promise<void> {
@@ -291,7 +320,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   drawnArea(): Area | null {
     const slot = this.shown === null ? undefined : this.slots.get(this.shown);
-    const fresh = slot?.strokes.slice(slot.sent) ?? [];
+    const fresh = slot?.strokes.filter((stroke) => !slot.sent.has(stroke.id)) ?? [];
     if (!slot || fresh.length === 0) return null;
     const points = fresh.flatMap((stroke) => stroke.pts);
     const xs = points.map((point) => point[0]);
@@ -308,13 +337,24 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   submitInk(): void {
     const slot = this.shown === null ? undefined : this.slots.get(this.shown);
-    if (slot) slot.sent = slot.strokes.length;
+    if (slot) for (const stroke of slot.strokes) slot.sent.add(stroke.id);
   }
 
-  setPen(on: boolean): void {
-    this.pen = on;
-    this.viewport.panOnDrag = !on;
-    this.viewport.element.dataset["drag"] = on ? "pen" : "pan";
+  setTool(tool: string): void {
+    this.pen = tool === "draw";
+    this.sketch.setTool(tool);
+    const kind = this.sketch.kind;
+    const mode = this.pen
+      ? "pen"
+      : tool === "eraser"
+        ? "erase"
+        : kind === "text"
+          ? "text"
+          : kind
+            ? "shape"
+            : "pan";
+    this.viewport.panOnDrag = mode === "pan";
+    this.viewport.element.dataset["drag"] = mode;
   }
 
   private slidePoint(event: PointerEvent, index: number): [number, number] | null {
@@ -392,6 +432,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     slot.strokes.push(stroke);
     const framed = { ...stroke, pts: toFrame(this.slideView, pts) };
     this.host.addInk([framed]);
+    this.sketches.put([this.penShape(slot, stroke)]);
     this.onStroke?.(id, framed);
     this.host
       .show(Math.max(this.lastStep, 0))
@@ -401,9 +442,109 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       .catch(() => undefined);
   }
 
-  private seen(report: Report): Report {
+  private penShape(slot: Slot, stroke: Stroke): Shape {
+    const points = stroke.pts.map(([x, y]): Point => [slot.index * SLOT_W + x, y]);
+    return {
+      id: stroke.id,
+      kind: "pen",
+      ...boxOfPoints(points),
+      color: 0,
+      width: 1,
+      dashed: false,
+      fill: null,
+      text: "",
+      points,
+      from: null,
+      to: null,
+      ink: { slide: slot.id, before: stroke.before },
+    };
+  }
+
+  private noted<T extends Report>(report: T): T {
     this.slideView = report.view;
+    const slot = this.shown === null ? undefined : this.slots.get(this.shown);
+    if (slot) slot.report = report;
     return report;
+  }
+
+  private thingAt(at: Point): Shape | null {
+    const slot = this.shown === null ? undefined : this.slots.get(this.shown);
+    if (!slot?.report) return null;
+    const left = slot.index * SLOT_W;
+    const found = [...slot.report.things]
+      .reverse()
+      .find(
+        (thing) =>
+          !thing.name.startsWith("#") &&
+          at[0] >= left + thing.box.x &&
+          at[0] <= left + thing.box.x + thing.box.w &&
+          at[1] >= thing.box.y &&
+          at[1] <= thing.box.y + thing.box.h,
+      );
+    if (!found) return null;
+    const box = { x: left + found.box.x, y: found.box.y, w: found.box.w, h: found.box.h };
+    const id = `thing:${slot.id}:${found.name}`;
+    if (!this.things.has(id)) this.things.set(id, { slide: slot.id, name: found.name, origin: box });
+    return this.sketches.adopt({
+      id,
+      kind: "thing",
+      ...box,
+      color: 0,
+      width: 1,
+      dashed: false,
+      fill: null,
+      text: found.name,
+      points: [],
+      from: null,
+      to: null,
+      thing: { slide: slot.id, name: found.name, origin: box },
+    });
+  }
+
+  private syncThings(change: Change): void {
+    const slides = new Set<string>();
+    for (const [id, shape] of change.after) {
+      const thing = (shape ?? change.before.get(id) ?? null)?.thing;
+      if (thing) slides.add(thing.slide);
+    }
+    for (const slide of slides) {
+      const arranged: Arranged = { moved: {}, gone: [] };
+      for (const [id, origin] of this.things) {
+        if (origin.slide !== slide) continue;
+        const now = this.sketches.get(id);
+        if (!now) arranged.gone.push(origin.name);
+        else if (now.x !== origin.origin.x || now.y !== origin.origin.y) {
+          arranged.moved[origin.name] = [now.x - origin.origin.x, now.y - origin.origin.y];
+        }
+      }
+      this.onRedraw?.(slide, { arranged });
+    }
+  }
+
+  private syncInk(change: Change): void {
+    const touched = new Set<string>();
+    for (const [id, shape] of change.after) {
+      const pen = shape ?? change.before.get(id) ?? null;
+      if (pen?.kind !== "pen" || !pen.ink) continue;
+      const slot = this.slots.get(pen.ink.slide);
+      if (!slot) continue;
+      const has = slot.strokes.some((stroke) => stroke.id === id);
+      if (shape && !has) {
+        slot.strokes.push({
+          id,
+          before: pen.ink.before,
+          pts: shape.points.map(([x, y]): [number, number] => [x - slot.index * SLOT_W, y]),
+        });
+        touched.add(slot.id);
+      } else if (!shape && has) {
+        slot.strokes = slot.strokes.filter((stroke) => stroke.id !== id);
+        touched.add(slot.id);
+      }
+    }
+    for (const id of touched)
+      this.onRedraw?.(id, {
+        ink: (this.slots.get(id)?.strokes ?? []).map((stroke) => ({ ...stroke, pts: toFrame(this.slideView, stroke.pts) })),
+      });
   }
 
   async load(slide: Slide, options: { motion?: boolean; id?: string } = {}): Promise<Report> {
@@ -418,8 +559,17 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     }
     this.holding = this.shown === id;
     this.shown = id;
+    this.sketches.seal(
+      this.sketches
+        .list()
+        .filter(
+          (shape) => (shape.ink ?? shape.thing) !== undefined && (shape.ink ?? shape.thing)?.slide !== id,
+        )
+        .map((shape) => shape.id),
+    );
+    for (const [thing, at] of this.things) if (at.slide !== id) this.things.delete(thing);
     for (const other of this.slots.values()) other.frame.dataset["current"] = String(other.id === id);
-    return this.seen(
+    return this.noted(
       await this.host.load(slide, options.motion === undefined ? {} : { motion: options.motion }),
     );
   }
@@ -452,14 +602,14 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       });
     };
     const played = await this.host.play(step, { ...options, onPlaced: placed });
-    this.seen(played.report);
+    this.noted(played.report);
     this.reveal();
     this.lastStep = step;
     return played;
   }
 
   async show(step: number): Promise<Report> {
-    const report = this.seen(await this.host.show(step));
+    const report = this.noted(await this.host.show(step));
     this.lastStep = step;
     this.reveal();
     return report;
@@ -496,6 +646,13 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   private everything(onlyCurrent: boolean): Area {
     const current = this.shown === null ? undefined : this.slots.get(this.shown);
+    const chosen = unionOf(
+      this.sketch.selected.flatMap((id) => {
+        const shape = this.sketches.get(id);
+        return shape ? [boundsOf(shape)] : [];
+      }),
+    );
+    if (onlyCurrent && chosen) return chosen;
     if (onlyCurrent && current) return this.box(current.index);
     const last = Math.max(this.slots.size - 1, 0);
     return { x: 0, y: -LABEL_H, w: last * SLOT_W + BOARD_SIZE.w, h: BOARD_SIZE.h + LABEL_H };

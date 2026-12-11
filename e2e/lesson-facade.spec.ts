@@ -261,4 +261,80 @@ test.describe("the lesson facade in wasm", () => {
     expect(lines.length).toBeGreaterThan(1);
     for (const line of lines) expect(JSON.parse(line)).toHaveProperty("t");
   });
+
+  test("the person's boxes, labels and arrows reach the request as shapes with their text and ends", async ({
+    page,
+  }) => {
+    const sketches = [
+      { id: "P1", kind: "rect", x: 100, y: 100, w: 200, h: 80, color: 0, width: 3, dashed: false },
+      {
+        id: "P1-label",
+        kind: "text",
+        x: 100,
+        y: 100,
+        w: 200,
+        h: 80,
+        text: "app",
+        color: 0,
+        width: 3,
+        dashed: false,
+      },
+      { id: "P2", kind: "ellipse", x: 600, y: 100, w: 200, h: 80, color: 0xd1242f, width: 5, dashed: true },
+      {
+        id: "P2-label",
+        kind: "text",
+        x: 600,
+        y: 100,
+        w: 200,
+        h: 80,
+        text: "cache",
+        color: 0,
+        width: 3,
+        dashed: false,
+      },
+      {
+        id: "A1",
+        kind: "arrow",
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        points: [
+          [300, 140],
+          [600, 140],
+        ],
+        from: "P1",
+        to: "P2",
+        color: 0x0b5cd5,
+        width: 3,
+        dashed: false,
+      },
+    ];
+    const got = await page.evaluate(
+      ([start, event, put]) => {
+        const { Lesson } = (window as unknown as Holder).wasm;
+        const request = (remove: string[]) => {
+          const lesson = new Lesson(JSON.stringify(start));
+          lesson.set_view(JSON.stringify({ view: [0, 0, 1280, 800], focus: null }));
+          lesson.board_put(JSON.stringify(put));
+          lesson.board_remove(JSON.stringify(remove));
+          lesson.person_did(JSON.stringify({ added: put.map((s) => s.id), changed: [], removed: [] }));
+          const out = JSON.parse(lesson.event(JSON.stringify(event), 0)) as Out[];
+          lesson.free();
+          const call = out.find((item) => "call" in item);
+          return (call && "call" in call ? call.call.request : null) as { board: string; did: string } | null;
+        };
+        return { all: request([]), cut: request(["P2", "P2-label"]) };
+      },
+      [startLesson, startEvent, sketches] as const,
+    );
+    expect(got.all?.board).toContain("s1 rect [100,100,300,180] black\n");
+    expect(got.all?.board).toContain('s2 text [100,100,300,180] black "app"');
+    expect(got.all?.board).toContain("s3 ellipse [600,100,800,180] red\n");
+    expect(got.all?.board).toContain('s4 text [600,100,800,180] black "cache"');
+    expect(got.all?.board).toMatch(/s5 arrow \[\d+,\d+\] to \[\d+,\d+\] blue from s1 to s3\n/);
+    expect(got.all?.did).toBe("added s1, s2, s3, s4, s5");
+    expect(got.cut?.board).not.toContain("ellipse");
+    expect(got.cut?.board).toMatch(/s3 arrow \[\d+,\d+\] to \[\d+,\d+\] blue from s1\n/);
+  });
 });

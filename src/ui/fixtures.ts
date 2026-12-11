@@ -5,6 +5,9 @@ import { PanelModel, type PanelPolicy } from "./panel/model";
 import { IDLE_DOCK, type DockState } from "./dock/lesson-dock";
 import type { TimelineState } from "./dock/timeline";
 import { TIP_ORDER, createTips, memoryStore, TIP_KEY, type TipName } from "./dock/tips";
+import { createLessonBar } from "./shell/lesson-bar";
+import { createLessonSteps } from "./shell/lesson-steps";
+import { createFace, type FaceLook, type FaceSize } from "../tavus/face";
 import { createShell, type ChromeState } from "./shell/shell";
 
 const POLICY: PanelPolicy = { width: 280, keptWidth: 480 };
@@ -110,7 +113,7 @@ const TURNS = [
   ["nomi", "Right. Now watch the execute step."],
 ] as const;
 
-export const shellFixture = (view: "transcript" | "chat"): HTMLElement => {
+export const shellFixture = (): HTMLElement => {
   const canvas = el("div", { class: "fx-canvas" });
   const shell = createShell({
     canvas,
@@ -120,14 +123,12 @@ export const shellFixture = (view: "transcript" | "chat"): HTMLElement => {
     onSend: (text) => {
       const id = `p${(shell.panel.transcript.lines().length + 1).toString()}`;
       shell.panel.transcript.set([...shell.panel.transcript.lines(), { id, who: "person", text }]);
-      shell.panel.chat.set([...shell.panel.chat.turns(), { id, who: "person", text }]);
     },
   });
   const lines = TURNS.map(([who, text], n) => ({ id: `t${n.toString()}`, who, text }));
   shell.panel.transcript.set(lines, "t6");
-  shell.panel.chat.set(lines);
   shell.corner.setPercent(85);
-  shell.panel.open(view);
+  shell.panel.open();
   const root = el("div", { class: "fx-shell" }, shell.element);
   return root;
 };
@@ -165,7 +166,10 @@ export const DOCK_SCENARIOS: Record<string, Partial<DockState>> = {
   fault: {
     running: true,
     status: "none",
-    notice: { text: "Nomi could not answer.", button: "Try again", disabled: false, fault: true },
+    caption: "Every instruction starts in memory.",
+    said: 10,
+    captionShown: true,
+    notice: { text: "Nomi could not answer.", button: "Try again", disabled: false, fault: "error" },
   },
   question: {
     running: true,
@@ -242,15 +246,20 @@ export const TIMELINE_SCENARIOS: Record<string, Partial<TimelineState>> = {
     ahead: 0,
     head: { clip: 4, word: 2 },
     behind: true,
-    playing: false,
   },
 };
+
+export interface FaceFixture {
+  size: FaceSize;
+  look: FaceLook;
+}
 
 export const dockFixture = (
   scenario: string,
   tip: string | null,
   timeline: string | null = null,
   chrome = false,
+  faceFixture: FaceFixture | null = null,
 ): HTMLElement => {
   const store = memoryStore();
   const first = TIP_ORDER.indexOf((tip ?? "") as TipName);
@@ -274,7 +283,6 @@ export const dockFixture = (
     canvas,
     tips: createTips(store),
     timeline: {
-      onPlayPause: note("play"),
       onBack: note("back"),
       onForward: note("forward"),
       onScrub: (at) => {
@@ -307,6 +315,10 @@ export const dockFixture = (
             onFill: (index: number | null) => {
               events.push(`fill:${String(index)}`);
             },
+            onWidth: (index: number) => {
+              events.push(`width:${index.toString()}`);
+            },
+            onDelete: note("delete"),
           },
           onUndo: note("undo"),
           onRedo: note("redo"),
@@ -331,12 +343,48 @@ export const dockFixture = (
         events.push(`submit:${text}`);
       },
       onFocusBoard: note("board"),
+      onLost: note("lost"),
     },
     onFollow: () => undefined,
     onZoom: () => undefined,
     onBack: () => undefined,
     onSend: () => undefined,
   });
+  if (chrome) {
+    const bar = createLessonBar({
+      onPause: note("pause"),
+      onContinue: note("continue"),
+      onVoice: (on) => {
+        events.push(`voice:${String(on)}`);
+      },
+      onCaptions: (on) => {
+        events.push(`captions:${String(on)}`);
+      },
+      onChat: () => {
+        events.push("chat");
+        shell.panel.toggle();
+      },
+      onEnd: note("end"),
+    });
+    shell.slots.lessonBar.append(bar.element);
+    shell.panel.model.subscribe(() => {
+      bar.set({ chat: shell.panel.model.isOpen });
+    });
+    const steps = createLessonSteps();
+    steps.set({ step: "Practice", stepKey: "practice", skipped: [] });
+    shell.slots.topRight.append(steps.element);
+    shell.setTitle("How CPUs run programs");
+    shell.panel.transcript.set(TURNS.map(([who, text], n) => ({ id: `t${n.toString()}`, who, text })));
+    Object.assign(window, { __lessonBar: bar });
+  }
+  if (faceFixture) {
+    const face = createFace();
+    face.setSize(faceFixture.size);
+    if (faceFixture.look === "interrupted") face.interrupted();
+    else face.look(faceFixture.look);
+    shell.slots.face.append(face.element);
+    Object.assign(window, { __face: face });
+  }
   shell.setDock({ ...IDLE_DOCK, ...(DOCK_SCENARIOS[scenario] ?? {}) });
   if (timeline !== null) shell.dock.timeline.set(TIMELINE_SCENARIOS[timeline] ?? {});
   return el("div", { class: "fx-shell" }, shell.element);

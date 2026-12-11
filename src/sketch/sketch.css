@@ -1,0 +1,103 @@
+.nomi-sketch-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.nomi-sketch-outlines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+
+.nomi-sketch-selection {
+  fill: none;
+  stroke: var(--nomi-link);
+  stroke-width: 1;
+}
+
+.nomi-sketch-text,
+.nomi-sketch-label {
+  position: absolute;
+  box-sizing: border-box;
+  font-family: var(--nomi-font-ui);
+  line-height: 1.25;
+  user-select: none;
+}
+
+.nomi-sketch-text {
+  min-width: 4px;
+  padding: 2px 4px;
+  white-space: pre;
+}
+
+.nomi-sketch-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.nomi-sketch-editor {
+  pointer-events: auto;
+  outline: none;
+  cursor: text;
+  user-select: text;
+  caret-color: var(--nomi-link);
+}
+
+.nomi-sketch-text.nomi-sketch-editor {
+  min-width: 24px;
+  box-shadow: 0 0 0 calc(1px / var(--nomi-zoom, 1)) var(--nomi-link);
+  border-radius: 4px;
+}
+
+.viewport[data-drag="shape"] {
+  cursor: crosshair;
+}
+
+.viewport[data-drag="text"] {
+  cursor: text;
+}
+
+.nomi-sketch-pen {
+  fill: none;
+  stroke: none;
+}
+
+.nomi-sketch-erasing:not([data-kind="pen"]) {
+  opacity: 0.3;
+}
+
+.nomi-sketch-erasing .nomi-sketch-pen {
+  stroke: var(--nomi-background);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+
+.viewport[data-drag="erase"] {
+  cursor: cell;
+}
+
+.nomi-sketch-thing {
+  fill: none;
+  stroke: none;
+}
+
+.nomi-sketch-lifted .nomi-sketch-thing {
+  fill: color-mix(in srgb, var(--nomi-link) 8%, transparent);
+  stroke: var(--nomi-link);
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}

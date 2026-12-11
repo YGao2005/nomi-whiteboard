@@ -80,7 +80,10 @@ Board.engine = (() => {
     g.save();
     g.beginPath();
     g.font = pen.font(20);
-    try { late.during(() => e.fn(handOf(g, e.step), t)); } finally { g.restore(); }
+    const shift = s.slide.arranged && s.slide.arranged.moved && s.slide.arranged.moved[e.name];
+    run.shift = shift ? [Number(shift[0]) || 0, Number(shift[1]) || 0] : null;
+    if (run.shift) g.translate(run.shift[0], run.shift[1]);
+    try { late.during(() => e.fn(handOf(g, e.step), t)); } finally { g.restore(); run.shift = null; }
   };
 
   const replay = () => {
@@ -217,6 +220,13 @@ Board.engine = (() => {
     };
     compose(s);
     return s;
+  };
+
+  const arrange = (s, p) => {
+    const gone = new Set(((s.slide.arranged && s.slide.arranged.gone) || []).map(String));
+    if (!gone.size) return;
+    for (const name of gone) p.next.delete(name);
+    p.born = p.born.filter((name) => !gone.has(name));
   };
 
   const reset = (s) => {
@@ -664,6 +674,7 @@ Board.engine = (() => {
     let p, a;
     try {
       p = plan(s, i);
+      arrange(s, p);
       await accept(s, p);
       claim(p);
       a = aim(s, p);

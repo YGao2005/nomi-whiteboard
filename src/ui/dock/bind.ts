@@ -28,6 +28,7 @@ export interface LessonUiLike {
   heard: string;
   low: boolean;
   listening: boolean;
+  following?: boolean;
   notice: { text: string; button: string | null; disabled: boolean; action: unknown } | null;
 }
 
@@ -36,7 +37,7 @@ export interface LessonControllerLike {
   subscribe: (listener: () => void) => () => void;
   submit: (text: string) => void;
   answer: (text: string) => void;
-  run: (name: "hint") => void;
+  run: (name: "hint" | "stuck") => void;
   finishDrawing: () => void;
   dropHeard: () => void;
   act: (action: never) => void;
@@ -96,7 +97,7 @@ export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true):
         text: ui.notice.text,
         button: ui.notice.button,
         disabled: ui.notice.disabled,
-        fault: ui.lane.startsWith("failed_"),
+        fault: ui.lane === "failed_offline" ? "offline" : ui.lane.startsWith("failed_") ? "error" : null,
       }
     : null;
   return {
@@ -116,6 +117,7 @@ export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true):
     hears: flags.hears,
     muted: flags.muted,
     low: ui.low,
+    away: ui.following === false,
   };
 };
 
@@ -127,9 +129,9 @@ export interface BindOptions {
   listening?: () => boolean;
   karaoke?: boolean;
   onMute?: (on: boolean) => void;
-  onTranscript?: () => void;
   onDraw?: () => void;
   onFocusBoard?: () => void;
+  onCatchUp?: () => void;
 }
 
 export interface Binding {
@@ -147,9 +149,9 @@ export const bindLessonUi = ({
   listening,
   karaoke = true,
   onMute,
-  onTranscript,
   onDraw,
   onFocusBoard,
+  onCatchUp,
 }: BindOptions): Binding => {
   let muted = false;
   const asked: Asked = { question: null, hinted: false };
@@ -182,9 +184,6 @@ export const bindLessonUi = ({
       onMute?.(on);
       refresh();
     },
-    onTranscript: () => {
-      onTranscript?.();
-    },
     onDropHeard: () => {
       controller.dropHeard();
     },
@@ -205,6 +204,12 @@ export const bindLessonUi = ({
     },
     onFocusBoard: () => {
       onFocusBoard?.();
+    },
+    onCatchUp: () => {
+      onCatchUp?.();
+    },
+    onLost: () => {
+      controller.run("stuck");
     },
   };
   const stop = controller.subscribe(refresh);

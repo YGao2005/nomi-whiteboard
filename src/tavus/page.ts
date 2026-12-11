@@ -79,7 +79,6 @@ const lines: { id: string; who: "nomi" | "person"; text: string }[] = [];
 const addLine = (who: "nomi" | "person", text: string) => {
   lines.push({ id: `l${(lines.length + 1).toString()}`, who, text });
   shell.panel.transcript.set(lines);
-  shell.panel.chat.set(lines.map((l) => ({ id: l.id, who: l.who, text: l.text })));
 };
 
 const queue: string[] = [];
@@ -183,7 +182,7 @@ const shell = createShell({
   },
 });
 app.append(shell.element);
-shell.slots.top.append(face.element);
+shell.slots.face.append(face.element);
 watchPen(viewport.element, relay);
 
 const status = document.createElement("span");

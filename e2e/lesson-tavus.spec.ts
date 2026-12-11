@@ -157,14 +157,13 @@ test("the learner speaks: the utterance becomes a turn, M mutes the mic, and the
     role: "user",
     speech: "I would put it in front of the database",
   });
-  await page.getByRole("button", { name: "Transcript" }).click();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
   await expect(page.locator('[data-thread="transcript"] [data-who="person"]')).toContainText(
     "in front of the database",
     { timeout: 15_000 },
   );
-  await page.getByRole("button", { name: "Lesson menu" }).click();
-  await page.getByRole("menuitem", { name: "End lesson" }).click();
   await page.getByRole("button", { name: "End lesson" }).click();
+  await page.getByRole("button", { name: "End", exact: true }).click();
   await expect(page.locator("#app")).toHaveAttribute("data-app", "ended", { timeout: 15_000 });
   expect(await page.evaluate(() => window.__room.left)).toBe(true);
   expect(calls).toContain("/tavus/end");

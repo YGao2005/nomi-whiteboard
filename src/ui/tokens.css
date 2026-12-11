@@ -95,7 +95,10 @@
   --nomi-slide-shadow-blur: 8px;
   --nomi-slide-shadow: rgb(0 0 0 / 6%);
   --nomi-grid-dot: 0.7px;
-  --nomi-percent-width: 72px;
+  --nomi-percent-width: 48px;
+  --nomi-bar-tile: 36px;
+  --nomi-bar-glyph: 18px;
+  --nomi-bar-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 4px 12px rgb(0 0 0 / 6%);
   --nomi-step-segment-width: 8.5px;
   --nomi-step-segment-height: 3px;
   --nomi-step-gap: 4px;

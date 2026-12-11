@@ -23,15 +23,18 @@ test("the timeline is absent until the lesson has a tape", async ({ page }) => {
   await expect(page.locator(".nomi-timeline")).toBeHidden();
 });
 
-test("live tape: three chapters, two asks, no live button, slide counter", async ({ page }) => {
+test("live tape: three chapters, two asks; no play button, no Back to live, no slide counter", async ({
+  page,
+}) => {
   const problems = await open(page, "dock=talking&tip=none&timeline=live");
   await expect(page.locator(".nomi-track-bar")).toHaveCount(3);
   await expect(page.locator(".nomi-track-ask")).toHaveCount(2);
   await expect(page.locator(".nomi-track-ahead")).toHaveCount(1);
   await expect(page.locator(".nomi-track-live")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Back to live" })).toBeHidden();
-  await expect(page.locator(".nomi-timeline-where")).toHaveText("Slide 3 of 3");
-  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeHidden();
+  await expect(page.getByRole("button", { name: /^(Back to live|Pause|Play)$/ })).toHaveCount(0);
+  await expect(page.locator(".nomi-timeline").getByText(/Slide \d of \d/)).toHaveCount(0);
+  await expect(page.locator(".nomi-timeline [data-icon='replaySentence']")).toHaveCount(1);
   await expect(page.getByRole("slider", { name: "Lesson timeline" })).toHaveAttribute(
     "aria-valuetext",
     "Slide 3 of 3",
@@ -39,20 +42,24 @@ test("live tape: three chapters, two asks, no live button, slide counter", async
   expect(problems).toEqual([]);
 });
 
-test("behind the live edge: red dot, Back to live (B), Play", async ({ page }) => {
+test("behind the live edge: red dot, and one Back to Nomi pill (B) above the card", async ({ page }) => {
   await open(page, "dock=listening&tip=none&timeline=behind");
   await expect(page.locator(".nomi-track-live")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Back to live" })).toBeVisible();
-  await expect(page.locator(".nomi-timeline-where")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
-  await page.getByRole("button", { name: "Back to live" }).click();
+  const pill = page.getByRole("button", { name: "Back to Nomi" });
+  await expect(pill).toBeVisible();
+  const card = await page.locator(".nomi-dock").boundingBox();
+  const box = await pill.boundingBox();
+  expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) - ((card?.y ?? 0) - 8))).toBeLessThanOrEqual(1);
+  expect(Math.round((box?.x ?? 0) + (box?.width ?? 0) / 2)).toBe(
+    Math.round((card?.x ?? 0) + (card?.width ?? 0) / 2),
+  );
+  await pill.click();
   await page.keyboard.press("b");
   expect(await events(page)).toEqual(["live", "live"]);
 });
 
 test("play, back one sentence, arrow keys and the speed menu", async ({ page }) => {
   await open(page, "dock=talking&tip=none&timeline=live");
-  await page.getByRole("button", { name: "Pause" }).click();
   await page.getByRole("button", { name: "Back one sentence" }).click();
   await page.getByRole("slider", { name: "Lesson timeline" }).focus();
   await page.keyboard.press("ArrowLeft");
@@ -62,7 +69,7 @@ test("play, back one sentence, arrow keys and the speed menu", async ({ page }) 
   await expect(page.getByRole("menuitemradio", { name: "1×" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("menuitemradio", { name: "1.5×" }).click();
   await expect(page.getByRole("menu")).toBeHidden();
-  expect(await events(page)).toEqual(["play", "back", "back", "forward", "speed:1.5"]);
+  expect(await events(page)).toEqual(["back", "back", "forward", "speed:1.5"]);
 });
 
 test("a click on the track scrubs to that sentence and releases, hovering shows the sentence and the time", async ({

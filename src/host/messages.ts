@@ -11,6 +11,11 @@ export interface Stroke {
   pts: [number, number][];
 }
 
+export interface Arranged {
+  moved: Record<string, [number, number]>;
+  gone: string[];
+}
+
 export interface Slide {
   v: 1;
   parts: string[];
@@ -18,6 +23,7 @@ export interface Slide {
   seed: number;
   before?: string[];
   ink?: Stroke[];
+  arranged?: Arranged;
 }
 
 export interface Size {

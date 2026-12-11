@@ -70,6 +70,26 @@ export interface PersonDiff {
   removed: string[];
 }
 
+export type SketchKind = "pen" | "rect" | "ellipse" | "diamond" | "arrow" | "line" | "text" | "note";
+
+export interface Sketch {
+  id: string;
+  kind: SketchKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  points?: [number, number][];
+  text?: string;
+  size?: number;
+  color: number;
+  width: number;
+  dashed: boolean;
+  fill?: number | null;
+  from?: string | null;
+  to?: string | null;
+}
+
 export interface FakeLearner {
   background?: string[];
   mastered?: string[];

@@ -90,7 +90,7 @@ The live specs skip themselves, and they cost money. Each needs credentials and 
 ## How it works
 
 ```text
-  learner: voice, chips, typing, pen
+  learner: voice, chips, typing, pen, shapes
       |                         |
       v                         v
   Tavus face (Daily call)    dock, panel, toolbar          src/ui/
@@ -109,6 +109,8 @@ The live specs skip themselves, and they cost money. Each needs credentials and 
                    |
                    v  slides and steps
           LessonCanvas (frames, camera, ink)                src/app/lesson-canvas.ts
+          SketchBoard + SketchLayer (the learner's        src/sketch/
+          shapes, pen strokes, undo, eraser)
                    |
                    v  one iframe
           board runtime (draws each part in a worker)      vendor/board-runtime/

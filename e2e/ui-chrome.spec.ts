@@ -71,22 +71,23 @@ test("the active tool, the lock and the more tray follow the state", async ({ pa
   await expect(page.locator('[data-tool="lock"] [data-icon="toolLock"]')).toHaveCount(1);
   await expect(page.locator(".nomi-toolbar-tray")).toBeHidden();
   await page.getByRole("button", { name: "More tools" }).click();
-  await expect(page.locator(".nomi-toolbar-tray .nomi-tool")).toHaveCount(2);
-  await page.getByRole("button", { name: "Frame" }).click();
-  await setChrome(page, { tool: "frame" });
+  await expect(page.locator(".nomi-toolbar-tray .nomi-tool")).toHaveCount(1);
+  await page.getByRole("button", { name: "Sticky note" }).click();
+  await setChrome(page, { tool: "sticky" });
   await expect(page.locator(".nomi-toolbar-tray")).toBeHidden();
   await expect(page.locator(".nomi-tool-more")).toHaveAttribute("data-on", "true");
-  expect(await events(page)).toEqual(["tool:frame"]);
+  expect(await events(page)).toEqual(["tool:sticky"]);
 });
 
-test("an unavailable tool is disabled and says so", async ({ page }) => {
+test("every tool on the bar works: no image, no frame, and no Coming soon", async ({ page }) => {
   await open(page);
-  await setChrome(page, { unavailable: ["image"] });
-  await expect(page.getByRole("button", { name: "Image" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Image" })).toHaveAttribute(
-    "data-tip",
-    "Image — Coming soon",
-  );
+  await expect(page.locator("[data-tip*='Coming soon']")).toHaveCount(0);
+  await expect(page.locator(".nomi-toolbar .nomi-tool:disabled")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Image" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Frame" })).toHaveCount(0);
+  await page.keyboard.press("9");
+  await page.keyboard.press("f");
+  expect(await events(page)).toEqual([]);
 });
 
 test("the properties panel shows what the tool needs", async ({ page }) => {
@@ -97,17 +98,40 @@ test("the properties panel shows what the tool needs", async ({ page }) => {
   await page.getByRole("button", { name: "Highlighter" }).click();
   await page.getByRole("button", { name: "Red ink" }).click();
   await setChrome(page, { tool: "rectangle" });
-  await expect(page.locator(".nomi-property-title")).toHaveText(["Stroke", "Style"]);
+  await expect(page.locator(".nomi-property-title")).toHaveText([
+    "Stroke",
+    "Fill",
+    "Stroke width",
+    "Stroke style",
+  ]);
   await page.getByRole("button", { name: "Dashed line" }).click();
+  await page.getByRole("button", { name: "Bold" }).click();
+  await setChrome(page, { tool: "line" });
+  await expect(page.locator(".nomi-property-title")).toHaveText(["Stroke", "Stroke width", "Stroke style"]);
   await setChrome(page, { tool: "sticky" });
   await expect(page.locator(".nomi-property-title")).toHaveText(["Stroke", "Fill"]);
   await page.getByRole("button", { name: "No fill" }).click();
   await page.getByRole("button", { name: "Blue fill" }).click();
   await setChrome(page, { tool: "selection", selected: 2 });
-  await expect(page.locator(".nomi-property-title")).toHaveText(["Stroke", "Style"]);
+  await expect(page.locator(".nomi-property-title")).toHaveText([
+    "Stroke",
+    "Fill",
+    "Stroke width",
+    "Stroke style",
+    "Actions",
+  ]);
+  await page.getByRole("button", { name: "Delete" }).click();
   await setChrome(page, { tool: "selection", selected: 0 });
   await expect(page.locator(".nomi-properties")).toBeHidden();
-  expect(await events(page)).toEqual(["brush:highlighter", "color:1", "dashed:true", "fill:null", "fill:3"]);
+  expect(await events(page)).toEqual([
+    "brush:highlighter",
+    "color:1",
+    "dashed:true",
+    "width:2",
+    "fill:null",
+    "fill:3",
+    "delete",
+  ]);
 });
 
 test("the properties panel marks the chosen swatch", async ({ page }) => {

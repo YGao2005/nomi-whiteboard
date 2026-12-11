@@ -68,31 +68,27 @@ test("panel geometry equals the Mac metrics", async ({ page }) => {
 test.describe("lesson shell", () => {
   test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 800 } });
 
-  for (const view of ["transcript", "chat"] as const) {
-    test(`the ${view} panel floats over the board, scrolls, and marks the current line`, async ({ page }) => {
-      const problems = await open(page, `shell=${view}`);
-      const card = page.locator(".nomi-side-panel-card");
-      await expect(card).toBeVisible();
-      const box = await card.boundingBox();
-      expect(box?.width).toBe(340 - 16);
-      expect((box?.x ?? 0) + (box?.width ?? 0)).toBe(1280 - 8);
-      await expect(page.locator(".nomi-panel-tab[aria-selected='true']")).toHaveText(
-        view === "transcript" ? "Transcript" : "Chat",
-      );
-      if (view === "transcript") {
-        await expect(page.locator(".nomi-transcript-line[data-current]")).toHaveCount(1);
-        await expect(page.locator(".nomi-transcript-line[data-current]")).toContainText("watch the execute");
-      }
-      await page.screenshot({ path: `test-results/web-shell-${view}.png` });
-      expect(problems).toEqual([]);
-    });
-  }
+  test("the panel is titled Chat, floats over the board, scrolls, and marks the current line", async ({
+    page,
+  }) => {
+    const problems = await open(page, "shell=transcript");
+    const card = page.locator(".nomi-side-panel-card");
+    await expect(card).toBeVisible();
+    const box = await card.boundingBox();
+    expect(box?.width).toBe(340 - 16);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBe(1280 - 8);
+    await expect(page.locator(".nomi-side-panel-title")).toHaveText("Chat");
+    await expect(page.locator(".nomi-panel-tab")).toHaveCount(0);
+    await expect(page.locator(".nomi-transcript-line[data-current]")).toHaveCount(1);
+    await expect(page.locator(".nomi-transcript-line[data-current]")).toContainText("watch the execute");
+    await page.screenshot({ path: "test-results/web-shell-chat.png" });
+    expect(problems).toEqual([]);
+  });
 
-  test("the controls move left of the panel, and Close and the toggle hide and show it", async ({ page }) => {
+  test("nothing moves when the panel opens, and Close and the toggle hide and show it", async ({ page }) => {
     await open(page, "shell=transcript");
     const row = page.locator(".nomi-shell-bottom");
-    const padding = await row.evaluate((node) => getComputedStyle(node).paddingRight);
-    expect(padding).toBe("356px");
+    expect(await row.evaluate((node) => getComputedStyle(node).paddingRight)).toBe("16px");
     await page.getByRole("button", { name: "Close" }).click();
     await expect(page.locator(".nomi-board-panel")).toHaveAttribute("data-shown", "false");
     await expect(page.locator(".nomi-shell-toggle")).toBeVisible();
@@ -140,5 +136,93 @@ test.describe("replay page", () => {
     await page.waitForTimeout(400);
     await page.screenshot({ path: "test-results/web-replay-shell.png" });
     expect(problems).toEqual([]);
+  });
+});
+
+test.describe("lesson page chrome", () => {
+  for (const [width, height] of [
+    [1280, 800],
+    [900, 600],
+  ] as const) {
+    test(`at ${width.toString()}x${height.toString()} the lesson bar opens the Chat panel between the bar and the card, with no composer, and nothing under it moves`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, "dock=talking&tip=none&chrome=1");
+      const boxes = () =>
+        Promise.all(
+          [".nomi-dock", ".nomi-toolbar", ".nomi-view-bar", ".nomi-lesson-bar"].map((selector) =>
+            page.locator(selector).boundingBox(),
+          ),
+        );
+      const before = await boxes();
+      const bar = page.getByRole("toolbar", { name: "Lesson" });
+      await expect(bar.getByRole("button")).toHaveCount(5);
+      const chat = bar.getByRole("button", { name: "Chat", exact: true });
+      await chat.click();
+      await expect(chat).toHaveAttribute("aria-pressed", "true");
+      const card = await page.locator(".nomi-side-panel-card").boundingBox();
+      const [dock, toolbar, , lessonBar] = before;
+      expect(Math.round(card?.y ?? 0)).toBe(Math.round((lessonBar?.y ?? 0) + (lessonBar?.height ?? 0) + 8));
+      expect(Math.round((card?.y ?? 0) + (card?.height ?? 0))).toBe(Math.round((dock?.y ?? 0) - 8));
+      await expect(page.locator(".nomi-side-panel-title")).toHaveText("Chat");
+      await expect(page.locator(".nomi-side-panel-composer")).toHaveCount(0);
+      expect(await boxes()).toEqual(before);
+      expect((toolbar?.x ?? 0) + (toolbar?.width ?? 0)).toBeLessThanOrEqual((lessonBar?.x ?? 0) - 8);
+      const menu = await page.locator(".nomi-shell-menu").boundingBox();
+      expect(toolbar?.x ?? 0).toBeGreaterThanOrEqual((menu?.x ?? 0) + (menu?.width ?? 0) + 8);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".nomi-board-panel")).toHaveAttribute("data-shown", "false");
+      await chat.click();
+      await expect(page.locator(".nomi-board-panel")).toHaveAttribute("data-shown", "true");
+      await chat.click();
+      await expect(page.locator(".nomi-board-panel")).toHaveAttribute("data-shown", "false");
+    });
+  }
+
+  test("End asks first: Keep going closes the confirm, End ends; Esc closes the confirm", async ({
+    page,
+  }) => {
+    await open(page, "dock=talking&tip=none&chrome=1");
+    const end = page.getByRole("button", { name: "End lesson" });
+    await end.click();
+    const confirm = page.getByRole("alertdialog", { name: "End the lesson?" });
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
+    await end.click();
+    await page.getByRole("button", { name: "Keep going" }).click();
+    await expect(confirm).toBeHidden();
+    await end.click();
+    await page.getByRole("button", { name: "End", exact: true }).click();
+    expect(await page.evaluate(() => (window as unknown as { __dockEvents: string[] }).__dockEvents)).toEqual(
+      ["end"],
+    );
+  });
+
+  test("the bar buttons follow the lesson: pause becomes Continue, mute turns captions off and says why", async ({
+    page,
+  }) => {
+    await open(page, "dock=talking&tip=none&chrome=1");
+    const bar = page.getByRole("toolbar", { name: "Lesson" });
+    await expect(bar.getByRole("button", { name: "Captions" })).toHaveAttribute("aria-pressed", "true");
+    await bar.getByRole("button", { name: "Pause" }).click();
+    await bar.getByRole("button", { name: "Mute Nomi's voice" }).click();
+    await page.evaluate(() => {
+      (window as unknown as { __lessonBar: { set: (s: object) => void } }).__lessonBar.set({
+        paused: true,
+        voice: false,
+      });
+    });
+    await expect(bar.getByRole("button", { name: "Continue" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Unmute Nomi's voice" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Captions" })).toBeDisabled();
+    await expect(bar.getByRole("button", { name: "Captions" })).toHaveAttribute(
+      "data-tip",
+      "Words show while Nomi is muted",
+    );
+    expect(await page.evaluate(() => (window as unknown as { __dockEvents: string[] }).__dockEvents)).toEqual(
+      ["pause", "voice:false"],
+    );
   });
 });

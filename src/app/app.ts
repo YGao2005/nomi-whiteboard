@@ -38,11 +38,13 @@ import { CallWatch } from "../tavus/watch";
 import { GETTING_READY_TEXT, MIC_FIRST_TEXT, NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
 import { el } from "../ui/dom";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
-import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
+import { createLessonBar, type LessonBar } from "../ui/shell/lesson-bar";
+import { createLessonSteps } from "../ui/shell/lesson-steps";
 import { createShell, type Shell } from "../ui/shell/shell";
-import { BOARD_TOOLS } from "../ui/toolbar/catalog";
+import { toolForKey } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
 import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
+import { coreChange } from "../sketch/core";
 import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
@@ -100,6 +102,8 @@ const STEP_TITLES: Record<string, string> = {
   summary: "Summary",
 };
 
+const FACE_ROOM = 20;
+
 const lineOf = (line: LessonLine) => ({
   id: line.id,
   who: line.who,
@@ -141,32 +145,65 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let talker: TalkerTransport | null = null;
   let mic: MicState = "ok";
   let watch: CallWatch | null = null;
-  let menu: LessonMenu | null = null;
+  let bar: LessonBar | null = null;
+  const steps = createLessonSteps();
   let idleTool = "selection";
+  let locked = false;
   let begun = false;
   let ended = false;
   let stopped: ModelFailure | null = null;
 
   const dockEvents = () => binding?.events;
 
+  const useTool = (id: string) => {
+    if (id !== "draw") idleTool = id;
+    canvas.setTool(id);
+    shell.setDock({ penOn: id === "draw" });
+    shell.setChrome({ tool: id });
+  };
+
   const setPen = (on: boolean) => {
-    canvas.setPen(on);
-    shell.setDock({ penOn: on });
-    shell.setChrome({ tool: on ? "draw" : idleTool });
+    useTool(on ? "draw" : idleTool);
+  };
+
+  const restyle = (change: Parameters<typeof canvas.sketch.restyle>[0]) => {
+    canvas.sketch.restyle(change);
+    shell.setChrome(change);
   };
 
   const shell = createShell({
     chrome: {
       keys: false,
       onTool: (id) => {
-        if (id === "draw") {
-          mark("pen");
-          setPen(true);
+        if (id === "lock") {
+          locked = !locked;
+          shell.setChrome({ locked });
           return;
         }
-        idleTool = id;
-        setPen(false);
+        if (id === "draw") mark("pen");
+        useTool(id);
       },
+      onColor: (color) => {
+        restyle({ color });
+      },
+      onWidth: (width) => {
+        restyle({ width });
+      },
+      onDashed: (dashed) => {
+        restyle({ dashed });
+      },
+      onFill: (fill) => {
+        restyle({ fill });
+      },
+      onDelete: () => {
+        canvas.sketch.deleteSelected();
+      },
+    },
+    onUndo: () => {
+      canvas.sketches.undo();
+    },
+    onRedo: () => {
+      canvas.sketches.redo();
     },
     canvas: viewport.element,
     onFollow: (on) => {
@@ -197,6 +234,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onHint: () => {
         dockEvents()?.onHint();
+      },
+      onLost: () => {
+        mark("lost");
+        dockEvents()?.onLost();
       },
       onMute: (on) => {
         mark(on ? "mute" : "unmute");
@@ -230,10 +271,51 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
     },
   });
-  const LIVE_TOOLS = new Set(["selection", "hand", "draw"]);
   shell.setChrome({
     tool: "selection",
-    unavailable: new Set(BOARD_TOOLS.filter((tool) => !LIVE_TOOLS.has(tool.id)).map((tool) => tool.id)),
+    ...canvas.sketch.look,
+    canUndo: false,
+    canRedo: false,
+  });
+  canvas.sketch.onMade = () => {
+    if (!locked) useTool("selection");
+  };
+  canvas.sketch.onSelect = (ids) => {
+    shell.setChrome({ selected: ids.length, ...(canvas.sketch.selectedLook() ?? canvas.sketch.look) });
+  };
+  canvas.sketches.subscribe((change) => {
+    const { put, diff } = coreChange(change.before, change.after);
+    if (put.length > 0 || diff.removed.length > 0) controller?.sketch(put, diff);
+    shell.setChrome({ canUndo: canvas.sketches.canUndo, canRedo: canvas.sketches.canRedo });
+  });
+  canvas.onRedraw = (slide, person) => {
+    controller?.redraw(slide, person);
+  };
+  window.addEventListener("keydown", (event) => {
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || ["INPUT", "TEXTAREA"].includes(target.tagName))
+    )
+      return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (event.shiftKey) canvas.sketches.redo();
+      else canvas.sketches.undo();
+      return;
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const tool = toolForKey(event.key);
+    if (!tool || tool.id === "draw") return;
+    const dock = shell.dock.state();
+    if (/^[0-9]$/.test(event.key) && dock.questionOpen && Number(event.key) <= dock.options.length) return;
+    event.preventDefault();
+    if (tool.id === "lock") {
+      locked = !locked;
+      shell.setChrome({ locked });
+      return;
+    }
+    useTool(tool.id);
   });
   canvas.onUserMove = () => {
     controller?.setFollowing(false);
@@ -248,9 +330,13 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.key !== "Escape" || !canvas.pen) return;
-      event.stopImmediatePropagation();
-      setPen(false);
+      if (event.key !== "Escape") return;
+      if (canvas.pen) {
+        event.stopImmediatePropagation();
+        setPen(false);
+      } else if (canvas.sketch.kind !== null) {
+        useTool("selection");
+      }
     },
     true,
   );
@@ -265,17 +351,15 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     shell.corner.setPercent(zoom * 100);
   };
   canvas.insets = () => {
-    const covered =
-      Number.parseFloat(getComputedStyle(shell.element).getPropertyValue("--nomi-covered")) || 0;
     return {
       top: 72,
-      right: covered + (face.element.isConnected && face.element.dataset["state"] === "live" ? 192 : 0),
+      right: face.covers() ? shell.slots.face.offsetWidth + FACE_ROOM : 0,
       bottom: shell.dockRoom(),
       left: 0,
     };
   };
   root.append(shell.element);
-  if (options.voice === "tavus") shell.slots.top.append(face.element);
+  if (options.voice === "tavus") shell.slots.face.append(face.element);
 
   const notice = el("p", { class: "nomi-app-notice nomi-secondary-body", attrs: { role: "status" } });
   notice.hidden = true;
@@ -334,10 +418,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     relay?.dispose();
     talker?.dispose();
     watch?.stop();
-    menu?.destroy();
+    bar?.destroy();
     ears?.stop();
     shell.setDock({ running: false });
-    menu?.element.remove();
+    bar?.element.remove();
+    steps.element.remove();
+    shell.boardMenu?.setUndoTurn(null);
     card.querySelector("h1")?.replaceChildren("Lesson ended");
     card.querySelector(".nomi-app-lede")?.replaceChildren(stopped?.text ?? "Thanks for learning with Nomi.");
     input.hidden = true;
@@ -438,6 +524,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       tavusSpeaker = null;
       return;
     }
+    call.subscribe((event) => {
+      if (event.kind === "pal_speaking" && !event.on && event.interrupted) face.interrupted();
+    });
     relay = new TavusRelay(
       call,
       tavusSpeaker,
@@ -591,8 +680,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     });
   };
   const insetWatch = new MutationObserver(refitOnInsets);
-  insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state"] });
-  insetWatch.observe(shell.element, { attributes: true, attributeFilter: ["data-covered"] });
+  insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state", "data-size"] });
   new ResizeObserver(refitOnInsets).observe(viewport.element);
   const syncPanel = () => {
     if (!controller) return;
@@ -603,12 +691,19 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const current = ui.caption !== null && ui.caption !== "";
     const all = current ? [...lines, { id: "now", who: "nomi" as const, text: ui.caption ?? "" }] : lines;
     shell.panel.transcript.set(all, current ? "now" : null);
-    shell.panel.chat.set(all.map((line) => ({ id: line.id, who: line.who, text: line.text })));
-    menu?.set({
+    bar?.set({
       paused: ui.lane === "paused" || ui.lane === "stopped",
       voice: ui.words === "voice",
       captions: ui.captions,
-      canUndoTurn: ui.canUndoTurn,
+    });
+    shell.boardMenu?.setUndoTurn(
+      ui.canUndoTurn
+        ? () => {
+            controller?.lane("undo_turn");
+          }
+        : null,
+    );
+    steps.set({
       step: ui.step === null ? null : (STEP_TITLES[ui.step] ?? ui.step),
       stepKey: ui.step,
       skipped: ui.skippedSteps,
@@ -665,20 +760,20 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         hears: mic === "ok" && !(options.voice === "tavus" && call === null),
         setDock: (state) => {
           shell.setDock(withoutUpgrade(state, stopped?.limit ? stopped.resetAt : undefined));
+          face.look(
+            state.status === "talking" ? "speaking" : state.status === "listening" ? "listening" : "idle",
+          );
         },
         speaking: () =>
           tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),
         karaoke: options.voice !== "tavus",
         listening: () => mic === "ok" && call?.phase === "live" && tavusSpeaker?.speaking !== true,
         onMute: () => undefined,
-        onTranscript: () => {
-          shell.panel.open("transcript");
-        },
         onFocusBoard: () => {
           viewport.element.focus();
         },
       });
-      menu = createLessonMenu({
+      bar = createLessonBar({
         onPause: () => {
           wired.run("pause");
         },
@@ -691,17 +786,18 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         onCaptions: (on) => {
           wired.setCaptions(on);
         },
-        onShowTips: () => {
-          shell.tips.reset();
-        },
-        onUndoTurn: () => {
-          wired.lane("undo_turn");
+        onChat: () => {
+          shell.panel.toggle();
         },
         onEnd: () => {
           void endLesson();
         },
       });
-      shell.slots.topRight.append(menu.element);
+      shell.slots.lessonBar.append(bar.element);
+      shell.slots.topRight.append(steps.element);
+      shell.panel.model.subscribe(() => {
+        bar?.set({ chat: shell.panel.model.isOpen });
+      });
       wired.subscribe(syncPanel);
       cover.hidden = true;
       root.dataset["app"] = "running";

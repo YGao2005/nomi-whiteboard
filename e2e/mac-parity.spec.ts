@@ -170,9 +170,8 @@ const scenes: Scene[] = [
     name: "lesson-ended",
     drive: async (page) => {
       await firstQuestion(page);
-      await page.getByRole("button", { name: "Lesson menu" }).click();
-      await page.getByRole("menuitem", { name: "End lesson" }).click();
       await page.getByRole("button", { name: "End lesson" }).click();
+      await page.getByRole("button", { name: "End", exact: true }).click();
       await expect(page.locator("#app")).toHaveAttribute("data-app", "ended", { timeout: 15_000 });
       await page.waitForTimeout(800);
       return true;
