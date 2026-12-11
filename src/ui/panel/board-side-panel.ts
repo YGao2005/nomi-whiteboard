@@ -7,7 +7,7 @@ export interface SidePanelCardProps {
   label: string;
   onClose: () => void;
   content: HTMLElement;
-  composer: HTMLElement;
+  composer?: HTMLElement;
 }
 
 export const createSidePanelCard = ({
@@ -36,7 +36,7 @@ export const createSidePanelCard = ({
     el("header", { class: "nomi-side-panel-header" }, heading, close),
     el("hr", { class: "nomi-hairline" }),
     el("div", { class: "nomi-side-panel-content" }, content),
-    el("div", { class: "nomi-side-panel-composer" }, composer),
+    composer ? el("div", { class: "nomi-side-panel-composer" }, composer) : null,
   );
 };
 
@@ -46,7 +46,7 @@ export interface BoardSidePanelProps {
   label: string;
   drawing: HTMLElement;
   content: HTMLElement;
-  composer: HTMLElement;
+  composer?: HTMLElement;
   model?: PanelModel;
   onCovered?: (width: number) => void;
 }
@@ -80,7 +80,7 @@ export const createBoardSidePanel = ({
       model.close();
     },
     content,
-    composer,
+    ...(composer ? { composer } : {}),
   });
   slot.append(card);
   root.append(drawingSlot, slot);
@@ -112,7 +112,7 @@ export const createBoardSidePanel = ({
   observer.observe(root);
   const unsubscribe = model.subscribe(() => {
     apply();
-    if (model.focusRequest) composer.querySelector<HTMLElement>("textarea, input")?.focus();
+    if (model.focusRequest) composer?.querySelector<HTMLElement>("textarea, input")?.focus();
   });
   slot.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && placement === "over") model.close();

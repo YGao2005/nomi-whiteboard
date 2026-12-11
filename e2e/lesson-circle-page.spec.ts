@@ -141,7 +141,7 @@ const askedAbout = async (page: Page, bodies: string[], expected: Box, slot: num
   expect(ring.y).toBeCloseTo(expected.y, 0);
   expect(ring.w).toBeCloseTo(expected.w, 0);
   expect(ring.h).toBeCloseTo(expected.h, 0);
-  await page.getByRole("button", { name: "Transcript" }).click();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
   await expect(
     page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]').last(),
   ).toContainText("I circled the left box");

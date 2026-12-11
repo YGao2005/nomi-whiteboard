@@ -27,7 +27,7 @@ const overlap = (page: Page) =>
     return w > 0 && h > 0 ? w * h : 0;
   });
 
-test("the face tile never covers the slide: the camera refits when the face goes live and when the transcript opens", async ({
+test("the face tile never covers the slide: the camera refits when the face goes live, and the chat panel opens over the board without moving it", async ({
   page,
 }) => {
   await open(page);
@@ -35,11 +35,22 @@ test("the face tile never covers the slide: the camera refits when the face goes
     document.querySelector<HTMLElement>(".nomi-face")?.setAttribute("data-state", "live");
   });
   await expect.poll(() => overlap(page)).toBe(0);
-  await page
-    .getByRole("button", { name: /Transcript/ })
-    .first()
-    .click();
-  await expect(page.locator(".nomi-shell")).toHaveAttribute("data-covered", "true");
+  const camera = () =>
+    page.locator(".viewport").evaluate((node) => {
+      const data = (node as HTMLElement).dataset;
+      return `${data["x"] ?? ""} ${data["y"] ?? ""} ${data["zoom"] ?? ""}`;
+    });
+  let before = await camera();
+  for (let still = 0; still < 4;) {
+    await page.waitForTimeout(250);
+    const now = await camera();
+    still = now === before ? still + 1 : 0;
+    before = now;
+  }
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await expect(page.locator(".nomi-board-panel")).toHaveAttribute("data-shown", "true");
+  await page.waitForTimeout(600);
+  expect(await camera()).toBe(before);
   await expect.poll(() => overlap(page)).toBe(0);
   await page.screenshot({ path: "test-results/b17-after.png" });
   const zoom = Number(await page.locator(".viewport").getAttribute("data-zoom"));

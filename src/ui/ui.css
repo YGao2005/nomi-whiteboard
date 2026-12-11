@@ -146,8 +146,9 @@
   box-sizing: border-box;
   padding: calc(var(--nomi-space-xxs) - var(--nomi-stroke-heavy));
   border: var(--nomi-stroke-heavy) solid var(--nomi-divider);
-  border-radius: var(--nomi-radius-l);
-  background: var(--nomi-background);
+  border-radius: var(--nomi-radius-m);
+  background: var(--nomi-surface);
+  box-shadow: var(--nomi-bar-shadow);
 }
 
 .nomi-send-button {
@@ -427,7 +428,7 @@
   left: calc(-1 * var(--nomi-space-xs));
   width: var(--nomi-stroke-extra);
   border-radius: 1px;
-  background: var(--nomi-link);
+  background: var(--nomi-text-tertiary);
   content: "";
 }
 
@@ -438,7 +439,6 @@
   background: var(--nomi-background);
   color: var(--nomi-text-primary);
   font: var(--nomi-type-body);
-  --nomi-covered: 0px;
   --nomi-dock-bottom: var(--nomi-space-m);
 }
 
@@ -487,23 +487,39 @@
   position: absolute;
   top: var(--nomi-space-s);
   left: var(--nomi-space-m);
+  z-index: 11;
 }
 
 .nomi-shell-toolbar {
   position: absolute;
   top: var(--nomi-space-s);
-  left: calc((100% - var(--nomi-covered)) / 2);
-  transform: translateX(-50%);
+  left: var(--nomi-toolbar-left, 50%);
+  z-index: 11;
 }
 
 .nomi-shell-properties {
   position: absolute;
-  top: calc(
-    var(--nomi-space-s) + var(--nomi-control-large-height) + 2 * var(--nomi-space-xxs) + var(--nomi-space-xs)
-  );
+  top: calc(var(--nomi-space-s) + var(--nomi-bar-tile) + 2 * var(--nomi-space-xxs) + var(--nomi-space-xs));
   left: var(--nomi-space-m);
 }
 
+.nomi-shell-lessonbar {
+  position: absolute;
+  top: var(--nomi-space-s);
+  right: var(--nomi-space-m);
+  z-index: 11;
+}
+
+.nomi-shell-lessonbar:empty {
+  display: none;
+}
+
+.nomi-shell[data-chrome="true"] .nomi-board-panel[data-placement="over"] .nomi-board-panel-slot {
+  top: var(--nomi-panel-top);
+  bottom: calc(var(--nomi-panel-bottom, var(--nomi-space-m)) - var(--nomi-space-xs));
+}
+
+.nomi-shell-lessonbar > *,
 .nomi-shell-menu > *,
 .nomi-shell-toolbar > *,
 .nomi-shell-properties > * {
@@ -512,9 +528,7 @@
 
 .nomi-shell-top {
   position: absolute;
-  top: calc(
-    var(--nomi-space-s) + var(--nomi-control-large-height) + 2 * var(--nomi-space-xxs) + var(--nomi-space-xs)
-  );
+  top: calc(var(--nomi-space-s) + var(--nomi-bar-tile) + 2 * var(--nomi-space-xxs) + var(--nomi-space-xs));
   right: 0;
   left: 0;
   display: flex;
@@ -531,12 +545,11 @@
   gap: var(--nomi-space-s);
   box-sizing: border-box;
   padding: 0 var(--nomi-space-m);
-  padding-right: calc(var(--nomi-space-m) + var(--nomi-covered));
 }
 
 .nomi-shell-dock {
   position: absolute;
-  right: var(--nomi-covered);
+  right: 0;
   bottom: var(--nomi-dock-bottom, var(--nomi-space-m));
   left: 0;
   z-index: 1;
@@ -601,7 +614,7 @@
 .nomi-shell-top-right {
   position: absolute;
   top: var(--nomi-space-s);
-  right: calc(var(--nomi-space-m) + var(--nomi-covered));
+  right: var(--nomi-space-m);
   display: flex;
   gap: var(--nomi-space-xs);
   align-items: center;
@@ -625,14 +638,13 @@
   top: 0;
   right: 0;
   left: 0;
-  z-index: 2;
+  z-index: 11;
   display: flex;
   align-items: center;
   justify-content: space-between;
   box-sizing: border-box;
   height: var(--nomi-titlebar-height);
   padding: 0 var(--nomi-space-m);
-  padding-right: calc(var(--nomi-space-m) + var(--nomi-covered));
   border-bottom: var(--nomi-stroke-heavy) solid var(--nomi-divider);
   background: var(--nomi-surface);
 }

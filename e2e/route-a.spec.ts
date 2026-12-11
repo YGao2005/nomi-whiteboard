@@ -322,9 +322,8 @@ test("minutes: Stop face ends the call through the gateway", async ({ page }) =>
 test("minutes: End lesson ends the call through the gateway", async ({ page }) => {
   const calls = await prepare(page);
   await live(page);
-  await page.getByRole("button", { name: "Lesson menu" }).click();
-  await page.getByRole("menuitem", { name: "End lesson" }).click();
   await page.getByRole("button", { name: "End lesson" }).click();
+  await page.getByRole("button", { name: "End", exact: true }).click();
   await expect.poll(() => phase(page)).toBe("ended");
   expect(calls.map((c) => c.path)).toContain("/tavus/end");
   expect(await page.evaluate(() => window.__room.left)).toBe(true);
