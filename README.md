@@ -172,6 +172,8 @@ Customer key: `TAVUS_API_KEY=<key> node scripts/tavus-persona.ts` creates the tw
 `pnpm deploy:pages` builds with the base path `/nomi-whiteboard/` and force-pushes `dist` to the `gh-pages` branch of `origin`. The root page opens `lesson.html`; the first replay page is `replay.html`.
 Check a hosted site with `HOSTED_URL=<site> pnpm exec playwright test -c playwright.hosted.config.ts`. Add `HOSTED_LIVE=1` and an invite to run one live lesson (a few cents).
 
+What runs with no key, with your own keys, or with an invite, and what your own gateway needs: [`docs/self-host.md`](docs/self-host.md).
+
 ## License
 
 No license has been chosen yet. See `LICENSE`.
