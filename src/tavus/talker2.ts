@@ -14,7 +14,9 @@ import {
   type Said,
   type TalkEvent,
 } from "./lines2";
-import { BEGIN_CUE, CODE, CUES, drawerChat, lessonContext, NULL_DONE, type Draw } from "./talker";
+import { BEGIN_CUE, CUES, drawerChat, lessonContext, NULL_DONE, type Draw } from "./talker";
+import { checkSlide as passThrough, type CheckSlide } from "./slide-check";
+import { AUTHOR_RULE, authorBrief, blocksOf, partOf, stepsOfBlocks, type Step } from "./steps";
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 import type { Chat, ModelCall } from "../lesson/types";
 
@@ -32,7 +34,8 @@ export interface TalkerV2Options {
   draw: Draw;
   fallback: ModelTransport;
   skeleton?: Skeleton;
-  speaking?: () => boolean;
+  check?: CheckSlide;
+  waiting?: (on: boolean) => void;
   note?: (name: string, detail?: string) => void;
   fetch?: typeof fetch;
   after?: (fn: () => void, ms: number) => () => void;
@@ -45,23 +48,16 @@ interface Line {
   release: (() => void) | null;
 }
 
-interface Drawing {
-  draw: DrawCall;
-  pre: boolean;
-  reveal: Reveal;
-  abort: AbortController;
-  running: boolean;
-  held: string[];
-}
-
 interface Run {
   call: ModelCall;
   sink: ModelSink;
   controller: AbortController;
+  drawerAbort: AbortController | null;
+  mayDraw: boolean;
   reveal: Reveal | null;
+  carry: string[];
   lines: Line[];
   queue: string[];
-  later: string[];
   penned: number;
   inflight: number;
   ask: string | null;
@@ -70,8 +66,13 @@ interface Run {
   drawing: boolean;
   closed: boolean;
   pushed: number;
-  picture: DrawCall | null;
-  startedAt: number;
+}
+
+interface Author {
+  text: string;
+  blocks: string[];
+  finished: boolean;
+  abort: AbortController;
 }
 
 const PICTURES_RULE =
@@ -81,13 +82,12 @@ const DRAWER_BRIEF =
 const SLIDE_SIZE =
   "Call `slide(title, T, draw, { w, h })` with the board size given above when it is not 1280 x 720.";
 const SAID_KEPT = 6;
-const PRE_CUE = "[lesson] Teach the first idea of the lesson, with a picture.";
 const AHEAD = 2;
 const LINE_RELEASE_MS = 6000;
-const HOLD_FIRST_MS = 6000;
+const STEP_WAIT_MS = 15_000;
+const AUTHOR_MS = 120_000;
 const NO_NEW_SLIDE = ["answer", "ideas", "feedback", "hint"];
 const CONTENT_ONLY = (kind: string): boolean => !NO_NEW_SLIDE.includes(kind);
-const HOLD_POLL_MS = 250;
 
 const threeDOf = (system: string): string => {
   const a = system.indexOf("3D: when the topic");
@@ -96,13 +96,13 @@ const threeDOf = (system: string): string => {
   return system.slice(a, b < 0 ? undefined : b).trim();
 };
 
-export const drawerChatV2 = (core: Chat, brief: string, context = ""): Chat => {
+export const drawerChatV2 = (core: Chat, brief: string, context = "", rule = DRAWER_BRIEF): Chat => {
   const base = drawerChat(core, brief);
   const three = threeDOf(core.system);
   return {
     ...base,
     system: [base.system, PICTURES_RULE, three === "" ? "" : `# 3D\n${three}`].filter(Boolean).join("\n\n"),
-    user: `${DRAWER_BRIEF}\n\n${SLIDE_SIZE}\n\n${context === "" ? "" : `${context}\n\n`}${base.user}`,
+    user: `${rule}\n\n${SLIDE_SIZE}\n\n${context === "" ? "" : `${context}\n\n`}${base.user}`,
   };
 };
 
@@ -142,7 +142,9 @@ export class TalkerV2GatewayTransport implements ModelTransport {
   private readonly url: string;
   private readonly send: typeof fetch;
   private run: Run | null = null;
-  private drawing: Drawing | null = null;
+  private author: Author | null = null;
+  private readonly waiters: (() => void)[] = [];
+  private readonly verdicts = new Map<number, Promise<Step | null>>();
   private begun = false;
   private asked = "";
 
@@ -175,10 +177,12 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       call,
       sink,
       controller: new AbortController(),
+      drawerAbort: null,
+      mayDraw: false,
       reveal: null,
+      carry: [],
       lines: [],
       queue: [],
-      later: [],
       penned: 0,
       inflight: 0,
       ask: null,
@@ -187,13 +191,10 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       drawing: false,
       closed: false,
       pushed: 0,
-      picture: null,
-      startedAt: performance.now(),
     };
     this.run = run;
     this.options.skeleton?.clear();
-    if (first) void this.prestart(call.chat);
-    this.adopt(run);
+    if (first) this.startAuthor(call.chat);
     let cancelFallback: (() => void) | null = null;
     const fallBack = () => {
       if (run.closed) return;
@@ -209,65 +210,104 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     return () => {
       run.closed = true;
       run.controller.abort();
+      run.drawerAbort?.abort();
+      this.options.waiting?.(false);
       this.options.skeleton?.clear();
       cancelFallback?.();
       if (this.run === run) this.run = null;
     };
   }
 
-  private adopt(run: Run): void {
-    const drawing = this.drawing;
-    if (!drawing) return;
-    if (!CONTENT_ONLY(run.call.brief.kind)) return;
-    const stage = run.call.brief["stage"];
-    if (drawing.pre && !(typeof stage === "string" && /^teach/i.test(stage))) return;
-    drawing.pre = false;
-    this.note("drawer:adopted", String(drawing.held.length));
-    run.reveal = drawing.reveal;
-    run.drawing = drawing.running;
-    run.picture = drawing.draw;
-    this.options.skeleton?.plan(drawing.draw.terms);
-    run.later.push(...drawing.held.splice(0));
-  }
-
-  private async prestart(chat: Chat): Promise<void> {
-    const topic = this.options.topic();
-    const context = `LESSON NOW\ntopic: ${topic}\nstep: teach, part 1: no question yet, turn kind: teach\nopen question: none\nSLIDES SO FAR: none\nCAST: none`;
-    const controller = new AbortController();
-    try {
-      const response = await this.send(`${this.url}/talk`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${this.options.code}`, "content-type": "application/json" },
-        body: JSON.stringify({ context, turns: [{ role: "user", content: PRE_CUE }] }),
-        signal: controller.signal,
-      });
-      if (!response.ok || !response.body) {
-        await response.body?.cancel().catch(() => undefined);
-        return;
-      }
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      const parser = new TalkSse();
-      for (;;) {
-        const { done, value } = await reader.read();
-        const events = done ? parser.finish() : parser.push(decoder.decode(value, { stream: true }));
-        for (const event of events) {
-          const draw = event.name === "draw" ? drawOf(event.data) : null;
-          if (!draw) continue;
-          this.note("pre:draw", draw.terms.join(" | ").slice(0, 100));
-          if (!this.drawing) this.startDrawer(null, draw, chat, context);
-          controller.abort();
-          return;
-        }
-        if (done) return;
-      }
-    } catch {
-      controller.abort();
-    }
-  }
-
   private note(name: string, detail?: string): void {
     this.options.note?.(name, detail);
+  }
+
+  private after(fn: () => void, ms: number): () => void {
+    if (this.options.after) return this.options.after(fn, ms);
+    const id = setTimeout(fn, ms);
+    return () => {
+      clearTimeout(id);
+    };
+  }
+
+  private wake(): void {
+    for (const fn of this.waiters.splice(0)) fn();
+  }
+
+  private startAuthor(chat: Chat): void {
+    const topic = this.options.topic();
+    const abort = new AbortController();
+    const author: Author = { text: "", blocks: [], finished: false, abort };
+    this.author = author;
+    const stop = this.after(() => {
+      abort.abort();
+    }, AUTHOR_MS);
+    this.note("author:start");
+    this.options
+      .draw(
+        drawerChatV2(chat, authorBrief(topic), `LESSON NOW\ntopic: ${topic}`, AUTHOR_RULE),
+        abort.signal,
+        (delta) => {
+          author.text += delta;
+          const blocks = blocksOf(author.text);
+          if (blocks.length === author.blocks.length) return;
+          if (author.blocks.length === 0) this.note("author:first-block");
+          author.blocks = blocks;
+          this.wake();
+        },
+      )
+      .catch((error: unknown) => {
+        this.note("author:failed", error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        stop();
+        author.finished = true;
+        this.note("author:done", String(author.blocks.length));
+        this.wake();
+      });
+  }
+
+  private stepNow(k: number): Step | undefined {
+    const author = this.author;
+    return author
+      ? stepsOfBlocks(author.blocks, author.finished).find((s) => s.k === k && s.complete)
+      : undefined;
+  }
+
+  private verified(k: number): Promise<Step | null> {
+    let verdict = this.verdicts.get(k);
+    if (!verdict) {
+      const author = this.author;
+      const steps = author ? stepsOfBlocks(author.blocks, author.finished) : [];
+      const step = steps.find((s) => s.k === k);
+      const code = steps
+        .filter((s) => s.k <= k)
+        .flatMap((s) => s.blocks)
+        .map((b) => `\`\`\`js\n${b}\`\`\`\n`)
+        .join("");
+      verdict = (this.options.check ?? passThrough)(code).then(
+        (result) => (step && (result.steps.find((c) => c.k === k)?.faults.length ?? 0) === 0 ? step : null),
+        () => null,
+      );
+      this.verdicts.set(k, verdict);
+    }
+    return verdict;
+  }
+
+  private async stepReady(k: number): Promise<Step | null> {
+    const deadline = performance.now() + STEP_WAIT_MS;
+    for (;;) {
+      if (this.stepNow(k)) return this.verified(k);
+      const left = deadline - performance.now();
+      if (!this.author || this.author.finished || left <= 0) return null;
+      await new Promise<void>((resolve) => {
+        const off = this.after(resolve, left);
+        this.waiters.push(() => {
+          off();
+          resolve();
+        });
+      });
+    }
   }
 
   private async go(run: Run, first: boolean, fallBack: () => void): Promise<void> {
@@ -277,10 +317,26 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       return;
     }
     const base = lessonContext(this.options.topic(), run.call, this.asked, []);
-    const picture = run.picture;
-    const context = picture
-      ? `${base}\nPICTURE READY: idea: ${picture.idea}\nterms: ${picture.terms.join(", ")}`
-      : base;
+    const part = CONTENT_ONLY(run.call.brief.kind) ? partOf(run.call.brief["stage"]) : null;
+    let context = base;
+    if (part !== null && this.author) {
+      const waits = !this.stepNow(part) && !this.author.finished;
+      if (waits) this.options.waiting?.(true);
+      const step = await this.stepReady(part);
+      if (waits) this.options.waiting?.(false);
+      if (run.closed) return;
+      if (step) {
+        const reveal = new Reveal(step.labels);
+        run.reveal = reveal;
+        run.carry = reveal.arrive(step.blocks);
+        this.options.skeleton?.plan(step.labels);
+        this.note("step:play", `${part.toString()} ${step.labels.join(" | ").slice(0, 80)}`);
+        context = `${base}\nPICTURE READY: idea: step ${part.toString()} of the picture ${part > 1 ? "adds" : "shows"} ${step.labels.join(", ")}\nterms: ${step.labels.join(", ")}`;
+      } else {
+        run.mayDraw = true;
+        this.note("step:none", part.toString());
+      }
+    }
     const response = await this.send(`${this.url}/talk`, {
       method: "POST",
       headers: { authorization: `Bearer ${this.options.code}`, "content-type": "application/json" },
@@ -312,22 +368,10 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     run.sink.delta(text);
   }
 
-  private holdsFirst(run: Run): boolean {
-    if (run.lines.length > 0 || run.penned > 0 || run.later.length > 0 || !run.drawing) return false;
-    if (!this.options.speaking?.()) return false;
-    return performance.now() - run.startedAt < HOLD_FIRST_MS;
-  }
-
   private pump(run: Run): void {
-    if (!run.closed && run.queue.length > 0 && this.holdsFirst(run)) {
-      this.after(() => {
-        this.pump(run);
-      }, HOLD_POLL_MS);
-      return;
-    }
     while (!run.closed && run.queue.length > 0 && run.inflight < AHEAD) {
       const text = run.queue.shift() ?? "";
-      this.blocks(run, run.later.splice(0));
+      this.blocks(run, run.carry.splice(0));
       if (run.reveal) this.blocks(run, run.reveal.sentence(text));
       const line: Line = { text, norm: normalize(text), started: false, release: null };
       run.inflight += 1;
@@ -357,13 +401,6 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     }
   }
 
-  private arrived(run: Run, codes: string[]): void {
-    if (run.queue.length > 0 || !run.ended) {
-      run.later.push(...codes);
-      this.pump(run);
-    } else this.blocks(run, codes);
-  }
-
   private event(run: Run, event: TalkEvent, chat: Chat, context: string): void {
     if (event.name === "say") {
       const text = typeof event.data["text"] === "string" ? event.data["text"].trim() : "";
@@ -372,7 +409,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       this.pump(run);
     } else if (event.name === "draw") {
       const draw = drawOf(event.data);
-      if (draw && !run.reveal && !this.drawing?.pre) this.startDrawer(run, draw, chat, context);
+      if (draw && run.mayDraw && !run.reveal) this.startDrawer(run, draw, chat, context);
     } else if (event.name === "ask") {
       run.ask = askLineOf(event.data as unknown as AskCall);
     } else if (event.name === "done") {
@@ -383,68 +420,43 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     }
   }
 
-  private startDrawer(run: Run | null, draw: DrawCall, chat: Chat, context: string): void {
-    this.drawing?.abort.abort();
+  private startDrawer(run: Run, draw: DrawCall, chat: Chat, context: string): void {
     const reveal = new Reveal(draw.terms);
     const abort = new AbortController();
-    const drawing: Drawing = { draw, pre: run === null, reveal, abort, running: true, held: [] };
-    this.drawing = drawing;
-    if (run) {
-      run.reveal = reveal;
-      run.drawing = true;
-      run.picture = draw;
-      this.options.skeleton?.plan(draw.terms);
-    }
+    run.drawerAbort = abort;
+    run.reveal = reveal;
+    run.drawing = true;
+    this.options.skeleton?.plan(draw.terms);
     const stop = this.after(() => {
       abort.abort();
     }, drawerLimit(draw));
-    const live = (): Run | null => {
-      const now = this.run;
-      return now && !now.closed && now.reveal === reveal ? now : null;
-    };
-    let text = "";
     let seen = 0;
+    let text = "";
     this.note("drawer:start");
     this.options
       .draw(drawerChatV2(chat, briefOf(draw), context), abort.signal, (delta) => {
         text += delta;
-        const codes = [...text.matchAll(CODE)].map((m) => m[1] ?? "");
-        if (codes.length === seen) return;
+        const codes = blocksOf(text);
+        if (codes.length === seen || run.closed) return;
         if (seen === 0) this.note("drawer:first-block");
         seen = codes.length;
-        const due = reveal.arrive(codes);
-        const now = live();
-        if (now) this.arrived(now, due);
-        else drawing.held.push(...due);
+        this.blocks(run, reveal.arrive(codes));
       })
       .catch((error: unknown) => {
         this.note("drawer:failed", error instanceof Error ? error.message : String(error));
       })
       .finally(() => {
         stop();
-        drawing.running = false;
+        run.drawing = false;
         this.note("drawer:done", String(seen));
-        const now = live();
-        if (now) {
-          now.drawing = false;
-          this.settle(now);
-        }
+        if (!run.closed) this.settle(run);
       });
-  }
-
-  private after(fn: () => void, ms: number): () => void {
-    if (this.options.after) return this.options.after(fn, ms);
-    const id = setTimeout(fn, ms);
-    return () => {
-      clearTimeout(id);
-    };
   }
 
   private settle(run: Run): void {
     if (run.closed || !run.ended || run.drawing || run.queue.length > 0) return;
-    this.blocks(run, run.later.splice(0));
+    this.blocks(run, run.carry.splice(0));
     if (run.reveal) this.blocks(run, run.reveal.finish());
-    if (this.drawing?.reveal === run.reveal) this.drawing = null;
     this.finish(run, false);
   }
 

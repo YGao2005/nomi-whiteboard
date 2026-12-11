@@ -191,7 +191,7 @@ const start = async (page: Page) => {
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test("route B v2: the sentences go to the face at once, the picture is drawn ahead at lesson start and held out of the prime turn", async ({
+test("route B v2: the sentences go to the face at once, the picture is authored ahead at lesson start and held out of the prime turn", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -199,27 +199,23 @@ test("route B v2: the sentences go to the face at once, the picture is drawn ahe
   await start(page);
   await speakAll(page, 4);
   await expect
-    .poll(async () => (await marks(page)).some((m) => m.name === "drawer:done"), { timeout: 30_000 })
+    .poll(async () => (await marks(page)).some((m) => m.name === "author:done"), { timeout: 30_000 })
     .toBe(true);
   const said = (await echoes(page)).map((e) => e.text);
   expect(said.slice(0, 4)).toEqual(SENTENCES);
   const talks = calls.filter((c) => c.path === "/talk").map((c) => JSON.parse(c.body) as { context: string });
-  expect(talks[0]?.context).toContain("step: teach, part 1: no question yet");
   expect(talks.some((t) => /step: prime/.test(t.context))).toBe(true);
+  expect(talks.some((t) => /PICTURE READY/.test(t.context))).toBe(false);
   const seen = await marks(page);
-  expect(seen.filter((m) => m.name === "pre:draw")).toHaveLength(1);
-  expect(seen.filter((m) => m.name === "pen:block")).toHaveLength(0);
-  expect(seen.some((m) => m.name === "drawer:adopted")).toBe(false);
+  expect(seen.filter((m) => m.name === "author:start")).toHaveLength(1);
+  expect(seen.filter((m) => m.name === "step:play")).toHaveLength(0);
   const drawer = JSON.parse(calls.find((c) => c.path === "/ai/chat")?.body ?? "{}") as {
     role: string;
     messages: { content: string }[];
   };
   expect(drawer.role).toBe("drawer");
-  expect(drawer.messages[1]?.content).toContain("Label a thing for each term");
-  expect(drawer.messages[1]?.content).toMatch(
-    /BRIEF:\n<brief frame="new"[^\n]*\nshow: a big gear drives a small gear/,
-  );
-  expect(drawer.messages[1]?.content).toContain("LESSON NOW");
+  expect(drawer.messages[1]?.content).toContain("ONE picture that grows on one slide");
+  expect(drawer.messages[1]?.content).toContain("show: gears");
   expect(drawer.messages[0]?.content).toContain("Use a real picture");
   expect(calls.filter((c) => c.path === "/ai/chat")).toHaveLength(1);
 });
@@ -234,30 +230,4 @@ test("route B v2: when the talk call is refused, the default route B transport a
   await expect
     .poll(() => calls.filter((c) => c.path === "/ai/chat").length, { timeout: 30_000 })
     .toBeGreaterThan(0);
-});
-
-test("route B v2: a learner turn that cuts the call does not cancel the drawer, the next call pushes its parts", async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  const second = [event("say", { text: "Good, let us go on." }), event("done", {}), event("end", {})].join(
-    "",
-  );
-  const calls = await prepare(page, 6000, 200, [TALK, second]);
-  await start(page);
-  await speakAll(page, 1);
-  await expect.poll(async () => (await marks(page)).some((m) => m.name === "drawer:start")).toBe(true);
-  await emit(page, "conversation.user.started_speaking");
-  await emit(page, "conversation.user.stopped_speaking");
-  await emit(page, "conversation.utterance", { role: "user", speech: "hmm I think the big one" });
-  await expect
-    .poll(() => calls.filter((c) => c.path === "/talk").length, { timeout: 30_000 })
-    .toBeGreaterThan(1);
-  await expect
-    .poll(async () => (await marks(page)).filter((m) => m.name === "pen:block").length, { timeout: 30_000 })
-    .toBe(2);
-  const seen = await marks(page);
-  expect(seen.some((m) => m.name === "drawer:adopted")).toBe(true);
-  expect(seen.some((m) => m.name === "drawer:failed")).toBe(false);
-  expect(calls.filter((c) => c.path === "/ai/chat")).toHaveLength(1);
 });

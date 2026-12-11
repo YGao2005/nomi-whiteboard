@@ -109,7 +109,7 @@ export const termsOfBlock = (terms: string[], tags: string[]): number[] => {
   ].sort((a, b) => a - b);
 };
 
-const TAG = /K\.tag\(\s*\w+\s*,\s*"([^"]+)"/g;
+const TAG = /\.tag\(\s*\w+\s*,\s*"([^"]+)"/g;
 
 export const tagsOfBlock = (code: string): string[] => [...code.matchAll(TAG)].map((m) => m[1] ?? "");
 

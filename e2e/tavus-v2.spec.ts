@@ -12,6 +12,7 @@ import {
   termsOfBlock,
   turnsOf,
 } from "../src/tavus/lines2";
+import { authorBrief, partOf, stepsOfBlocks } from "../src/tavus/steps";
 
 const DRAW = {
   frame: "new" as const,
@@ -108,4 +109,35 @@ test("turns: Nomi lines are the tutor's turns and Person lines are the learner's
     { role: "assistant", content: "Fine." },
   ]);
   expect(turnsOf([])).toEqual([]);
+});
+
+test("steps: blocks group by the part prefix of their things, a step is complete when a later one starts, and labels come from tags", () => {
+  const blocks = [
+    'slide("t", 3, d); thing("s1_a", 2, (g) => { K.tag(g, "two strands", [1, 2]); });\n',
+    'thing("s1_b", 2, (g) => {});\n',
+    'thing("s2_c", 2, (g) => { K.tag(g, "base pairs", [1, 2]); });\n',
+  ];
+  const open = stepsOfBlocks(blocks, false);
+  expect(open.map((s) => [s.k, s.blocks.length, s.complete])).toEqual([
+    [1, 2, true],
+    [2, 1, false],
+  ]);
+  expect(open[0]?.labels).toEqual(["two strands"]);
+  expect(open[0]?.things).toEqual(["s1_a", "s1_b"]);
+  expect(stepsOfBlocks(blocks, true).every((s) => s.complete)).toBe(true);
+  expect(stepsOfBlocks(['thing("loose", 1, d);\n'], true)[0]?.k).toBe(1);
+});
+
+test("part and brief: the teach stage names its part, and the author brief asks for three parts on one slide", () => {
+  expect(partOf("teach, part 2 of 3: no question yet")).toBe(2);
+  expect(partOf("prime")).toBeNull();
+  expect(authorBrief("DNA")).toContain("show: DNA");
+  expect(authorBrief("DNA")).toContain("- s3 | part 3");
+});
+
+test("tags: a 3D place.tag label counts like a K.tag label", () => {
+  const code =
+    'thing("s1_x", 2, (g) => { place.tag(g, "two strands", p); K.tag(g, "base pairs", [1, 2]); });\n';
+  expect(stepsOfBlocks([code], true)[0]?.labels).toEqual(["two strands", "base pairs"]);
+  expect(termsOfBlock(["two strands", "base pairs"], ["two strands"])).toEqual([0]);
 });

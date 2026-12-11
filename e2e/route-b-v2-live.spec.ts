@@ -92,6 +92,16 @@ test("route B v2 live: a short real call, with frames and marks", async ({ page,
             .split("?")[0] ?? "",
       });
   });
+  const drawers: string[] = [];
+  page.on("response", (r) => {
+    if (!r.url().endsWith("/ai/chat")) return;
+    void r.text().then((t) => {
+      const code = [...t.matchAll(/"text":"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join("");
+      drawers.push(
+        `${((Date.now() - t0) / 1000).toFixed(1)} status ${r.status().toString()} chars ${code.length.toString()} head ${code.slice(0, 200)} tail ${code.slice(-200)}`,
+      );
+    });
+  });
   const net: string[] = [];
   page.on("console", (m) => {
     if (m.type() === "error") net.push(`console ${m.text().slice(0, 240)}`);
@@ -121,7 +131,16 @@ test("route B v2 live: a short real call, with frames and marks", async ({ page,
   }
   await page.screenshot({ path: `${OUT}/board.png` });
   const list = await marks(page);
-  writeFileSync(`${OUT}/run.json`, JSON.stringify({ net, bodies, gateway, frames, marks: list }, null, 1));
+  const raw = await page.evaluate(() =>
+    (
+      window as unknown as { __app: { marks: () => { name: string; at: number; detail?: string }[] } }
+    ).__app.marks(),
+  );
+  writeFileSync(`${OUT}/marks.json`, JSON.stringify(raw));
+  writeFileSync(
+    `${OUT}/run.json`,
+    JSON.stringify({ net, bodies, drawers, gateway, frames, marks: list }, null, 1),
+  );
   console.log(JSON.stringify({ net, frames: frames.join(" ") }));
   await expect.soft(page.locator("#app")).toBeAttached();
 });
