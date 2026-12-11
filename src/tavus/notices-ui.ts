@@ -1,6 +1,7 @@
 import "./notices-ui.css";
 import { el } from "../ui/dom";
 import { icon, type IconName } from "../ui/icons";
+import { createSelfView } from "./self-view";
 
 export interface NoticeState {
   voice: boolean;
@@ -115,10 +116,7 @@ export const createNotices = (): Notices => {
   const chip = el("div", { class: "nomi-notices-chip", attrs: { role: "status", "aria-live": "polite" } });
   const element = el("div", { class: "nomi-notices" }, pill, chip, panel);
 
-  const video = el("video", { attrs: { autoplay: "", playsinline: "", muted: "" } });
-  video.muted = true;
-  const selfView = el("div", { class: "nomi-self", attrs: { "aria-label": "Your camera" } }, video);
-  selfView.hidden = true;
+  const self = createSelfView();
 
   const render = () => {
     PARTS.forEach(({ kind, label: name }, index) => {
@@ -131,14 +129,7 @@ export const createNotices = (): Notices => {
       "aria-label",
       `What Nomi notices. Voice ${word(state.voice)}, board ${word(state.board)}, face ${word(state.face)}`,
     );
-    const current = state.face ? track : null;
-    const showing = current !== null;
-    if (current && video.srcObject === null) {
-      video.srcObject = new MediaStream([current]);
-      void video.play().catch(() => undefined);
-    }
-    if (!showing) video.srcObject = null;
-    selfView.hidden = !showing;
+    self.show(state.face ? track : null);
   };
 
   const close = () => {
@@ -173,7 +164,7 @@ export const createNotices = (): Notices => {
 
   return {
     element,
-    selfView,
+    selfView: self.element,
     get state() {
       return state;
     },
@@ -182,7 +173,6 @@ export const createNotices = (): Notices => {
       render();
     },
     setLocalVideo(next) {
-      if (next !== track) video.srcObject = null;
       track = next;
       render();
     },

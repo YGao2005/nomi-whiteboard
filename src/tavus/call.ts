@@ -1,6 +1,7 @@
 import type { DailyFactory, DailyPort } from "./daily";
 import { interaction, parseEvent, type TavusEvent } from "./events";
 import type { TavusGateway } from "./gateway";
+import { openMicLevel, type MicLevel } from "./mic-level";
 
 export type EndReason = "leave" | "pagehide" | "cap" | "error" | "gone" | "stop" | "hidden" | "idle";
 
@@ -40,6 +41,7 @@ export class TavusCall {
   private userOn = false;
   private present = false;
   private sharing = false;
+  private mic: MicLevel | null = null;
   private readonly unload = () => {
     void this.end("pagehide");
   };
@@ -75,6 +77,7 @@ export class TavusCall {
       const camera = this.options.video ?? true;
       const video = camera instanceof Promise ? await camera : camera;
       if (this.over()) return;
+      if (typeof audioSource === "object") this.mic = openMicLevel(audioSource);
       const started = await this.options.gateway.start();
       this.conversationId = started.conversationId;
       this.channel = started.channel ?? null;
@@ -158,6 +161,10 @@ export class TavusCall {
     return sent;
   }
 
+  micLevel(): number | null {
+    return this.mic?.read() ?? null;
+  }
+
   setMic(on: boolean): void {
     this.port?.setLocalAudio?.(on);
     this.mark(on ? "mic-on" : "mic-off");
@@ -227,6 +234,8 @@ export class TavusCall {
     this.endedAt = (this.options.now ?? (() => performance.now()))();
     this.mark("ending", this.endedBy ?? "");
     this.stopBoard();
+    this.mic?.dispose();
+    this.mic = null;
     const beaconed = id !== null && this.endedBy === "pagehide" && this.options.gateway.beacon?.(id) === true;
     if (beaconed) this.mark("beacon");
     await Promise.allSettled([

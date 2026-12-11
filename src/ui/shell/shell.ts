@@ -37,6 +37,7 @@ export interface ShellProps extends CornerProps {
   onTyping?: (typing: boolean) => void;
   dock?: Partial<DockEvents>;
   timeline?: Partial<TimelineEvents>;
+  micLevel?: () => number | null;
   tips?: Tips;
   chrome?: ChromeEvents;
 }
@@ -88,6 +89,7 @@ export const createShell = ({
   onTyping,
   dock: dockEvents = {},
   timeline = {},
+  micLevel,
   tips = createTips(browserStore()),
   chrome,
   onUndo,
@@ -204,6 +206,7 @@ export const createShell = ({
   const dock = createLessonDock({
     tips,
     timeline,
+    ...(micLevel ? { level: micLevel } : {}),
     onSubmit: (text) => {
       onSend(text);
     },

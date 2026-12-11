@@ -40,7 +40,7 @@ for (const [scenario, look, label] of MIC_STATES) {
     const mic = page.locator(".nomi-dock-mic");
     await expect(mic).toHaveAttribute("data-state", look);
     await expect(mic).toHaveAttribute("aria-label", label);
-    await expect(page.locator(".nomi-wave")).toHaveCount(scenario === "listening" ? 1 : 0);
+    await expect(page.locator(".nomi-wave")).toHaveCount(0);
     expect(problems).toEqual([]);
   });
 }
