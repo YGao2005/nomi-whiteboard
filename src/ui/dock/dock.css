@@ -36,6 +36,15 @@
   padding-top: 10px;
 }
 
+.nomi-dock-intro:empty,
+.nomi-dock-note:empty {
+  display: none;
+}
+
+.nomi-dock-say:has(> .nomi-dock-intro:not(:empty)) > :not(.nomi-dock-intro) {
+  display: none;
+}
+
 .nomi-dock-keys {
   display: flex;
   flex: none;
@@ -548,5 +557,5 @@
 }
 
 .nomi-dock:has(> .nomi-dock-back:not([hidden])) > .nomi-coach-tip {
-  bottom: calc(100% + 2 * var(--nomi-space-xs) + 32px);
+  display: none;
 }

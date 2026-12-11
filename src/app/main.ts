@@ -85,6 +85,7 @@ const launch = async (
     ...(pictures ? { pictures } : {}),
     voice: replayName ? voiceOf(params.get("voice") ?? "none") : voiceOf(params.get("voice")),
     ...(replay ? { replay } : {}),
+    ...(media ? { onboarding: { kind: "lesson" as const } } : {}),
     tavus: {
       capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : "600")),
       ...(routeA ? { route: "a" as const } : {}),

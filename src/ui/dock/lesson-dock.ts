@@ -86,7 +86,7 @@ export interface LessonDockProps extends DockEvents {
 
 export interface LessonDock {
   element: HTMLElement;
-  slots: { timeline: HTMLElement };
+  slots: { timeline: HTMLElement; intro: HTMLElement; note: HTMLElement };
   composer: Composer;
   timeline: Timeline;
   set: (state: Partial<DockState>) => void;
@@ -266,7 +266,20 @@ export const createLessonDock = ({
     icon("hint", { size: "m", weight: "s" }),
   );
   const keys = el("div", { class: "nomi-dock-keys" }, hint, draw, done, noticeButton);
-  const say = el("div", { class: "nomi-dock-say" }, caption, working, hintLine, options, heard, notice);
+  const intro = el("div", { class: "nomi-dock-intro" });
+  const note = el("div", { class: "nomi-dock-note" });
+  const say = el(
+    "div",
+    { class: "nomi-dock-say" },
+    intro,
+    caption,
+    working,
+    hintLine,
+    options,
+    note,
+    heard,
+    notice,
+  );
   const main = el("div", { class: "nomi-dock-main" }, mic, say, keys);
 
   const back = el(
@@ -560,7 +573,7 @@ export const createLessonDock = ({
 
   return {
     element,
-    slots: { timeline: timelineSlot },
+    slots: { timeline: timelineSlot, intro, note },
     composer,
     timeline,
     set: (next) => {

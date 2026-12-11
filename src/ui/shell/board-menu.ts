@@ -6,6 +6,7 @@ import type { ZoomAction } from "./corner-controls";
 export interface BoardMenu {
   element: HTMLElement;
   setUndoTurn: (undo: (() => void) | null) => void;
+  setSession: (items: readonly (readonly [string, () => void])[]) => void;
   destroy: () => void;
 }
 
@@ -62,7 +63,9 @@ export const createBoardMenu = (onZoom: (action: ZoomAction) => void): BoardMenu
     text: "View",
     attrs: { role: "presentation" },
   });
+  const session = el("div", { class: "nomi-menu-group", attrs: { role: "presentation" } });
   list.replaceChildren(
+    session,
     lessonHeading,
     undoItem,
     viewHeading,
@@ -93,9 +96,13 @@ export const createBoardMenu = (onZoom: (action: ZoomAction) => void): BoardMenu
   };
   window.addEventListener("pointerdown", outside);
   window.addEventListener("keydown", escape);
+  const setSession = (items: readonly (readonly [string, () => void])[]) => {
+    session.replaceChildren(...items.map(([label, action]) => item(label, action)));
+  };
   return {
     element,
     setUndoTurn,
+    setSession,
     destroy: () => {
       window.removeEventListener("pointerdown", outside);
       window.removeEventListener("keydown", escape);
