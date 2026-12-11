@@ -85,6 +85,8 @@ const PRE_CUE = "[lesson] Teach the first idea of the lesson, with a picture.";
 const AHEAD = 2;
 const LINE_RELEASE_MS = 6000;
 const HOLD_FIRST_MS = 6000;
+const NO_NEW_SLIDE = ["answer", "ideas", "feedback", "hint"];
+const CONTENT_ONLY = (kind: string): boolean => !NO_NEW_SLIDE.includes(kind);
 const HOLD_POLL_MS = 250;
 
 const threeDOf = (system: string): string => {
@@ -216,6 +218,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
   private adopt(run: Run): void {
     const drawing = this.drawing;
     if (!drawing) return;
+    if (!CONTENT_ONLY(run.call.brief.kind)) return;
     const stage = run.call.brief["stage"];
     if (drawing.pre && !(typeof stage === "string" && /^teach/i.test(stage))) return;
     drawing.pre = false;
@@ -369,7 +372,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       this.pump(run);
     } else if (event.name === "draw") {
       const draw = drawOf(event.data);
-      if (draw && !run.reveal) this.startDrawer(run, draw, chat, context);
+      if (draw && !run.reveal && !this.drawing?.pre) this.startDrawer(run, draw, chat, context);
     } else if (event.name === "ask") {
       run.ask = askLineOf(event.data as unknown as AskCall);
     } else if (event.name === "done") {

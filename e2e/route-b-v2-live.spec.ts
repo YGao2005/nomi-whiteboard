@@ -79,6 +79,19 @@ test("route B v2 live: a short real call, with frames and marks", async ({ page,
     if (/\/talk$/.test(r.url()))
       bodies.push(`${((Date.now() - t0) / 1000).toFixed(1)} ${r.postData() ?? ""}`);
   });
+  const gateway: { at: number; path: string }[] = [];
+  page.on("request", (r) => {
+    const at = r.url().indexOf("/functions/v1/demo/");
+    if (at >= 0 && r.method() === "POST")
+      gateway.push({
+        at: (Date.now() - t0) / 1000,
+        path:
+          r
+            .url()
+            .slice(at + 19)
+            .split("?")[0] ?? "",
+      });
+  });
   const net: string[] = [];
   page.on("console", (m) => {
     if (m.type() === "error") net.push(`console ${m.text().slice(0, 240)}`);
@@ -108,7 +121,7 @@ test("route B v2 live: a short real call, with frames and marks", async ({ page,
   }
   await page.screenshot({ path: `${OUT}/board.png` });
   const list = await marks(page);
-  writeFileSync(`${OUT}/run.json`, JSON.stringify({ net, bodies, frames, marks: list }, null, 1));
+  writeFileSync(`${OUT}/run.json`, JSON.stringify({ net, bodies, gateway, frames, marks: list }, null, 1));
   console.log(JSON.stringify({ net, frames: frames.join(" ") }));
   await expect.soft(page.locator("#app")).toBeAttached();
 });
