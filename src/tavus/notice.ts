@@ -16,6 +16,7 @@ export interface NoticeCall {
 
 export interface NoticeOptions {
   interrupt: () => void;
+  raised?: () => void;
   stuck: () => void;
   markSeen: (text: string) => void;
   question: () => string;
@@ -166,7 +167,9 @@ export class NoticeLane {
     if (this.kept.length > KEPT) this.kept.shift();
     for (const fn of [...this.listeners]) fn(notice);
     if (penned) this.options.markSeen(text);
-    if (modality === "camera" && this.faceSpeaking && RAISED_HAND.test(text)) this.options.interrupt();
+    if (modality !== "camera" || !RAISED_HAND.test(text)) return;
+    if (this.options.raised) this.options.raised();
+    else if (this.faceSpeaking) this.options.interrupt();
   }
 
   private hesitating(text: string): void {
