@@ -65,7 +65,7 @@ const reachLesson = async (page: Page, query = "") => {
   });
   const calls = await rig(page, "allow", "granted", "granted", reply);
   await open(page, query);
-  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await page.getByRole("button", { name: "How do the gears on a bicycle work?" }).click();
   await expect(page.locator(".slot-label")).toHaveCount(1, { timeout: 30_000 });
   await expect
     .poll(
@@ -131,7 +131,7 @@ test("End: the call ends first, then 3 quick questions, then where you are, then
   ]);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save the board as a picture" }).click();
-  expect((await download).suggestedFilename()).toMatch(/vaccines.*\.png$/);
+  expect((await download).suggestedFilename()).toMatch(/bicycle.*\.png$/);
   await expect(card(page)).toContainText("Saved. The picture is in your Downloads.");
   const checks = calls.filter(
     (call) => call.body.includes("3-question check") || call.body.includes("one short typed answer"),

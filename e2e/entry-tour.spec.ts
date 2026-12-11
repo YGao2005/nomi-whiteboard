@@ -10,7 +10,7 @@ const echoes = (page: Page) => page.evaluate(() => window.__mic.echoes);
 
 const chipThenAllow = async (page: Page) => {
   await open(page);
-  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await page.getByRole("button", { name: "How do the gears on a bicycle work?" }).click();
   await expect(card(page)).toBeVisible();
   await page.evaluate(() => {
     window.__mic.allow();
@@ -101,7 +101,7 @@ test("a second visit: no mic card, no tour offer, straight into the topic", asyn
     localStorage.setItem("nomi.tour.tip", "shown");
   });
   await open(page);
-  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await page.getByRole("button", { name: "How do the gears on a bicycle work?" }).click();
   await expect(slide(page)).toHaveCount(1, { timeout: 30_000 });
   await expect(page.locator("[data-mic-layer]")).toHaveCount(0);
   await expect(page.getByText("Want a 10-second tour first?")).toHaveCount(0);
@@ -114,7 +114,7 @@ test("Menu, How it works replays the tour with Close and comes back", async ({ p
     localStorage.setItem("nomi.tour", "tour");
   });
   await open(page);
-  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await page.getByRole("button", { name: "How do the gears on a bicycle work?" }).click();
   await expect(slide(page)).toHaveCount(1, { timeout: 30_000 });
   await page.getByRole("button", { name: "Board menu" }).click();
   await page.getByRole("menuitem", { name: "How it works" }).click();
