@@ -1,5 +1,4 @@
 import { el } from "../ui/dom";
-import { icon } from "../ui/icons";
 import { DEMO_PROMPTS } from "../demo-prompts";
 import { forgetKeys, hasKeys, loadKeys, saveKeys, type Keys } from "../keys/store";
 import { explainError, type Explained } from "./errors";
@@ -17,7 +16,7 @@ export interface StartOptions {
 }
 
 export const PRIVACY =
-  "This is a demo. Your voice and camera go to our video partner, Tavus. Please don't share private details.";
+  "Your voice and camera go to our video partner, Tavus. Please don't share private details.";
 
 type Way = { mode: "invite"; code: string } | { mode: "keys"; keys: Keys };
 
@@ -206,7 +205,6 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
             }),
           ),
         ),
-        el("p", { class: "start-fine" }, icon("info"), el("span", { text: PRIVACY })),
       ),
     );
     show(page);

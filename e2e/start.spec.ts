@@ -49,9 +49,7 @@ test("an invite link opens entry A: the code is checked, hidden, and a chip star
   await expect(heading(page, "What do you want to learn?")).toBeVisible();
   await expect(page).not.toHaveURL(/code-123/);
   await expect(page.getByText("3 sessions left on this invite")).toBeVisible();
-  await expect(
-    page.getByText("This is a demo. Your voice and camera go to our video partner, Tavus."),
-  ).toBeVisible();
+  await expect(page.getByText(/This is a demo|video partner/)).toHaveCount(0);
   await expect(page.locator(".start-chip")).toHaveText([...DEMO_PROMPTS]);
   await expect(page.getByRole("textbox")).toHaveCount(1);
   await expect(page.getByText(/invite code|own keys/i)).toHaveCount(0);

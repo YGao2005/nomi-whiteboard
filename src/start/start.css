@@ -193,21 +193,6 @@
   cursor: default;
 }
 
-.start-fine {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--nomi-space-xs);
-  max-width: 62ch;
-  margin: 28px 0 0;
-  color: var(--nomi-text-secondary);
-  font: 400 13px/20px var(--nomi-font-ui);
-}
-
-.start-fine .nomi-icon {
-  flex: none;
-  margin-top: 2px;
-}
-
 .start-button {
   display: inline-flex;
   flex: none;
