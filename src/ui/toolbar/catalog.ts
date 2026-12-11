@@ -7,24 +7,16 @@ export interface BoardTool {
   key: string | null;
   number: string | null;
   glyph: string;
-  glyphOn: string | null;
-  tray: boolean;
   tooltip: string;
   icon: IconName;
-  iconOn: IconName | null;
 }
 
 export const BOARD_TOOLS: readonly BoardTool[] = file.tools.map((tool) => ({
   ...tool,
   icon: iconByGlyph(tool.glyph),
-  iconOn: tool.glyphOn === null ? null : iconByGlyph(tool.glyphOn),
 }));
 
-export const BAR_TOOLS = BOARD_TOOLS.filter((tool) => !tool.tray);
-
-export const MORE_TOOLS = BOARD_TOOLS.filter((tool) => tool.tray);
-
-export const DIVIDER_AFTER = "lock";
+export const DIVIDER_AFTER = "selection";
 
 export const toolForKey = (key: string): BoardTool | undefined =>
   BOARD_TOOLS.find((tool) => tool.key?.toLowerCase() === key.toLowerCase() || tool.number === key);

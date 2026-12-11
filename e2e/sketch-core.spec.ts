@@ -166,7 +166,6 @@ test("a sticky note with a click opens for typing and reaches the tutor as a not
   page,
 }) => {
   const lesson = await open(page);
-  await page.getByRole("button", { name: "More tools" }).click();
   await page.getByRole("button", { name: "Sticky note" }).click();
   await page.mouse.click(500, 320);
   await expect(page.locator(".nomi-sketch-editor")).toBeFocused();

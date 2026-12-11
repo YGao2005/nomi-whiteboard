@@ -132,18 +132,6 @@ const scenes: Scene[] = [
     },
   },
   {
-    name: "tools-tray-open",
-    drive: async (page) => {
-      await firstQuestion(page);
-      const more = page.getByRole("button", { name: "More tools" });
-      if ((await more.count()) === 0) return false;
-      await untilSlides(page, 2);
-      await more.click();
-      await page.waitForTimeout(400);
-      return true;
-    },
-  },
-  {
     name: "dock-question-with-chips",
     drive: async (page) => {
       await page.goto("/lesson.html?replay=choices&voice=none&topic=caching&autostart=1");
