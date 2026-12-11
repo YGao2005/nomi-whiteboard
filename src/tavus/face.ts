@@ -137,3 +137,27 @@ export const createFace = (): Face => {
   };
   return face;
 };
+
+export const SMALL_WINDOW = 720;
+
+export interface Opens {
+  readonly isOpen: boolean;
+  subscribe: (listener: () => void) => () => void;
+}
+
+export const shrinkWhileOpen = (
+  face: Face,
+  panel: Opens,
+  small = () => window.innerHeight < SMALL_WINDOW,
+) => {
+  let shrunk = false;
+  return panel.subscribe(() => {
+    if (panel.isOpen && small() && face.size() === "full") {
+      shrunk = true;
+      face.setSize("small");
+    } else if (!panel.isOpen && shrunk) {
+      shrunk = false;
+      if (face.size() === "small") face.setSize("full");
+    }
+  });
+};

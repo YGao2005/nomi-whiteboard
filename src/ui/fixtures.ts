@@ -7,7 +7,7 @@ import type { TimelineState } from "./dock/timeline";
 import { TIP_ORDER, createTips, memoryStore, TIP_KEY, type TipName } from "./dock/tips";
 import { createLessonBar } from "./shell/lesson-bar";
 import { createLessonSteps } from "./shell/lesson-steps";
-import { createFace, type FaceLook, type FaceSize } from "../tavus/face";
+import { createFace, shrinkWhileOpen, type FaceLook, type FaceSize } from "../tavus/face";
 import { createShell, type ChromeState } from "./shell/shell";
 
 const POLICY: PanelPolicy = { width: 280, keptWidth: 480 };
@@ -379,6 +379,7 @@ export const dockFixture = (
     if (faceFixture.look === "interrupted") face.interrupted();
     else face.look(faceFixture.look);
     shell.slots.face.append(face.element);
+    shrinkWhileOpen(face, shell.panel.model);
     Object.assign(window, { __face: face });
   }
   shell.setDock({ ...IDLE_DOCK, ...(DOCK_SCENARIOS[scenario] ?? {}) });

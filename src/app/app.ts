@@ -21,7 +21,7 @@ import { BrowserSpeaker } from "../tavus/browser-speaker";
 import { TavusCall } from "../tavus/call";
 import { realDaily, type DailyFactory } from "../tavus/daily";
 import { describeStartError } from "../tavus/errors";
-import { createFace } from "../tavus/face";
+import { createFace, shrinkWhileOpen } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
 import { TavusRelay } from "../tavus/relay";
@@ -283,6 +283,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   };
   root.append(shell.element);
   if (options.voice === "tavus") shell.slots.face.append(face.element);
+  shrinkWhileOpen(face, shell.panel.model);
 
   const notice = el("p", { class: "nomi-app-notice nomi-secondary-body", attrs: { role: "status" } });
   notice.hidden = true;
