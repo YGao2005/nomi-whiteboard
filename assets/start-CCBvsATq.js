@@ -1,0 +1,1 @@
+import"./modulepreload-polyfill-P2Xu9kJm.js";location.replace(`lesson.html${location.search}${location.hash}`);

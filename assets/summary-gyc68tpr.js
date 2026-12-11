@@ -1,0 +1,3 @@
+var e=`{"t": "unit", "say": "You can now place a cache and pick a TTL.", "marks": [{"w": 0, "do": {"op": "play", "slide": "wrap-1", "step": 0, "new": true, "title": "Wrap", "load": {"v": 1, "parts": ["slide(\\"Wrap\\", 3, (g, t) => {\\n  const s = K.seg(t, 0, 1);\\n  g.globalAlpha = s;\\n  g.fillStyle = \\"#f3f7fe\\";\\n  g.fillRect(240, 120, 800, 480);\\n  g.strokeStyle = \\"#2f6fdf\\";\\n  g.lineWidth = 4;\\n  g.strokeRect(240, 120, 800, 480);\\n  g.globalAlpha = 1;\\n  K.tag(g, \\"Wrap\\", { x: 240, y: 120, w: 800, h: 60 }, { color: \\"#2f6fdf\\", side: \\"N\\" });\\n});"], "packs": [], "seed": 7}}}]}
+{"t": "done"}
+`;export{e as default};

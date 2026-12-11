@@ -1,0 +1,3 @@
+var e=`{"t": "unit", "say": "One step: count the misses in the first second.", "marks": [{"w": 0, "do": {"op": "play", "slide": "prac-2", "step": 1, "new": false, "title": "", "add": ["part(2, (g, t) => {\\n  const s = K.seg(t, 0, 1);\\n  g.globalAlpha = s;\\n  K.tag(g, \\"Misses in 1 s = all requests\\", { x: 300, y: 200, w: 680, h: 60 }, { color: \\"#1d2330\\", side: \\"E\\" });\\n  g.globalAlpha = 1;\\n});"]}}]}
+{"t": "done"}
+`;export{e as default};
