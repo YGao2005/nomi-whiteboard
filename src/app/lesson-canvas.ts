@@ -141,6 +141,10 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     await this.host.ready();
   }
 
+  get webgl(): boolean {
+    return this.host.webgl;
+  }
+
   view(): Area {
     const { x, y, zoom } = this.viewport.view;
     const clear = this.clear(this.room());
