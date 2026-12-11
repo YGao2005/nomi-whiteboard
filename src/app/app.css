@@ -103,11 +103,6 @@
   }
 }
 
-[data-app="starting"] .nomi-app-topic,
-[data-app="starting"] .nomi-app-begin {
-  display: none;
-}
-
 .nomi-start-line {
   position: absolute;
   left: 50%;
