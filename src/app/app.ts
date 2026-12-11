@@ -35,7 +35,15 @@ import {
   type TalkerFeed,
 } from "../tavus/talker";
 import { CallWatch } from "../tavus/watch";
-import { GETTING_READY_TEXT, MIC_FIRST_TEXT, NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
+import {
+  ALMOST_READY_TEXT,
+  CONNECTING_TEXT,
+  JOINING_TEXT,
+  MIC_FIRST_TEXT,
+  NO_MIC_TEXT,
+  probeMic,
+  type MicState,
+} from "../tavus/mic";
 import { el } from "../ui/dom";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
 import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
@@ -48,6 +56,8 @@ import { LessonCanvas } from "./lesson-canvas";
 export type VoiceMode = "tavus" | "browser" | "none";
 
 const SPEECH_START_MS = 1500;
+const AUDIBLE_MS = 6000;
+const COVER_MS = 15_000;
 
 export interface LessonAppOptions {
   root: HTMLElement;
@@ -378,7 +388,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       banner.textContent = NO_MIC_TEXT;
       banner.hidden = false;
     }
-    say(GETTING_READY_TEXT);
+    say(CONNECTING_TEXT);
     const media = {
       audioSource: mic === "ok" ? (tavus.audioSource ?? true) : false,
       video,
@@ -570,6 +580,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       note: mark,
     });
+    say(JOINING_TEXT);
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 8000);
       const off = live.subscribe((event) => {
@@ -580,7 +591,45 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         }
       });
     });
+    mark("face:audible", await audible(AUDIBLE_MS));
+    say(ALMOST_READY_TEXT);
   };
+
+  const holdCover = (live: TavusCall) => {
+    cover.hidden = false;
+    const done = () => {
+      cover.hidden = true;
+      off();
+      clearTimeout(timer);
+    };
+    const timer = setTimeout(done, COVER_MS);
+    const off = live.subscribe((event) => {
+      if (event.kind === "pal_speaking" && event.on) {
+        mark("first-voice");
+        done();
+      }
+    });
+  };
+
+  const audible = (ms: number): Promise<string> =>
+    new Promise((resolve) => {
+      const audio = face.audio;
+      if (audio.srcObject !== null && !audio.paused) {
+        resolve("playing");
+        return;
+      }
+      const timer = setTimeout(() => {
+        resolve("timeout");
+      }, ms);
+      audio.addEventListener(
+        "playing",
+        () => {
+          clearTimeout(timer);
+          resolve("playing");
+        },
+        { once: true },
+      );
+    });
 
   const refitOnInsets = () => {
     requestAnimationFrame(() => {
@@ -635,13 +684,16 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     root.dataset["app"] = "starting";
     say("Starting the board...");
     try {
+      mark("click:start");
+      if (options.voice === "tavus") say(CONNECTING_TEXT);
+      const voice = speakerFor();
       await load();
       await canvas.ready();
       const prompt = options.prompt ?? (options.replay ? undefined : await loadPromptAssets());
       const clock = options.clock ?? new RealClock();
       const pictures = options.pictures ? await openPictures(options.pictures) : undefined;
-      say(options.voice === "tavus" ? GETTING_READY_TEXT : "Starting the lesson...");
-      await speakerFor();
+      if (options.voice !== "tavus") say("Starting the lesson...");
+      await voice;
       const base =
         options.transport ??
         (options.replay
@@ -714,6 +766,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       shell.slots.topRight.append(menu.element);
       wired.subscribe(syncPanel);
       cover.hidden = true;
+      if (talker && call) holdCover(call);
       root.dataset["app"] = "running";
       mark("lesson:start", input.value.trim() || topic);
       canvas.showTitle(input.value.trim() || topic);
