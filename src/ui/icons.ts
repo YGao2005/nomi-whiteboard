@@ -97,6 +97,7 @@ export const ICON_FILES = {
   screenArea: "line/square-dashed",
   blank: "line/square-dashed",
   look: "line/eye",
+  camera: "line/camera",
   circleSelect: "line/lasso",
   eraser: "line/eraser",
   keyboard: "line/keyboard",

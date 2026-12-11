@@ -10,6 +10,7 @@ const checkoutPort = (path: string): number =>
 const port = Number(process.env.E2E_PORT ?? checkoutPort(import.meta.dirname));
 
 const moduleSpecs = [
+  "board-share",
   "lesson-camera",
   "lesson-controller",
   "lesson-facade",
@@ -23,6 +24,7 @@ const moduleSpecs = [
   "lesson-wasm",
   "runtime",
   "tavus",
+  "tavus-notice",
   "tavus-relay",
   "tavus-words",
   "ui-bind",

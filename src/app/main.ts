@@ -89,6 +89,7 @@ const launch = async (choice: Chosen | null, inviteCode: string, startNow: boole
         : {}),
       ...(own ? { gateway: new DirectTavus(own.tavus) } : {}),
       video: params.get("video") !== "0",
+      shareBoard: params.get("board") !== "0",
       ...(fakeMic ? { audioSource: fakeMic.track } : {}),
       ...((window as { __tavusDaily?: DailyFactory }).__tavusDaily
         ? { daily: (window as unknown as { __tavusDaily: DailyFactory }).__tavusDaily }

@@ -37,6 +37,7 @@ export interface TalkerOptions {
   onFaceStart?: (fn: () => void) => void;
   anchorMs?: number;
   note?: (name: string, detail?: string) => void;
+  noticed?: () => string[];
   wordsPerSecond?: number;
   drawerMs?: number;
   windowMs?: number;
@@ -93,6 +94,7 @@ const CONTEXT_MOST = 3500;
 const WINDOW_MS = 17_000;
 export const BEGIN_CUE = "[lesson] Begin the lesson. Greet the person in one short line first.";
 const ANCHOR_MS = 5_000;
+const NOTICE_SYNC_MS = 2_000;
 const LEAD_MS = 1_000;
 const THING = /thing\(\s*"([^"]+)"/g;
 const TAG = /K\.tag\(\s*\w+\s*,\s*"([^"]+)"/g;
@@ -281,21 +283,31 @@ export const drawerChat = (core: Chat, brief: string): Chat => {
   };
 };
 
-export const lessonContext = (topic: string, call: ModelCall | null, asked = ""): string => {
+const briefQuestion = (call: ModelCall | null): string | undefined => {
+  const question = call?.brief["question"];
+  return typeof question === "string" ? question : undefined;
+};
+
+export const lessonContext = (
+  topic: string,
+  call: ModelCall | null,
+  asked = "",
+  noticed: string[] = [],
+): string => {
   const user = call?.chat?.user ?? "";
   const line = (name: string) => new RegExp(`^${name}: (.*)$`, "m").exec(user)?.[1] ?? "none";
   const brief = call?.brief;
-  const question = typeof brief?.["question"] === "string" ? brief["question"] : asked || "none";
-  return [
+  const base = [
     "LESSON NOW",
     `topic: ${topic}`,
     `step: ${typeof brief?.["stage"] === "string" ? brief["stage"] : "start"}, turn kind: ${brief?.kind ?? "start"}`,
-    `open question: ${question}`,
+    `open question: ${briefQuestion(call) ?? (asked || "none")}`,
     `SLIDES SO FAR: ${line("SLIDES SO FAR")}`,
     `CAST: ${line("CAST")}`,
-  ]
-    .join("\n")
-    .slice(0, CONTEXT_MOST);
+  ].join("\n");
+  if (noticed.length === 0) return base.slice(0, CONTEXT_MOST);
+  const extra = `\n${noticed.join("\n")}`;
+  return base.slice(0, Math.max(0, CONTEXT_MOST - extra.length)) + extra;
 };
 
 const askFixed = (text: string): string =>
@@ -315,6 +327,8 @@ export class TalkerTransport implements ModelTransport {
   private context = "";
   private begun = false;
   private asked = "";
+  private noticeSyncedAt = Number.NEGATIVE_INFINITY;
+  private noticeTimer: (() => void) | null = null;
   private readonly off: () => void;
 
   constructor(private readonly options: TalkerOptions) {
@@ -325,6 +339,8 @@ export class TalkerTransport implements ModelTransport {
 
   dispose(): void {
     this.off();
+    this.noticeTimer?.();
+    this.noticeTimer = null;
     this.options.feed.close();
     for (const turn of this.turns) turn.drawer?.abort();
   }
@@ -346,9 +362,29 @@ export class TalkerTransport implements ModelTransport {
   }
 
   syncContext(): void {
-    const text = lessonContext(this.options.topic, this.lastCall, this.asked);
+    const text = lessonContext(this.options.topic, this.lastCall, this.asked, this.options.noticed?.() ?? []);
     if (text === this.context) return;
     if (this.options.call.send("conversation.overwrite_llm_context", { context: text })) this.context = text;
+  }
+
+  openQuestion(): string {
+    return briefQuestion(this.lastCall) ?? this.asked;
+  }
+
+  noticeChanged(): void {
+    if (!this.options.live() || this.noticeTimer) return;
+    const wait = this.noticeSyncedAt + NOTICE_SYNC_MS - this.now();
+    if (wait <= 0) {
+      this.noticeSyncedAt = this.now();
+      this.syncContext();
+      return;
+    }
+    this.noticeTimer = this.after(() => {
+      this.noticeTimer = null;
+      if (!this.options.live()) return;
+      this.noticeSyncedAt = this.now();
+      this.syncContext();
+    }, wait);
   }
 
   open(call: ModelCall, sink: ModelSink): () => void {

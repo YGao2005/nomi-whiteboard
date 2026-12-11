@@ -24,12 +24,16 @@ import { Shelf } from "../pictures/shelf";
 import type { PictureSource } from "../pictures/source";
 import { WebPictures } from "../pictures/web-pictures";
 import { BrowserSpeaker } from "../tavus/browser-speaker";
+import { BoardShare, boardCanvas } from "../tavus/board-share";
 import { TavusCall } from "../tavus/call";
 import { realDaily, type DailyFactory } from "../tavus/daily";
+import { watchEmotion } from "../tavus/emotion";
 import { describeStartError } from "../tavus/errors";
 import { createFace } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
+import { NoticeLane, observed, PAUSED_PHRASE } from "../tavus/notice";
+import { createNotices, type Notices } from "../tavus/notices-ui";
 import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import { FaceSpeaker } from "../tavus/face-speaker";
@@ -61,6 +65,7 @@ export type VoiceMode = "tavus" | "browser" | "none";
 const SPEECH_START_MS = 1500;
 const AUDIBLE_MS = 6000;
 const COVER_MS = 15_000;
+const SEEN_KEPT = 3;
 
 export interface LessonAppOptions {
   root: HTMLElement;
@@ -84,6 +89,7 @@ export interface LessonAppOptions {
     hiddenMs?: number;
     idleMs?: number;
     micFirst?: boolean;
+    shareBoard?: boolean;
   };
   onNote?: (name: string, detail?: string) => void;
 }
@@ -95,6 +101,7 @@ export interface LessonApp {
   start: () => Promise<void>;
   end: () => Promise<void>;
   call: TavusCall | null;
+  notices: Notices | null;
   marks: () => { name: string; at: number; detail?: string }[];
   note: (name: string, detail?: string) => void;
 }
@@ -172,6 +179,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let tavusSpeaker: TavusSpeaker | null = null;
   let ears: BrowserEars | undefined;
   let talker: TalkerTransport | null = null;
+  let lane: NoticeLane | null = null;
+  let offEmotion: (() => void) | null = null;
   let mic: MicState = "ok";
   let watch: CallWatch | null = null;
   let bar: LessonBar | null = null;
@@ -374,9 +383,11 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   );
   canvas.onPen = (down) => {
     relay?.floor("pen", down);
+    lane?.penStroke();
     controller?.pen(down);
   };
   canvas.onStroke = (slide, stroke) => {
+    lane?.penStroke();
     controller?.stroke(slide, stroke);
   };
   canvas.onZoom = (zoom) => {
@@ -448,6 +459,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     await call?.end("leave");
     face.clear();
     relay?.dispose();
+    lane?.dispose();
+    offEmotion?.();
     talker?.dispose();
     watch?.stop();
     bar?.destroy();
@@ -597,6 +610,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     void call?.end("stop");
   });
 
+  let notices: Notices | null = null;
+
   const routeA = async (
     browser: BrowserSpeaker,
     media: { audioSource: MediaStreamTrack | boolean; video: boolean },
@@ -607,6 +622,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const voice = new FaceSpeaker();
     const switcher = new FallbackSpeaker(voice, browser);
     speaker = switcher;
+    let boardShare: BoardShare | null = null;
     call = new TavusCall({
       gateway: tavusGateway,
       daily: tavus.daily ?? realDaily,
@@ -615,8 +631,14 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       onTrack: (kind, track) => {
         face.attach(kind, track);
       },
+      onLocalVideo: (track) => {
+        notices?.setLocalVideo(track);
+      },
       onEnd: (reason) => {
         mark("call-ended", reason);
+        boardShare?.stop();
+        notices?.element.remove();
+        notices = null;
         stopFace.hidden = true;
         voice.dispose();
         face.clear();
@@ -646,6 +668,36 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       }
       if (event.kind === "spoken") voice.heard(event.words);
     });
+    const shareBoard = (): void => {
+      const share = new BoardShare({
+        frame: () => boardCanvas(host.element),
+        ink: () => canvas.liveInk(),
+      });
+      boardShare = share;
+      share.start();
+      void live.shareBoard(share.stream()).then((started) => {
+        if (!started && boardShare === share) share.stop();
+      });
+    };
+    const unshareBoard = (): void => {
+      boardShare?.stop();
+      boardShare = null;
+      live.stopBoard();
+    };
+    const boardOn = tavus.shareBoard !== false;
+    if (boardOn) shareBoard();
+    if (live.phase === "live") {
+      const shown = createNotices();
+      shown.set({ voice: true, board: boardOn, face: media.video });
+      shown.onToggle((what, on) => {
+        if (what === "face") live.setCamera(on);
+        else if (on) shareBoard();
+        else unshareBoard();
+      });
+      notices = shown;
+      shell.slots.top.append(shown.element);
+      face.element.append(shown.selfView);
+    }
     stopFace.hidden = false;
     faceSeconds.hidden = false;
     watch = new CallWatch(live, tavusGateway, {
@@ -671,13 +723,42 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       palSpoke = true;
       if (!palSpeaking) for (const fn of quiet.splice(0)) fn();
     });
+    const feed = tavus.feed
+      ? tavus.feed(channel)
+      : live.realtime
+        ? realtimeFeed(live.realtime, channel)
+        : sseFeed(gateway, channel);
+    offEmotion = watchEmotion(feed, live);
+    const seen: string[] = [];
+    const saw = (phrase: string, chip: boolean): void => {
+      seen.push(phrase);
+      if (seen.length > SEEN_KEPT) seen.shift();
+      notices?.recent([...seen].reverse());
+      if (chip) notices?.noticed(phrase);
+    };
+    lane = new NoticeLane(live, {
+      interrupt: () => {
+        live.interrupt();
+      },
+      stuck: () => {
+        saw(PAUSED_PHRASE, false);
+        controller?.run("stuck");
+      },
+      markSeen: (text) => {
+        mark("notice:seen", text);
+      },
+      question: () => talker?.openQuestion() ?? "",
+      camera: () => notices?.state.face ?? media.video,
+    });
+    lane.onNotice((notice) => {
+      const phrase = observed(notice);
+      if (phrase !== null) saw(phrase, true);
+      talker?.noticeChanged();
+    });
     talker = new TalkerTransport({
       call: live,
-      feed: tavus.feed
-        ? tavus.feed(channel)
-        : live.realtime
-          ? realtimeFeed(live.realtime, channel)
-          : sseFeed(gateway, channel),
+      feed,
+      noticed: () => lane?.lines() ?? [],
       draw: gatewayDraw(gateway, code),
       topic: input.value.trim() || topic,
       live: () => live.phase === "live",
@@ -945,6 +1026,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     end: endLesson,
     get call() {
       return call;
+    },
+    get notices() {
+      return notices;
     },
     note: mark,
     marks: () =>

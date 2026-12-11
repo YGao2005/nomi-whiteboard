@@ -1,3 +1,5 @@
+import type { DailyStartScreenShareFromStream } from "@daily-co/daily-js";
+
 export interface DailyOptions {
   audioSource: MediaStreamTrack | boolean;
   video: boolean;
@@ -8,6 +10,10 @@ export interface DailyPort {
   send(message: unknown): void;
   leave(): Promise<void>;
   setLocalAudio?(on: boolean): void;
+  startScreenShare?(stream: MediaStream): Promise<void>;
+  stopScreenShare?(): void;
+  setLocalVideo?(on: boolean): void;
+  onLocalVideo?(fn: (track: MediaStreamTrack | null) => void): void;
   onMessage(fn: (data: unknown) => void): void;
   onTrack(fn: (kind: "video" | "audio", track: MediaStreamTrack) => void): void;
   onError(fn: (message: string) => void): void;
@@ -38,6 +44,32 @@ export const realDaily: DailyFactory = async ({ audioSource, video }) => {
     },
     setLocalAudio(on) {
       call.setLocalAudio(on);
+    },
+    startScreenShare(mediaStream) {
+      const share: DailyStartScreenShareFromStream = { mediaStream };
+      call.startScreenShare(share);
+      return Promise.resolve();
+    },
+    stopScreenShare() {
+      call.stopScreenShare();
+    },
+    setLocalVideo(on) {
+      call.setLocalVideo(on);
+    },
+    onLocalVideo(fn) {
+      const own = (event: unknown): boolean => {
+        const { participant, track } = event as {
+          participant?: { local?: boolean };
+          track: MediaStreamTrack;
+        };
+        return participant?.local === true && track.kind === "video";
+      };
+      call.on("track-started", (event) => {
+        if (own(event)) fn((event as { track: MediaStreamTrack }).track);
+      });
+      call.on("track-stopped", (event) => {
+        if (own(event)) fn(null);
+      });
     },
     async leave() {
       await call.leave().catch(() => undefined);
