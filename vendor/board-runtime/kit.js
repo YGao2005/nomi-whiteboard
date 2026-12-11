@@ -4,7 +4,7 @@ Board.kit = (() => {
   const TAG_PAD = 40;
   const STROKE_WIDTH = 8.33;
 
-  const newRecord = () => ({ assets: new Map(), icons: 0, images: 0, labels: [], parts: [], misses: [], pictureMisses: [], partMisses: [], view3d: null, views: [], cutTags: 0, noWebgl: false });
+  const newRecord = () => ({ assets: new Map(), icons: 0, images: 0, labels: [], parts: [], misses: [], pictureMisses: [], partMisses: [], iconMisses: [], view3d: null, views: [], cutTags: 0, noWebgl: false });
 
   const mapper = (g) => {
     const m = g.getTransform();
@@ -98,12 +98,37 @@ Board.kit = (() => {
     return out;
   };
 
+  const ICON_PLACEHOLDER = { ink: "#8a93a6", line: 3, round: 0.18 };
+
+  const iconPlaceholder = (g, words, box) => {
+    const { x, y, w, h } = box, r = w * ICON_PLACEHOLDER.round, side = w - 2 * r;
+    if (run.mode !== "record") {
+      const frame = new Path2D(`M${x + r} ${y}h${side}a${r} ${r} 0 0 1 ${r} ${r}v${side}a${r} ${r} 0 0 1 ${-r} ${r}h${-side}a${r} ${r} 0 0 1 ${-r} ${-r}v${-side}a${r} ${r} 0 0 1 ${r} ${-r}z`);
+      g.save();
+      g.strokeStyle = ICON_PLACEHOLDER.ink;
+      g.lineWidth = ICON_PLACEHOLDER.line;
+      g.lineJoin = "round";
+      if (g.strokeShape) g.strokeShape(frame, 4 * side + 2 * Math.PI * r); else g.stroke(frame);
+      g.restore();
+    }
+    tag(g, String(words).slice(0, 60), box, { color: ICON_PLACEHOLDER.ink });
+    return box;
+  };
+
+  const noteIcon = (words, found) => {
+    if (run.mode !== "record") return;
+    const from = String(words);
+    if (run.rec.iconMisses.some((m) => m.from === from)) return;
+    run.rec.iconMisses.push({ from, match: found.item ? found.item.name : null, near: found.miss ? found.miss.near : [] });
+  };
+
   const icon = (g, words, cx, cy, size = "m", color = "#1d2330") => {
     const side = ICON_SIDE[size] || Number(size) || ICON_SIDE.m;
     const box = { x: cx - side / 2, y: cy - side / 2, w: side, h: side };
-    const found = assets.find("icon", words);
-    if (found.miss) { miss(found); return box; }
     if (g == null) return box;
+    const found = assets.find("icon", words);
+    if (found.miss || found.from !== undefined) noteIcon(words, found);
+    if (found.miss) return iconPlaceholder(g, words, box);
     if (run.mode === "record") {
       run.rec.assets.set(found.item.id, found.item);
       run.rec.icons++;

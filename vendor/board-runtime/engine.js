@@ -812,6 +812,10 @@ Board.engine = (() => {
     return mine.length ? { id, ok: false, step: mine[0].step, detail: caps.text(mine.slice(0, 3).map((f) => f.text).join("; "), "detail") } : { id, ok: true };
   };
 
+  const iconFault = (e, m) => m.match
+    ? `${e.name}: no icon "${m.from}" → "${m.match}" drawn; use "${m.match}"`
+    : `${e.name}: no icon "${m.from}" → a plain box with the word; use a plainer icon name or draw it by hand${m.near.length ? ` (near: ${m.near.slice(0, 3).join(", ")})` : ""}`;
+
   const report = (s, k) => {
     caps.begin();
     const visible = [...s.scene.values()].filter((e) => !e.internal);
@@ -821,6 +825,7 @@ Board.engine = (() => {
     const crowded = visible.find((e) => e.rec.cutTags);
     const pictureGap = visible.find((e) => e.rec.pictureMisses.length);
     const partGap = visible.find((e) => e.rec.partMisses.length);
+    const iconGaps = visible.filter((e) => e.rec.iconMisses.length);
     const top = [...visible].reverse().find((e) => e.rec.view3d);
     const credits = new Map();
     for (const e of visible) for (const item of e.rec.assets.values()) if (item.credit) credits.set(`${item.key}|${item.credit}`, { text: item.credit, pack: item.key });
@@ -847,6 +852,9 @@ Board.engine = (() => {
         partGap
           ? { id: "picture-part-missing", ok: false, step: partGap.step, detail: caps.text(`${partGap.name}: ${partGap.rec.partMisses[0]}; its tag sits at the middle of the picture, draw it by hand or drop it`, "detail") }
           : { id: "picture-part-missing", ok: true },
+        iconGaps.length
+          ? { id: "icon-unknown", ok: false, step: iconGaps[0].step, detail: caps.text(iconGaps.flatMap((e) => e.rec.iconMisses.map((m) => iconFault(e, m))).slice(0, 3).join("; "), "detail") }
+          : { id: "icon-unknown", ok: true },
         failing
           ? { id: "lit-side", ok: false, step: failing.e.step, detail: caps.text(`${failing.e.name}: the lit side points away from the light`, "detail") }
           : { id: "lit-side", ok: true },
