@@ -2,8 +2,9 @@ Board.scene3d = (() => {
   const { run } = Board;
   const MAX_SIDE = 2048;
   const state = { current: null, renderer: null, webgl: false };
-  const turned = { yaw: 0, pitch: 0 };
-  const RAD_PER_POINT = 0.007, PITCH_LIMIT = 1.45;
+  const turned = { yaw: 0, pitch: 0, x: 0, y: 0, zoom: 0 };
+  const RAD_PER_POINT = 0.007, PITCH_LIMIT = 1.45, PAN_LIMIT = 1500, ZOOM_MIN = -0.9, ZOOM_MAX = 1.8;
+  const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
   const raycaster = new THREE.Raycaster();
 
   const MESH = /Mesh$/;
@@ -28,15 +29,20 @@ Board.scene3d = (() => {
     three[key] = typeof value === "function" && /^[A-Z]/.test(key) ? beating(value, MESH.test(key)) : value;
   }
 
-  const turn = (dx, dy) => {
+  const turn = (dx, dy, px = 0, py = 0, dz = 0) => {
     turned.yaw -= dx * RAD_PER_POINT;
-    turned.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, turned.pitch + dy * RAD_PER_POINT));
+    turned.pitch = clamp(turned.pitch + dy * RAD_PER_POINT, -PITCH_LIMIT, PITCH_LIMIT);
+    turned.x = clamp(turned.x + px, -PAN_LIMIT, PAN_LIMIT);
+    turned.y = clamp(turned.y + py, -PAN_LIMIT, PAN_LIMIT);
+    turned.zoom = clamp(turned.zoom + dz, ZOOM_MIN, ZOOM_MAX);
   };
-  const home = () => { turned.yaw = 0; turned.pitch = 0; };
-  const turnedBy = () => turned.yaw !== 0 || turned.pitch !== 0;
+  const home = () => { turned.yaw = 0; turned.pitch = 0; turned.x = 0; turned.y = 0; turned.zoom = 0; };
+  const orbitedBy = () => turned.yaw !== 0 || turned.pitch !== 0;
+  const movedBy = () => turned.x !== 0 || turned.y !== 0 || turned.zoom !== 0;
+  const turnedBy = () => orbitedBy() || movedBy();
 
   const orbited = (camera, opts) => {
-    if ((opts && opts.fixed) || !turnedBy()) return camera;
+    if ((opts && opts.fixed) || !orbitedBy()) return camera;
     camera.updateMatrixWorld(true);
     const from = camera.getWorldPosition(new THREE.Vector3());
     const ahead = camera.getWorldDirection(new THREE.Vector3());
@@ -50,6 +56,24 @@ Board.scene3d = (() => {
     aimed.position.set(pivot.x + length * Math.cos(lift) * Math.sin(azimuth), pivot.y + length * Math.sin(lift), pivot.z + length * Math.cos(lift) * Math.cos(azimuth));
     aimed.up.set(0, 1, 0);
     aimed.lookAt(pivot);
+    return aimed;
+  };
+
+  const framed = (camera, box, opts) => {
+    if ((opts && opts.fixed) || !movedBy()) return camera;
+    camera.updateMatrixWorld(true);
+    const from = camera.getWorldPosition(new THREE.Vector3());
+    const ahead = camera.getWorldDirection(new THREE.Vector3());
+    const reach = -from.dot(ahead);
+    const depth = reach > 0.1 ? reach : Math.max(0.1, from.length());
+    const frame = camera.isOrthographicCamera ? camera.top - camera.bottom : 2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const zoom = Math.exp(turned.zoom);
+    const perPoint = frame / camera.zoom / zoom / box.h;
+    const aimed = camera.clone();
+    aimed.translateX(-turned.x * perPoint);
+    aimed.translateY(turned.y * perPoint);
+    aimed.zoom = camera.zoom * zoom;
+    aimed.updateMatrixWorld(true);
     return aimed;
   };
 
@@ -274,7 +298,7 @@ Board.scene3d = (() => {
   const view3d = (g, base, box, opts) => {
     const { scene } = state.current;
     scene.updateMatrixWorld(true);
-    const camera = fitted(orbited(base, opts), box);
+    const camera = framed(fitted(orbited(base, opts), box), box, opts);
     camera.updateMatrixWorld(true);
     camera.aspect = box.w / box.h;
     if (camera.updateProjectionMatrix) camera.updateProjectionMatrix();
@@ -299,7 +323,7 @@ Board.scene3d = (() => {
       const d = camera.position.distanceTo(new THREE.Vector3(x, y, z));
       const R = camera.isOrthographicCamera
         ? r * box.h / ((camera.top - camera.bottom) / camera.zoom)
-        : d > r ? box.h / 2 * (r / Math.sqrt(d * d - r * r)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) : box.h;
+        : d > r ? box.h / 2 * (r / Math.sqrt(d * d - r * r)) * camera.zoom / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) : box.h;
       return { x: c[0] - R, y: c[1] - R, w: 2 * R, h: 2 * R };
     };
     const draws = !run.owned || run.owned.has(keyOf(box));

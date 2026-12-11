@@ -1,3 +1,4 @@
+import { SceneOrbit, type Scene } from "../canvas/orbit";
 import type { Camera, Viewport } from "../canvas/viewport";
 import { BOARD_SIZE, SLOT_W } from "../canvas/slots";
 import type { BoardHost, Played } from "../host/board-host";
@@ -65,6 +66,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   } | null = null;
   private strokeCount = 0;
   pen = false;
+  private mode = "select";
+  private readonly orbit: SceneOrbit;
   readonly sketches = new SketchBoard();
   readonly sketch: SketchLayer;
   private readonly things = new Map<string, { slide: string; name: string; origin: Box }>();
@@ -93,6 +96,17 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     }).observe(viewport.element);
     viewport.panOnDrag = true;
     viewport.element.dataset["drag"] = "select";
+    this.orbit = new SceneOrbit(viewport, host, {
+      scenes: () => this.scenes(),
+      claims: (at) => this.sketch.claims(at),
+      listening: () => this.mode === "select",
+      clicked: (at) => {
+        this.sketch.pick(at);
+      },
+      settled: (report) => {
+        this.noted(report);
+      },
+    });
     this.sketch = new SketchLayer(viewport, this.sketches);
     this.sketch.onPen = (down) => {
       this.onPen?.(down);
@@ -124,6 +138,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       this.onZoom?.(viewport.view.zoom);
       this.paintGrid();
       this.placeCue();
+      this.orbit.place();
     }).observe(viewport.element, { attributes: true, attributeFilter: ["data-zoom", "data-x", "data-y"] });
   }
 
@@ -359,8 +374,18 @@ export class LessonCanvas implements LessonBoard, SlideStage {
             : tool === "hand"
               ? "pan"
               : "select";
+    this.mode = mode;
     this.viewport.panOnDrag = mode === "pan" || mode === "select";
     this.viewport.element.dataset["drag"] = mode;
+  }
+
+  private scenes(): Scene[] {
+    const slot = this.shown === null ? undefined : this.slots.get(this.shown);
+    if (!slot?.report) return [];
+    const left = slot.index * SLOT_W;
+    return slot.report.things
+      .filter((thing) => thing.kind === "3d" && thing.turnable === true && !thing.name.startsWith("#"))
+      .map((thing) => ({ x: left + thing.box.x, y: thing.box.y, w: thing.box.w, h: thing.box.h }));
   }
 
   private slidePoint(event: PointerEvent, index: number): [number, number] | null {
@@ -441,7 +466,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.sketches.put([this.penShape(slot, stroke)]);
     this.onStroke?.(id, framed);
     this.host
-      .show(Math.max(this.lastStep, 0))
+      .show(Math.max(this.lastStep, 0), { keep: true })
       .then(() => {
         ink.svg.remove();
       })
@@ -566,6 +591,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     if (slot) {
       this.frame.style.left = `${(slot.index * SLOT_W).toString()}px`;
     }
+    this.orbit.forget();
     this.holding = this.shown === id;
     this.shown = id;
     this.sketches.seal(
@@ -610,6 +636,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
         this.reveal();
       });
     };
+    this.orbit.forget();
     const played = await this.host.play(step, { ...options, onPlaced: placed });
     this.noted(played.report);
     this.reveal();
@@ -618,6 +645,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   async show(step: number): Promise<Report> {
+    this.orbit.forget();
     const report = this.noted(await this.host.show(step));
     this.lastStep = step;
     this.reveal();

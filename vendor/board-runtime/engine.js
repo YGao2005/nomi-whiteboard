@@ -913,7 +913,7 @@ Board.engine = (() => {
 
   const show = async (m) => {
     control.finish = false;
-    scene3d.home();
+    if (!m.keep) scene3d.home();
     const s = state.s;
     await through(s, m.step);
     return { report: report(s, m.step) };
@@ -946,7 +946,7 @@ Board.engine = (() => {
   const orbit = async (m) => {
     control.finish = false;
     const s = state.s;
-    if (m.reset) scene3d.home(); else scene3d.turn(m.dx || 0, m.dy || 0);
+    if (m.reset) scene3d.home(); else scene3d.turn(m.dx || 0, m.dy || 0, m.px || 0, m.py || 0, m.dz || 0);
     if (!s || !s.last || !s.prepared || s.shown < 0) return {};
     if (!m.end && !m.reset) {
       settle(s);

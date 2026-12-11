@@ -222,7 +222,8 @@
         if (answers) emitReport(command.id, run.report || stopped(command));
         return;
       }
-      const reply = await exec(command, () => ask({ cmd: "orbit", dx: turn ? turn.dx : command.dx || 0, dy: turn ? turn.dy : command.dy || 0, end: !!command.end, reset: !!command.reset }));
+      const moves = turn || fold(zero(), command);
+      const reply = await exec(command, () => ask({ cmd: "orbit", dx: moves.dx, dy: moves.dy, px: moves.px, py: moves.py, dz: moves.dz, end: !!command.end, reset: !!command.reset }));
       noteGap(command);
       if (answers) emitReport(command.id, reply && reply.report ? reply.report : stopped(command));
       return;
@@ -233,7 +234,7 @@
       stats.reportMs = message.reportMs;
       emitReport(command.id, message.report);
     };
-    const reply = await exec(command, () => ask({ cmd: command.cmd, step: command.step, speed: command.speed ?? 1, within: command.within, quick: run.busy > 1 }, { placed: command.cmd === "play" ? placed : null }));
+    const reply = await exec(command, () => ask({ cmd: command.cmd, step: command.step, speed: command.speed ?? 1, within: command.within, keep: !!command.keep, quick: run.busy > 1 }, { placed: command.cmd === "play" ? placed : null }));
     noteGap(command);
     if (reply) run.shown = command.step;
     if (command.cmd === "show") emitReport(command.id, reply ? reply.report : stopped(command));
@@ -265,6 +266,9 @@
   };
 
   let turning = null;
+  const AXES = ["dx", "dy", "px", "py", "dz"];
+  const zero = () => Object.fromEntries(AXES.map((axis) => [axis, 0]));
+  const fold = (into, command) => { for (const axis of AXES) into[axis] += command[axis] || 0; return into; };
 
   const receive = (command) => {
     const fault = command.cmd === "play" ? playFault(command) : null;
@@ -274,11 +278,10 @@
     const move = command.cmd === "orbit" && !command.end && !command.reset;
     if (move && !run.turnable) return;
     if (move && turning && !turning.started) {
-      turning.dx += command.dx || 0;
-      turning.dy += command.dy || 0;
+      fold(turning, command);
       return;
     }
-    const turn = move ? { dx: command.dx || 0, dy: command.dy || 0, started: false } : null;
+    const turn = move ? { ...fold(zero(), command), started: false } : null;
     turning = turn;
     if (run.busy && run.worker) run.worker.postMessage({ cmd: "finish" });
     run.busy++;
