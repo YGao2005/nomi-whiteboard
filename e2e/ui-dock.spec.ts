@@ -248,7 +248,7 @@ test("there are two first-run tips, one at a time, and each goes on a click or o
   await expect(tip).toHaveCount(1);
   await expect(tip).toContainText("Type to answer or ask. Press C.");
   await page.keyboard.press("c");
-  await expect(tip).toContainText("Circle anything on the board to ask about it.");
+  await expect(tip).toContainText("Press P, then circle anything on the board to ask about it.");
   await tip.click();
   await expect(tip).toHaveCount(0);
   await open(page, "dock=question&tip=none");
@@ -269,7 +269,7 @@ test("a tip goes away by itself after 6 seconds, and the next tip waits a quiet 
   await page.clock.runFor(29_000);
   await expect(tip).toHaveCount(0);
   await page.clock.runFor(1500);
-  await expect(tip).toContainText("Circle anything");
+  await expect(tip).toContainText("circle anything");
   await page.clock.runFor(6100);
   await expect(tip).toHaveCount(0);
 });
