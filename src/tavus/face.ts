@@ -15,6 +15,7 @@ export interface Face {
   interrupted(): void;
   size(): FaceSize;
   setSize(size: FaceSize): void;
+  covers(): boolean;
   onSize: (size: FaceSize) => void;
 }
 
@@ -131,7 +132,32 @@ export const createFace = (): Face => {
     },
     size: () => element.dataset["size"] as FaceSize,
     setSize,
+    covers: () => element.isConnected && element.dataset["size"] === "full",
     onSize: () => undefined,
   };
   return face;
+};
+
+export const SMALL_WINDOW = 720;
+
+export interface Opens {
+  readonly isOpen: boolean;
+  subscribe: (listener: () => void) => () => void;
+}
+
+export const shrinkWhileOpen = (
+  face: Face,
+  panel: Opens,
+  small = () => window.innerHeight < SMALL_WINDOW,
+) => {
+  let shrunk = false;
+  return panel.subscribe(() => {
+    if (panel.isOpen && small() && face.size() === "full") {
+      shrunk = true;
+      face.setSize("small");
+    } else if (!panel.isOpen && shrunk) {
+      shrunk = false;
+      if (face.size() === "small") face.setSize("full");
+    }
+  });
 };

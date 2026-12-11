@@ -331,9 +331,8 @@ test("minutes: Stop face ends the call through the gateway", async ({ page }) =>
 test("minutes: End lesson ends the call through the gateway", async ({ page }) => {
   const calls = await prepare(page);
   await live(page);
-  await page.getByRole("button", { name: "Lesson menu" }).click();
-  await page.getByRole("menuitem", { name: "End lesson" }).click();
   await page.getByRole("button", { name: "End lesson" }).click();
+  await page.getByRole("button", { name: "End", exact: true }).click();
   await expect.poll(() => phase(page)).toBe("ended");
   expect(calls.map((c) => c.path)).toContain("/tavus/end");
   expect(await page.evaluate(() => window.__room.left)).toBe(true);
@@ -467,6 +466,7 @@ test("no mic: the page says to type, never that it listens, and a typed answer s
   await feed(page, { event: "end", seq: "s1", at: 3 });
   await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
   await expect(page.locator(".nomi-dock")).not.toContainText("Listening");
+  await expect(page.locator(".nomi-dock-mic")).not.toHaveAttribute("data-state", "live");
   await page.locator(".nomi-dock").getByRole("textbox").first().fill("the small one");
   await page.keyboard.press("Enter");
   await expect

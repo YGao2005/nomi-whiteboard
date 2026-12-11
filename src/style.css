@@ -44,6 +44,8 @@ body {
   position: absolute;
   top: 0;
   background: var(--nomi-board-paper);
+  opacity: 0.99;
+  will-change: transform;
 }
 
 .slot-title {

@@ -7,7 +7,7 @@ import type { TimelineState } from "./dock/timeline";
 import { TIP_ORDER, createTips, memoryStore, TIP_KEY, type TipName } from "./dock/tips";
 import { createLessonBar } from "./shell/lesson-bar";
 import { createLessonSteps } from "./shell/lesson-steps";
-import { createFace, type FaceLook, type FaceSize } from "../tavus/face";
+import { createFace, shrinkWhileOpen, type FaceLook, type FaceSize } from "../tavus/face";
 import { createShell, type ChromeState } from "./shell/shell";
 import type { TranscriptLine, TranscriptSlide } from "./panel/transcript";
 
@@ -255,6 +255,17 @@ export const DOCK_SCENARIOS: Record<string, Partial<DockState>> = {
     status: "waiting",
     notice: { text: "Nomi is quiet. Turn on the voice?", button: "Speak aloud", disabled: false },
   },
+  offer: {
+    running: true,
+    caption: "Where would you put a cache for a busy read API?",
+    said: 49,
+    captionShown: true,
+    status: "yourTurn",
+    hears: false,
+    questionOpen: true,
+    options: ["In the browser", "At a CDN", "In front of the database"],
+    notice: { text: "Want a hint?", button: "Hint", disabled: false, hint: true },
+  },
   fault: {
     running: true,
     status: "none",
@@ -487,6 +498,7 @@ export const dockFixture = (
     if (faceFixture.look === "interrupted") face.interrupted();
     else face.look(faceFixture.look);
     shell.slots.face.append(face.element);
+    shrinkWhileOpen(face, shell.panel.model);
     Object.assign(window, { __face: face });
   }
   shell.setDock({ ...IDLE_DOCK, ...(DOCK_SCENARIOS[scenario] ?? {}) });

@@ -251,7 +251,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 12;
+  z-index: 5;
 }
 
 .nomi-board-panel[data-placement="beside"] .nomi-board-panel-slot {
@@ -394,6 +394,7 @@
   position: absolute;
   top: var(--nomi-space-s);
   left: var(--nomi-space-m);
+  z-index: 11;
 }
 
 .nomi-shell-toolbar {
@@ -413,11 +414,27 @@
   position: absolute;
   top: var(--nomi-space-s);
   right: var(--nomi-space-m);
+  z-index: 11;
 }
 
 .nomi-shell-lessonbar:empty,
 .nomi-shell-face:empty {
   display: none;
+}
+
+.nomi-shell[data-chat-compact="true"] .nomi-shell-face {
+  top: calc(var(--nomi-panel-top) - var(--nomi-titlebar-height) + var(--nomi-space-xs) + 8px);
+  right: calc(340px - var(--nomi-space-xs) - 44px);
+  z-index: 6;
+}
+
+.nomi-shell[data-chat-compact="true"] .nomi-face .nomi-face-tile {
+  width: 28px;
+  height: 28px;
+}
+
+.nomi-shell[data-chat-compact="true"] .nomi-side-panel-title {
+  padding-left: 44px;
 }
 
 .nomi-shell-face {

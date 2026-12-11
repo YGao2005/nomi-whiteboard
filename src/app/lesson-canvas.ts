@@ -615,6 +615,15 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.holding = false;
     clearTimeout(this.revealTimer);
     this.frame.style.visibility = "visible";
+    const here = this.shown === null ? undefined : this.slots.get(this.shown);
+    const picture = here?.picture;
+    if (picture && picture.style.visibility !== "hidden") {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (here.picture === picture) picture.style.visibility = "hidden";
+        });
+      });
+    }
   }
 
   add(parts: string[]): void {
@@ -755,7 +764,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       height: `${BOARD_SIZE.h.toString()}px`,
     });
     await picture.decode().catch(() => undefined);
-    this.viewport.world.insertBefore(picture, this.frame);
+    this.frame.after(picture);
     slot.picture?.remove();
     slot.picture = picture;
     await new Promise<void>((resolve) => {
