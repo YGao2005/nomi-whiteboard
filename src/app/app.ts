@@ -39,6 +39,8 @@ import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import { FaceSpeaker } from "../tavus/face-speaker";
 import { gatewayDraw, realtimeFeed, sseFeed, TalkerTransport, type TalkerFeed } from "../tavus/talker";
+import { createSkeleton } from "../tavus/skeleton";
+import { TalkerV2GatewayTransport } from "../tavus/talker2";
 import { CallWatch } from "../tavus/watch";
 import {
   ALMOST_READY_TEXT,
@@ -87,6 +89,7 @@ export interface LessonAppOptions {
     audioSource?: MediaStreamTrack | boolean | Promise<MediaStreamTrack | boolean>;
     gateway?: TavusGateway;
     route?: "a" | "b";
+    talk?: "v2";
     feed?: (channel: string) => TalkerFeed;
     hiddenMs?: number;
     idleMs?: number;
@@ -182,6 +185,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let tavusSpeaker: TavusSpeaker | null = null;
   let ears: BrowserEars | undefined;
   let talker: TalkerTransport | null = null;
+  let talkV2: TalkerV2GatewayTransport | null = null;
   let lane: NoticeLane | null = null;
   let offEmotion: (() => void) | null = null;
   let mic: MicState = "ok";
@@ -551,6 +555,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       wordMs: 380,
       onNote: (name, detail) => {
         mark(name, detail);
+        if (name === "speech-start") talkV2?.lineStarted(detail ?? "");
       },
     });
     const switcher = new FallbackSpeaker(tavusSpeaker, browser);
@@ -938,11 +943,25 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       });
       const joined = speakerFor(chosen);
       await (options.tavus?.route === "a" ? joined : Promise.race([picked, joined]));
+      const routeBTransport = (): ModelTransport => {
+        const plain = new GatewayTransport({ url: gateway, code });
+        if (options.tavus?.talk !== "v2" || options.voice !== "tavus") return plain;
+        talkV2 = new TalkerV2GatewayTransport({
+          url: gateway,
+          code,
+          topic: () => input.value.trim() || topic,
+          draw: gatewayDraw(gateway, code),
+          fallback: plain,
+          skeleton: createSkeleton(() => viewport.element),
+          note: mark,
+        });
+        return talkV2;
+      };
       const base =
         options.transport ??
         (options.replay
           ? new ReplayTransport({ fixtures: options.replay, clock: realClock })
-          : (talker ?? new GatewayTransport({ url: gateway, code })));
+          : (talker ?? routeBTransport()));
       const transport = tapFailures(gated(base, joined), (failure) => {
         mark("model-failed", failure.detail.slice(0, 80));
         stopped = failure;
