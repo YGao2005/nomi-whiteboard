@@ -43,7 +43,7 @@ import { createShell, type Shell } from "../ui/shell/shell";
 import { BOARD_TOOLS } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
 import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
-import { gated } from "./gated";
+import { gated, heldClock } from "./gated";
 import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
@@ -633,7 +633,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       await load();
       await canvas.ready();
       const prompt = options.prompt ?? (options.replay ? undefined : await loadPromptAssets());
-      const clock = options.clock ?? new RealClock();
+      const realClock = options.clock ?? new RealClock();
       const pictures = options.pictures ? await openPictures(options.pictures) : undefined;
       say(options.voice === "tavus" ? GETTING_READY_TEXT : "Starting the lesson...");
       let chosen: () => void = () => undefined;
@@ -645,13 +645,14 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       const base =
         options.transport ??
         (options.replay
-          ? new ReplayTransport({ fixtures: options.replay, clock })
+          ? new ReplayTransport({ fixtures: options.replay, clock: realClock })
           : (talker ?? new GatewayTransport({ url: gateway, code })));
       const transport = tapFailures(gated(base, joined), (failure) => {
         mark("model-failed", failure.detail.slice(0, 80));
         stopped = failure;
         tell(failure.text);
       });
+      const clock = heldClock(realClock, joined);
       const wired = new LessonController({
         clock,
         transport,

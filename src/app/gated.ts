@@ -1,3 +1,4 @@
+import type { Clock } from "../lesson/clock";
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 
 export const gated = (transport: ModelTransport, gate: Promise<unknown>): ModelTransport => {
@@ -41,6 +42,30 @@ export const gated = (transport: ModelTransport, gate: Promise<unknown>): ModelT
       return () => {
         live = false;
         cancel();
+      };
+    },
+  };
+};
+
+export const heldClock = (base: Clock, gate: Promise<unknown>): Clock => {
+  let since: number | null = base.now();
+  let lost = 0;
+  const waiting: { ms: number; run: () => void; cancel: (() => void) | null; live: boolean }[] = [];
+  void gate.then(() => {
+    if (since === null) return;
+    lost += base.now() - since;
+    since = null;
+    for (const task of waiting.splice(0)) if (task.live) task.cancel = base.after(task.ms, task.run);
+  });
+  return {
+    now: () => (since === null ? base.now() - lost : since - lost),
+    after: (ms, run) => {
+      if (since === null) return base.after(ms, run);
+      const task = { ms, run, cancel: null as (() => void) | null, live: true };
+      waiting.push(task);
+      return () => {
+        task.live = false;
+        task.cancel?.();
       };
     },
   };

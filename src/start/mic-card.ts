@@ -1,6 +1,6 @@
 import { el } from "../ui/dom";
 import { icon } from "../ui/icons";
-import { askMic, micGranted, type MicResult } from "../tavus/mic";
+import { askMic, promptsDone, type MicResult } from "../tavus/mic";
 import { PRIVACY } from "./screen";
 
 type Face = "ask" | "blocked" | "missing";
@@ -174,7 +174,7 @@ export const takeMic = (options: MicOptions): Promise<Media> => {
     }
     show(found.state);
   };
-  void (options.granted ?? (() => micGranted()))().then((granted) => {
+  void (options.granted ?? (() => promptsDone()))().then((granted) => {
     if (!granted && !layer.isConnected) show("ask");
   });
   void settle(first);

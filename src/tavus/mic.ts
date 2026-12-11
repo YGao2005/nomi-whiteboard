@@ -35,12 +35,16 @@ export const askMic = async (
   }
 };
 
-export const micGranted = async (
+export const promptsDone = async (
   permissions: Pick<Permissions, "query"> | undefined = (navigator as { permissions?: Permissions })
     .permissions,
 ): Promise<boolean> => {
   try {
-    return (await permissions?.query({ name: "microphone" }))?.state === "granted";
+    const [mic, camera] = await Promise.all([
+      permissions?.query({ name: "microphone" }),
+      permissions?.query({ name: "camera" }),
+    ]);
+    return mic?.state === "granted" && camera !== undefined && camera.state !== "prompt";
   } catch {
     return false;
   }

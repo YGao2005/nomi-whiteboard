@@ -23,7 +23,12 @@ declare global {
   }
 }
 
-const rig = async (page: Page, first: Mic, permission: PermissionState = "prompt") => {
+const rig = async (
+  page: Page,
+  first: Mic,
+  permission: PermissionState = "prompt",
+  cameraPermission: PermissionState = permission,
+) => {
   const calls: { path: string; at: number; body: string }[] = [];
   await page.route(`${GW}/**`, async (route) => {
     const request = route.request();
@@ -59,7 +64,7 @@ const rig = async (page: Page, first: Mic, permission: PermissionState = "prompt
     return route.fulfill({ status: 204, headers: cors });
   });
   await page.addInitScript(
-    ([mode, state]) => {
+    ([mode, state, cameraState]) => {
       const mic: Rig = { asked: 0, allow: () => undefined, next: mode as Mic, camera: true, joined: [] };
       window.__mic = mic;
       const track = () => {
@@ -85,7 +90,10 @@ const rig = async (page: Page, first: Mic, permission: PermissionState = "prompt
         },
       });
       Object.defineProperty(navigator, "permissions", {
-        value: { query: () => Promise.resolve({ state }) },
+        value: {
+          query: (asked: { name: string }) =>
+            Promise.resolve({ state: asked.name === "camera" ? cameraState : state }),
+        },
       });
       (window as unknown as { __tavusDaily: unknown }).__tavusDaily = (options: {
         audioSource: unknown;
@@ -106,7 +114,7 @@ const rig = async (page: Page, first: Mic, permission: PermissionState = "prompt
         });
       };
     },
-    [first, permission],
+    [first, permission, cameraPermission],
   );
   return calls;
 };
@@ -217,4 +225,38 @@ test("no camera, or a camera that is not allowed: the lesson goes on with the mi
     .poll(() => page.evaluate(() => window.__mic.joined), { timeout: 30_000 })
     .toEqual([{ audio: "track", video: false }]);
   await expect(page.locator("[data-mic-layer]")).toHaveCount(0);
+});
+
+test("the mic allowed before but the camera not asked yet: the card still shows for the camera prompt", async ({
+  page,
+}) => {
+  await rig(page, "wait", "granted", "prompt");
+  await open(page);
+  await page.getByRole("button", { name: "How does Redis make apps faster?" }).click();
+  await expect(card(page)).toContainText("Click Allow at the top of the window");
+});
+
+test("a long wait at the browser prompt: one tutor call, no failed lane, and the slide after Allow", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const calls = await rig(page, "wait");
+  await open(page);
+  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await expect(card(page)).toBeVisible();
+  await page.waitForTimeout(45_000);
+  const lane = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __app: { controller: { state: { lane: string } } } }).__app.controller.state
+          .lane,
+    );
+  expect(await lane()).not.toMatch(/failed|stuck/);
+  await page.evaluate(() => {
+    window.__mic.allow();
+  });
+  await expect(page.locator(".slot-label")).toHaveCount(1, { timeout: 30_000 });
+  expect(calls.filter((call) => call.path === "/ai/chat" && call.body.includes('"tutor"')).length).toBe(1);
+  expect(await lane()).not.toMatch(/failed|stuck/);
+  await expect(page.locator(".nomi-app-toast")).toBeHidden();
 });
