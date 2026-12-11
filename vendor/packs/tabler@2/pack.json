@@ -34,7 +34,16 @@
   "internet",
   "queue",
   "url",
-  "authentication"
+  "authentication",
+  "tcp",
+  "handshake",
+  "protocol",
+  "packet",
+  "socket",
+  "client",
+  "tls",
+  "websocket",
+  "redis"
  ],
  "prompt": "Tabler icons, small line icons for things and actions. Use one for a role or a part in a diagram. Draw a label beside it.\nIcons, K.icon(g, \"name\", cx, cy, \"s\"|\"m\"|\"l\", color). Use only these checked icons, by exact name. For anything else, draw it yourself.\n  world: looks like a globe with latitude and longitude lines; use for DNS or the internet\n  world-www: looks like a globe with “WWW” across it; use for a website / web address\n  device-mobile: looks like a smartphone; use for a mobile app on a phone (client)\n  device-desktop: looks like a desktop monitor; use for a desktop computer (client)\n  user: looks like one person; use for one user\n  users: looks like several people; use for many users\n  server: looks like two stacked rounded server-like units; use for a server\n  server-2: looks like two stacked units with indicator dots and slots; use for a server rack\n  database: looks like a cylindrical database symbol; use for a database\n  cloud: looks like a cloud outline; use for a CDN or cloud service\n  arrows-split: looks like one line branching into two right-pointing arrows; use for a load balancer splitting traffic\n  arrows-split-2: looks like a line splitting into two right-pointing paths; use for a load balancer splitting traffic\n  cpu: looks like a microchip; use for compute / a worker machine\n  list-details: looks like a two-item checklist; use for a list / a log\n  mail: looks like an envelope; use for email / notifications\n  message: looks like a speech bubble with lines inside; use for a message / chat service\n  lock: looks like a padlock; use for security / authentication\n  key: looks like a key; use for an API key / a secret\n  api: looks like the letters “API”; use for an API\n  cloud-upload: looks like a cloud with an upward arrow; use for uploads to object storage\n  folder: looks like a folder; use for file storage\n  file-text: looks like a text document; use for a document / a file\n  search: looks like a magnifying glass; use for a search service\n  chart-bar: looks like a bar chart; use for analytics / metrics\n  refresh: looks like two circular arrows; use for a retry / a sync job\n  git-branch: looks like connected nodes with a branching arrow; use for a code branch / a fork in a flow\n  box: looks like a cube; use for a package / a container\n  packages: looks like a cluster of cubes; use for containers / microservices\n  network: looks like a globe connected to a line and node; use for a network\n  topology-star-3: looks like a central node connected to several outer nodes; use for a service mesh / network topology\n  http-get: looks like the word “GET”; use for an HTTP GET request\n  settings: looks like a gear; use for configuration\n  bell: looks like a bell; use for notifications / alerts\n  inbox: looks like a box with an envelope-like opening; use for a message queue\n  list-numbers: looks like a numbered list with lines; use for a queue of jobs in order\n  arrows-left-right: looks like two long arrows pointing opposite ways; use for replication between two databases\n  database-import: looks like a database cylinder with an upward arrow; use for loading data into a database",
  "items": [
