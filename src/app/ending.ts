@@ -245,11 +245,11 @@ export const runEnding = async (ports: EndingPorts, capped: boolean): Promise<Ma
           resolve("next");
         },
       );
-      next.hidden = true;
+      const actions = el("div", { class: "end-actions" });
       const done = (ok: boolean, line: string) => {
         marks[index] = ok ? "solid" : "look";
         body.append(feedback(ok, line));
-        next.hidden = false;
+        actions.replaceChildren(next);
         ports.pen(false);
         ports.onStroke(null);
         ports.onTyped(null);
@@ -321,7 +321,7 @@ export const runEnding = async (ports: EndingPorts, capped: boolean): Promise<Ma
           ),
           el("p", { class: "end-question", text: item.q }),
           body,
-          el("div", { class: "end-actions" }, next),
+          actions,
         ),
       );
     });

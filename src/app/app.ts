@@ -379,7 +379,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         topic: input.value.trim() || topic,
         transcript: () =>
           (controller?.state.visibleTranscript ?? []).map((line) => `${line.who}: ${line.text}`),
-        things: () => canvas.things,
+        things: () => canvas.shownThings,
         pen: setPen,
         onStroke: (handler) => {
           strokeTo = handler;

@@ -458,7 +458,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     return report;
   }
 
-  get things(): readonly ReportThing[] {
+  get shownThings(): readonly ReportThing[] {
     return this.report?.things ?? [];
   }
 
