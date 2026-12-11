@@ -48,6 +48,7 @@ test.describe("notices: hints", () => {
     r.cue("nomi_learner_cue", camera("looks away"));
     r.advance(500);
     r.cue("nomi_learner_cue", camera("looks away"));
+    r.lane.penStroke();
     r.cue("nomi_board_cue", board("A red oval was drawn"));
     expect(r.lane.lines(r.now())).toEqual([
       "noticed: board: A red oval was drawn (0 s ago)",
@@ -58,7 +59,7 @@ test.describe("notices: hints", () => {
     expect(r.lane.lines(r.now())).toHaveLength(2);
     r.advance(600);
     r.cue("nomi_learner_cue", camera("raises a hand"));
-    expect(r.lane.lines(r.now())[0]).toBe("noticed: camera: raises a hand (0 s ago)");
+    expect(r.lane.lines(r.now())).toContain("noticed: camera: raises a hand (0 s ago)");
   });
 
   test("the window can be set, and the notice callback runs once per accepted notice", () => {
@@ -80,6 +81,7 @@ test.describe("notices: hints", () => {
     r.advance(11_000);
     r.cue("nomi_voice_cue", "hesitation");
     r.advance(11_000);
+    r.lane.penStroke();
     r.cue("nomi_board_cue", "{broken");
     const lines = r.lane.lines(r.now());
     expect(lines).toContain("noticed: camera: looks away (22 s ago)");
@@ -98,32 +100,35 @@ test.describe("notices: hints", () => {
 
   test("the text is capped at 140 characters", () => {
     const r = lane();
+    r.lane.penStroke();
     r.cue("nomi_board_cue", board("x".repeat(400)));
     const line = r.lane.lines(r.now())[0] ?? "";
     expect(line).toBe(`noticed: board: ${"x".repeat(140)} (0 s ago)`);
   });
 
-  test("lines show at most 3, newest first, and drop anything older than 60 s", () => {
+  test("lines show at most 3, newest first with a marked board notice leading, and drop anything older than 60 s", () => {
     const r = lane();
-    r.cue("nomi_board_cue", board("one"));
+    r.cue("nomi_learner_cue", camera("one"));
     r.advance(1_000);
-    r.cue("nomi_learner_cue", camera("two"));
+    r.cue("nomi_voice_cue", '{"cue":"two"}');
     r.advance(1_000);
-    r.cue("nomi_voice_cue", '{"cue":"three"}');
+    r.lane.penStroke();
+    r.cue("nomi_board_cue", board("three"));
     r.advance(11_000);
-    r.cue("nomi_board_cue", board("four"));
+    r.cue("nomi_learner_cue", camera("four"));
     expect(r.lane.lines(r.now())).toEqual([
-      "noticed: board: four (0 s ago)",
-      "noticed: voice: three (11 s ago)",
-      "noticed: camera: two (12 s ago)",
+      "noticed: board: three (11 s ago)",
+      "noticed: camera: four (0 s ago)",
+      "noticed: voice: two (12 s ago)",
     ]);
-    expect(r.lane.lines(r.now() + 49_500)).toEqual(["noticed: board: four (50 s ago)"]);
+    expect(r.lane.lines(r.now() + 49_500)).toEqual(["noticed: camera: four (50 s ago)"]);
     expect(r.lane.lines(r.now() + 61_000)).toEqual([]);
   });
 
   test("a stopped lane hears nothing", () => {
     const r = lane();
     r.lane.dispose();
+    r.lane.penStroke();
     r.cue("nomi_board_cue", board("late"));
     expect(r.lane.lines(r.now())).toEqual([]);
   });
@@ -171,6 +176,23 @@ test.describe("notices: interrupt policy", () => {
     r.advance(4_000);
     r.cue("nomi_board_cue", board("A red oval was drawn around 'x = 5'"));
     expect(r.log).toEqual(["seen:A red oval was drawn around 'x = 5'"]);
+  });
+
+  test("a board cue with no learner pen stroke in 8 s is dropped: not kept, not announced, no window", () => {
+    const r = lane();
+    const seen: string[] = [];
+    r.lane.onNotice((notice) => seen.push(notice.text));
+    r.cue("nomi_board_cue", board("The tutor drew a gear"));
+    r.advance(1_000);
+    r.lane.penStroke();
+    r.advance(9_000);
+    r.cue("nomi_board_cue", board("late, after the pen window"));
+    expect(seen).toEqual([]);
+    expect(r.lane.lines(r.now())).toEqual([]);
+    r.lane.penStroke();
+    r.cue("nomi_board_cue", board("circle"));
+    expect(seen).toEqual(["circle"]);
+    expect(r.log).toEqual(["seen:circle"]);
   });
 
   test("a marked board notice leads the lines", () => {

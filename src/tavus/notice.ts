@@ -146,10 +146,11 @@ export class NoticeLane {
 
   private accept(name: string, modality: Modality, text: string): void {
     const at = this.now();
+    const penned = modality === "board" && at - this.lastPen <= (this.options.penMs ?? PEN_MS);
+    if (modality === "board" && !penned) return;
     const before = this.lastAccepted.get(name);
     if (before !== undefined && at - before < (this.options.windowMs ?? WINDOW_MS)) return;
     this.lastAccepted.set(name, at);
-    const penned = modality === "board" && at - this.lastPen <= (this.options.penMs ?? PEN_MS);
     const notice: Notice = { tool: name, modality, text, at, priority: penned };
     this.kept.push(notice);
     if (this.kept.length > KEPT) this.kept.shift();
