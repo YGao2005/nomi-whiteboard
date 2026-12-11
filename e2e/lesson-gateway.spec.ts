@@ -340,4 +340,16 @@ test.describe("a turn that looks at the board carries one picture", () => {
       { type: "text", text: "u" },
     ]);
   });
+  test("the drawer chat keeps the picture of the turn", async ({ page }) => {
+    const image = await page.evaluate(async () => {
+      const path = "/src/tavus/talker.ts";
+      const { drawerChat } = (await import(path)) as typeof import("../src/tavus/talker");
+      const core = { role: "tutor", system: "# Drawing\nx\n# Memory of the slides", user: "u" };
+      return [
+        drawerChat({ ...core, image: "data:image/jpeg;base64,/9j/AAAA" }, "b").image,
+        drawerChat(core, "b").image,
+      ];
+    });
+    expect(image).toEqual(["data:image/jpeg;base64,/9j/AAAA", undefined]);
+  });
 });

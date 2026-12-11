@@ -2,6 +2,7 @@ import drawerTemplate from "./drawer.md?raw";
 import { boardText, namesOf } from "./frame";
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 import { MessagesSse } from "../lesson/sse";
+import { userContent } from "../lesson/gateway";
 import type { Chat, ModelCall } from "../lesson/types";
 
 export interface TalkerEvent {
@@ -147,7 +148,7 @@ export const gatewayDraw =
         role: chat.role,
         messages: [
           { role: "system", content: chat.system },
-          { role: "user", content: chat.user },
+          { role: "user", content: userContent(chat) },
         ],
       }),
       signal,
@@ -281,6 +282,7 @@ export const drawerChat = (core: Chat, brief: string): Chat => {
       .replace("{{api}}", api)
       .replace("{{packs}}", packs),
     user: `BRIEF:\n${brief}\n\n${core.user}`,
+    ...(core.image ? { image: core.image } : {}),
   };
 };
 

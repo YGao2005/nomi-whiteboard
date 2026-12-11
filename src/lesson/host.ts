@@ -26,7 +26,7 @@ import type {
 } from "./types";
 
 const REPAIR_WAIT_MS = 12_000;
-const LOOK_WAIT_MS = 2_500;
+const LOOK_WAIT_MS = 3_500;
 
 export interface LessonHostDeps {
   clock: Clock;
