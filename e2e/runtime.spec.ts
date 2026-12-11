@@ -137,7 +137,7 @@ test("the board picture with the learner's ring is at most 1024 px and 200 KB", 
   expect(got.url.startsWith("data:image/jpeg;base64,")).toBe(true);
 });
 
-test("an icon that is not in the packs draws the closest icon or a box with the word, and the report says so", async ({
+test("an icon name that is not in the packs draws the closest icon or a box with the word and the report says so, but a pack tag match raises nothing", async ({
   page,
 }) => {
   await page.goto("/");
@@ -153,14 +153,20 @@ test("an icon that is not in the packs draws the closest icon or a box with the 
       await host.load({ v: 1, packs: ["tabler@2"], seed: 1, parts: ['slide("Icons", 1);', part(name)] });
       return (await host.play(1, { speed: 8 })).report;
     };
-    return { bolt: await run("bolt"), db: await run("db"), exact: await run("database") };
+    return { bolt: await run("bolt"), db: await run("db"), phone: await run("phone"), gear: await run("gear"), typo: await run("databse"), exact: await run("database") };
   });
   const check = (report: Report) => report.checks.find((c) => c.id === "icon-unknown");
   expect(got.bolt.errors).toEqual([]);
   expect(got.bolt.things.map((t) => t.name)).toEqual(["part-1"]);
   expect(check(got.bolt)?.ok).toBe(false);
   expect(check(got.bolt)?.detail).toContain('no icon "bolt" → a plain box with the word');
-  expect(got.db.errors).toEqual([]);
-  expect(check(got.db)?.detail).toContain('no icon "db" → "database"');
+  expect(got.typo.errors).toEqual([]);
+  expect(check(got.typo)?.ok).toBe(false);
+  expect(check(got.typo)?.detail).toContain('no icon "databse" → "database"');
+  for (const report of [got.db, got.phone, got.gear]) {
+    expect(report.errors).toEqual([]);
+    expect(report.things.map((t) => t.name)).toEqual(["part-1"]);
+    expect(check(report)?.ok).toBe(true);
+  }
   expect(check(got.exact)?.ok).toBe(true);
 });

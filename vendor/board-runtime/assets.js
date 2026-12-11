@@ -145,8 +145,12 @@ Board.assets = (() => {
       const value = score(words, item);
       if (value > top) { top = value; best = item; }
     }
-    if (!best || top < words.length * 2 - 0.5) best = words.length ? closestIcon(words) : null;
-    const found = best ? { item: best, from: key } : { miss: { message: `no icon for "${query}"`, near: nearest("icon", words, joined) } };
+    const exactTop = best && top >= words.length * 2 - 0.5;
+    if (!exactTop) best = words.length ? closestIcon(words) : null;
+    const nearName = best && !exactTop && words.some((word) => wordFit(word, best) < 3);
+    const found = !best
+      ? { miss: { message: `no icon for "${query}"`, near: nearest("icon", words, joined) } }
+      : nearName ? { item: best, from: key } : { item: best };
     state.resolved.set(key, found);
     return found;
   };
