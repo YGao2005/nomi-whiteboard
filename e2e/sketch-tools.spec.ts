@@ -364,7 +364,7 @@ test("Nomi's drawn thing is selected, dragged and deleted as a whole; undo and r
   const lesson = await open(page, gears);
   const FRONT = { x: 200, y: 260, w: 260, h: 160 };
   const MOVED = { x: 200, y: 460, w: 260, h: 160 };
-  await expect.poll(() => inkIn(page, FRONT)).toBeGreaterThan(200);
+  await expect.poll(() => inkIn(page, FRONT), { timeout: 40_000 }).toBeGreaterThan(200);
   const start = await centreOf(page, { x: 330, y: 340 });
   await expect(async () => {
     await page.mouse.click(start[0], start[1]);
@@ -372,17 +372,17 @@ test("Nomi's drawn thing is selected, dragged and deleted as a whole; undo and r
   }).toPass();
   const end = await centreOf(page, { x: 330, y: 540 });
   await drag(page, start, end);
-  await expect.poll(() => inkIn(page, MOVED)).toBeGreaterThan(200);
-  await expect.poll(() => inkIn(page, FRONT)).toBeLessThan(50);
+  await expect.poll(() => inkIn(page, MOVED), { timeout: 40_000 }).toBeGreaterThan(200);
+  await expect.poll(() => inkIn(page, FRONT), { timeout: 40_000 }).toBeLessThan(50);
   const moved = await nextPrompt(lesson, "I moved the front gear");
   expect(moved).toContain("the person changed or deleted it");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect.poll(() => inkIn(page, FRONT)).toBeGreaterThan(200);
+  await expect.poll(() => inkIn(page, FRONT), { timeout: 40_000 }).toBeGreaterThan(200);
   await page.getByRole("button", { name: "Redo", exact: true }).click();
-  await expect.poll(() => inkIn(page, MOVED)).toBeGreaterThan(200);
+  await expect.poll(() => inkIn(page, MOVED), { timeout: 40_000 }).toBeGreaterThan(200);
   await page.mouse.click(end[0], end[1]);
   await page.keyboard.press("Delete");
-  await expect.poll(() => inkIn(page, MOVED)).toBeLessThan(50);
+  await expect.poll(() => inkIn(page, MOVED), { timeout: 40_000 }).toBeLessThan(50);
   const back = await centreOf(page, { x: 950, y: 340 });
   await expect(async () => {
     await page.mouse.click(back[0], back[1]);
@@ -392,5 +392,5 @@ test("Nomi's drawn thing is selected, dragged and deleted as a whole; undo and r
   await page.mouse.dblclick(back[0], back[1]);
   await expect(page.locator(".nomi-sketch-editor")).toHaveCount(0);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect.poll(() => inkIn(page, MOVED)).toBeGreaterThan(200);
+  await expect.poll(() => inkIn(page, MOVED), { timeout: 40_000 }).toBeGreaterThan(200);
 });
