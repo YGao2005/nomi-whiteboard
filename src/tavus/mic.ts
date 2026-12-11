@@ -34,4 +34,6 @@ export const probeMic = async (
 export const NO_MIC_TEXT = "Nomi cannot hear you. Type your answer in the box.";
 export const MIC_FIRST_TEXT =
   "Your browser will ask to use your microphone. Press Allow to talk with Nomi. You can also type.";
-export const GETTING_READY_TEXT = "Getting your tutor ready. This takes about 10 seconds.";
+export const CONNECTING_TEXT = "Connecting...";
+export const JOINING_TEXT = "Your tutor is joining...";
+export const ALMOST_READY_TEXT = "Almost ready...";
