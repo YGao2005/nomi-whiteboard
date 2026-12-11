@@ -52,6 +52,7 @@ export const rig = async (
   first: Mic,
   permission: PermissionState = "prompt",
   cameraPermission: PermissionState = permission,
+  reply: (role: string, system: string, user: string) => string = () => TURN,
 ) => {
   const calls: { path: string; at: number; body: string }[] = [];
   await page.route(`${GW}/**`, async (route) => {
@@ -79,12 +80,19 @@ export const rig = async (
           channel: "ch1",
         }),
       });
-    if (path === "/ai/chat")
+    if (path === "/ai/chat") {
+      const sent = JSON.parse(request.postData() ?? "{}") as {
+        role?: string;
+        messages?: { content: string }[];
+      };
       return route.fulfill({
         status: 200,
         headers: { ...cors, "content-type": "text/event-stream" },
-        body: frame(TURN),
+        body: frame(
+          reply(sent.role ?? "", sent.messages?.[0]?.content ?? "", sent.messages?.[1]?.content ?? ""),
+        ),
       });
+    }
     return route.fulfill({ status: 204, headers: cors });
   });
   await page.addInitScript(

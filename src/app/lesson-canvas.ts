@@ -1,7 +1,7 @@
 import type { Camera, Viewport } from "../canvas/viewport";
 import { BOARD_SIZE, SLOT_W } from "../canvas/slots";
 import type { BoardHost, Played } from "../host/board-host";
-import type { Report, Slide, Stroke } from "../host/messages";
+import type { Report, ReportThing, Slide, Stroke } from "../host/messages";
 import type { Cue, LessonBoard, SlideStage } from "../lesson/controller/ports";
 import type { Area, Move } from "../lesson/types";
 
@@ -51,6 +51,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   private lastStep = -1;
   private holding = false;
   private title: HTMLElement | null = null;
+  private report: Report | null = null;
   private ink: {
     svg: SVGSVGElement;
     line: SVGPolylineElement;
@@ -411,7 +412,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.holding = this.shown === id;
     this.shown = id;
     for (const other of this.slots.values()) other.frame.dataset["current"] = String(other.id === id);
-    return this.host.load(slide, options.motion === undefined ? {} : { motion: options.motion });
+    this.report = await this.host.load(slide, options.motion === undefined ? {} : { motion: options.motion });
+    return this.report;
   }
 
   private cover(): void {
@@ -442,6 +444,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       });
     };
     const played = await this.host.play(step, { ...options, onPlaced: placed });
+    this.report = played.report;
     this.reveal();
     this.lastStep = step;
     return played;
@@ -449,9 +452,40 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   async show(step: number): Promise<Report> {
     const report = await this.host.show(step);
+    this.report = report;
     this.lastStep = step;
     this.reveal();
     return report;
+  }
+
+  get shownThings(): readonly ReportThing[] {
+    return this.report?.things ?? [];
+  }
+
+  async picture(): Promise<Blob | null> {
+    await this.keepPicture();
+    const kept = [...this.slots.values()]
+      .sort((a, b) => a.index - b.index)
+      .flatMap((slot) => (slot.picture ? [{ slot, picture: slot.picture }] : []));
+    if (kept.length === 0) return null;
+    const pad = 48;
+    const canvas = document.createElement("canvas");
+    canvas.width = pad * 2 + kept.length * BOARD_SIZE.w + (kept.length - 1) * (SLOT_W - BOARD_SIZE.w);
+    canvas.height = pad * 2 + LABEL_H + BOARD_SIZE.h;
+    const g = canvas.getContext("2d");
+    if (!g) return null;
+    g.fillStyle = "#ffffff";
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.font = "500 24px Inter, sans-serif";
+    for (const [k, { slot, picture }] of kept.entries()) {
+      const x = pad + k * SLOT_W;
+      g.fillStyle = "#65645e";
+      g.fillText(slot.label.textContent, x, pad + 28);
+      g.drawImage(picture, x, pad + LABEL_H, BOARD_SIZE.w, BOARD_SIZE.h);
+    }
+    return new Promise((resolve) => {
+      canvas.toBlob(resolve, "image/png");
+    });
   }
 
   zoomBy(move: ZoomMove): void {
