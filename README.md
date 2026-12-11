@@ -51,9 +51,11 @@ flowchart LR
 
 Each invite has a voice, named by the gateway in `/status`. `tavus` is the video tutor above. `deepgram` needs no Tavus: the browser streams the microphone to the gateway, which relays it to Deepgram, and each tutor line comes back from the gateway as Aura speech. `browser` is the last resort: the browser's own speech and recognition. A lesson starts on `deepgram` when Tavus is off or out of minutes, and it falls back to `browser` if the gateway's speech routes fail. `?voice=` overrides the choice for a test.
 
-- **Ticket, not key.** The gateway holds the Deepgram key. The page asks `POST /speech/ticket` with the invite code and gets a ticket that works once for about 30 seconds. The listen socket (`/speech/listen?ticket=`) uses it, and the gateway checks the ticket and the page's origin. Tutor lines are `POST /speech/speak` with the invite code.
+- **Ticket, not key.** The gateway holds the Deepgram key. The page asks `POST /speech/ticket` with the invite code and gets a ticket that works once for about 30 seconds. The listen socket (`/speech/listen`) carries it in the WebSocket subprotocol (`nomi.ticket`, then the ticket), never in the address, and the gateway checks the ticket and the page's origin. Tutor lines are `POST /speech/speak` with the invite code.
 - **The gateway meters it.** Listening and speaking are charged to the invite's daily budget, like the tutor's own calls. A spent day ends the lesson with the same card.
-- **Interruptions.** The microphone is opened with echo cancellation and stays open while Nomi speaks. Three real words within four seconds stop Nomi and become your turn. Nomi's own words and fillers (um, mm) never count. If the browser gives no echo cancellation, only silence goes to Deepgram while Nomi speaks and just after. Typing and drawing work as they do with the other voices.
+- **Silence is not sent.** A level gate sends only voiced audio, with a 300 ms pre-roll and an 800 ms hangover. While nobody speaks the socket gets a KeepAlive message every 4 seconds and no audio, so an open mic is not billed.
+- **Interruptions.** The microphone is closed to Deepgram while Nomi speaks (and for 600 ms after), as in the Mac app by default. It stays open during Nomi's turn when the person asks for it with `?talkover=1`, or when the default output looks like headphones (the output label, or the microphone label when the browser lists no outputs). `?talkover=0` keeps it closed with headphones too. The browser's own echo cancellation report is not trusted. With the mic open, three real words within four seconds stop Nomi and become your turn. Nomi's own words and fillers (um, mm) never count. Typing and drawing work as they do with the other voices.
+- **No wait between lines.** While one line plays, the next line is fetched as Aura speech and held. A cut drops it.
 
 ### Design decisions
 
@@ -86,7 +88,7 @@ pnpm dev
 | `/ui.html`                                     | nothing   | The component gallery.                                         |
 | `/`                                            | nothing   | An older replay page (`replay.html` on the hosted site).       |
 
-Replay names: `caching-draw` (drawn slides), `caching` (a core test deck), `choices` (answer chips). Useful query options: `autostart=1`, `topic=`, `voice=tavus|deepgram|browser|none`, `video=0`, `cap=<seconds>`, `gw=<gateway url>`.
+Replay names: `caching-draw` (drawn slides), `caching` (a core test deck), `choices` (answer chips). Useful query options: `autostart=1`, `topic=`, `voice=tavus|deepgram|browser|none`, `talkover=1|0`, `video=0`, `cap=<seconds>`, `gw=<gateway url>`.
 
 ## Tests
 

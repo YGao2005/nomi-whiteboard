@@ -23,11 +23,9 @@ export interface AuraTiming {
 interface Warm {
   text: string;
   abort: AbortController;
-  asked: number;
   chunks: Uint8Array[];
   complete: boolean;
   failed: boolean;
-  headersMs: number;
   wake: (() => void) | null;
 }
 
@@ -176,11 +174,9 @@ export class AuraSpeaker {
     const warm: Warm = {
       text,
       abort: new AbortController(),
-      asked: this.now(),
       chunks: [],
       complete: false,
       failed: false,
-      headersMs: 0,
       wake: null,
     };
     this.warm = warm;
@@ -195,7 +191,6 @@ export class AuraSpeaker {
         this.options.voice ?? AURA_VOICE,
         warm.abort.signal,
       );
-      warm.headersMs = this.now() - warm.asked;
       if (!response.ok || !response.body)
         throw new SpeechError("the speech reply could not be fetched ahead");
       const reader = response.body.getReader();
@@ -241,7 +236,7 @@ export class AuraSpeaker {
         line.abort.signal.addEventListener("abort", () => {
           warm.abort.abort();
         });
-        await this.play(line, this.sourceOf(warm), asked, warm.headersMs, true);
+        await this.play(line, this.sourceOf(warm), asked, 0, true);
         return;
       }
       const response = await this.options.link.speak(
