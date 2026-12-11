@@ -280,18 +280,26 @@ const centreX = (box: { x: number; width: number }) => box.x + box.width / 2;
 const attached = async (page: Page, tip: string, anchor: string, side: "above" | "below") => {
   const bubble = page.locator(`.nomi-coach-tip[data-tip="${tip}"]`);
   await expect(bubble).toHaveAttribute("data-side", side);
-  const box = await bubble.boundingBox();
-  const near = await page.locator(anchor).boundingBox();
-  const caret = await bubble.locator(".nomi-coach-tip-caret").boundingBox();
   const view = page.viewportSize();
-  if (!box || !near || !caret || !view) throw new Error("the tip or its anchor has no box");
-  const gap = side === "above" ? near.y - (box.y + box.height) : box.y - (near.y + near.height);
-  expect(gap).toBeGreaterThanOrEqual(0);
-  expect(gap).toBeLessThanOrEqual(6);
-  expect(Math.abs(centreX(caret) - centreX(near))).toBeLessThanOrEqual(2);
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
-  return { box, near };
+  if (!view) throw new Error("the page has no viewport");
+  const measure = async () => {
+    const box = await bubble.boundingBox();
+    const near = await page.locator(anchor).boundingBox();
+    const caret = await bubble.locator(".nomi-coach-tip-caret").boundingBox();
+    if (!box || !near || !caret) throw new Error("the tip or its anchor has no box");
+    const gap = side === "above" ? near.y - (box.y + box.height) : box.y - (near.y + near.height);
+    return { box, near, gap, off: Math.abs(centreX(caret) - centreX(near)) };
+  };
+  await expect
+    .poll(async () => {
+      const { gap, off } = await measure();
+      return gap >= 0 && gap <= 6 && off <= 2;
+    })
+    .toBe(true);
+  const placed = await measure();
+  expect(placed.box.x).toBeGreaterThanOrEqual(0);
+  expect(placed.box.x + placed.box.width).toBeLessThanOrEqual(view.width);
+  return placed;
 };
 
 for (const width of [900, 1280]) {
