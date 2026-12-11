@@ -59,7 +59,14 @@ const TURN = [
 
 type Calls = { path: string; body: string }[];
 
-const prepare = async (page: Page, query = "", beat = 204, realtime = false, drawMs = 0): Promise<Calls> => {
+const prepare = async (
+  page: Page,
+  query = "",
+  beat = 204,
+  realtime = false,
+  drawMs = 0,
+  drawer = DRAWER,
+): Promise<Calls> => {
   const calls: Calls = [];
   await page.route(`${GATEWAY}/**`, async (route) => {
     const request = route.request();
@@ -86,7 +93,7 @@ const prepare = async (page: Page, query = "", beat = 204, realtime = false, dra
       if (role === "drawer" && drawMs > 0) await new Promise((resolve) => setTimeout(resolve, drawMs));
       const body =
         role === "drawer"
-          ? frame(DRAWER)
+          ? frame(drawer)
           : frame('say: Voice only now.\n<done grade="null" finished="false"/>\n');
       return route.fulfill({ status: 200, headers: { ...cors, "content-type": "text/event-stream" }, body });
     }
@@ -519,4 +526,44 @@ test("route A walk: the talker walks the ready things, and each part's pen start
   expect(pens.length).toBe(2);
   expect(pens[0]).toBeLessThan(500);
   expect(Math.abs((pens[1] ?? 0) - (11 * 400 - 1000))).toBeLessThan(700);
+});
+
+const MEASURED = [
+  "```js",
+  "const A = { x: 300, y: 260, w: 260, h: 260 };",
+  'slide("Two gears", 3);',
+  'thing("big", 3, (g, t) => { const words = ["big", "gear"].join(" "); g.strokeStyle = "#2f6fdf"; g.lineWidth = 4; g.beginPath(); g.arc(A.x + 130, A.y + 130, 120 * K.seg(t, 0, 1) + 1, 0, 7); g.stroke(); K.tag(g, words, [A.x + 130, A.y + 130]); });',
+  "```",
+  "```js",
+  'thing("small", 2, (g, t) => { g.strokeStyle = "#e07a1f"; g.lineWidth = 4; g.beginPath(); g.arc(760, 390, 50 * K.seg(t, 0, 1) + 1, 0, 7); g.stroke(); K.tag(g, "small gear", [760, 390]); });',
+  "```",
+  "```js",
+  'thing("chain", 2, (g, t) => { g.moveTo(links.x, 0); K.tag(g, "chain", [560, 520]); });',
+  "```",
+  "",
+].join("\n");
+
+test("route A pre-run: the [board] message holds the tags the hidden board measured, and a part that fails is not ready", async ({
+  page,
+}) => {
+  await prepare(page, "", 204, false, 0, MEASURED);
+  await live(page);
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  const brief = BRIEF.replace(
+    "end: both gears drawn.",
+    "- chain | chain | links the gears\nend: both gears drawn.",
+  );
+  for (const seg of [TURN[0], { kind: "brief", text: brief }, TURN[2], { kind: "walk", text: "<walk/>" }])
+    await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect
+    .poll(async () => (await sent(page, "conversation.respond")).map((p) => String(p["text"])).at(-1) ?? "")
+    .toContain("[board] Ready to draw, in order:");
+  const board = (await sent(page, "conversation.respond")).map((p) => String(p["text"])).at(-1) ?? "";
+  expect(board).toContain('- big | tags: "big gear"');
+  expect(board).toContain('- small | tags: "small gear"');
+  expect(board).not.toContain("- chain |");
+  expect(board).toContain("Not drawn: chain");
+  const marks = await page.evaluate(() => (window.__app.marks() as { name: string }[]).map((m) => m.name));
+  expect(marks).toContain("prerun:ready");
 });

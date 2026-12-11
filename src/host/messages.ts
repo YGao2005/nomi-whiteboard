@@ -51,6 +51,7 @@ export interface ReportThing {
   kind: "ink" | "icon" | "image" | "3d";
   step: number;
   box: Box;
+  labels?: { text: string }[];
   turnable?: boolean;
 }
 

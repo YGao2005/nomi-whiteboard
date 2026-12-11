@@ -9,6 +9,8 @@ const packFiles = import.meta.glob<string>("../../vendor/packs/*/pack.json", {
 
 const idOf = (path: string): string => /\/packs\/([^/]+)\/pack\.json$/.exec(path)?.[1] ?? path;
 
+export const PACK_IDS = Object.keys(packFiles).map(idOf);
+
 export const loadPromptAssets = async (): Promise<PromptAssets> => {
   const packs = await Promise.all(
     Object.entries(packFiles).map(async ([path, load]) => {

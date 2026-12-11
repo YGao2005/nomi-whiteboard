@@ -38,6 +38,7 @@ export class BoardHost {
   private page: BoardPage | null = null;
   private lastId = 0;
   private slideId: number | null = null;
+  private loaded: Slide | null = null;
   private readonly waiters = new Map<number, Waiter>();
 
   constructor(private readonly backing = 2) {
@@ -52,6 +53,10 @@ export class BoardHost {
       display: "block",
       background: "#fbfbf8",
     });
+  }
+
+  get slide(): Slide | null {
+    return this.loaded;
   }
 
   async ready(): Promise<void> {
@@ -73,6 +78,7 @@ export class BoardHost {
   async load(slide: Slide, options: { motion?: boolean } = {}): Promise<Report> {
     const id = this.nextId();
     this.slideId = id;
+    this.loaded = slide;
     const answer = await this.send(
       {
         cmd: "load",
@@ -89,8 +95,9 @@ export class BoardHost {
   }
 
   add(parts: string[]): void {
-    if (this.slideId === null) throw new Error("no slide is loaded");
+    if (this.slideId === null || !this.loaded) throw new Error("no slide is loaded");
     this.post({ cmd: "add", id: this.slideId, parts });
+    this.loaded = { ...this.loaded, parts: [...this.loaded.parts, ...parts] };
   }
 
   addInk(strokes: Stroke[]): void {

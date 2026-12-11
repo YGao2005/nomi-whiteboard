@@ -1,4 +1,5 @@
 import drawerTemplate from "./drawer.md?raw";
+import type { Box } from "../host/messages";
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 import { MessagesSse } from "../lesson/sse";
 import type { Chat, ModelCall } from "../lesson/types";
@@ -41,6 +42,8 @@ export interface TalkerOptions {
   drawerMs?: number;
   windowMs?: number;
   after?: (fn: () => void, ms: number) => () => void;
+  ready?: (blocks: string[]) => Promise<Ready[]>;
+  readyMs?: number;
 }
 
 interface Turn {
@@ -51,6 +54,9 @@ interface Turn {
   ended: boolean;
   brief: string | null;
   blocks: string[];
+  measured: { count: number; things: Ready[] } | null;
+  measuring: Promise<void>;
+  facts: Ready[] | null;
   drawn: boolean;
   drawer: AbortController | null;
   briefAt: number;
@@ -86,12 +92,14 @@ export interface Ready {
   name: string;
   tags: string[];
   block: number;
+  box?: Box;
 }
 
 const EVENTS = ["turn", "seg", "end", "cut"] as const;
 const CONTEXT_MOST = 3500;
 const WINDOW_MS = 17_000;
 const ANCHOR_MS = 5_000;
+const READY_MS = 1_500;
 const LEAD_MS = 1_000;
 const THING = /thing\(\s*"([^"]+)"/g;
 const TAG = /K\.tag\(\s*\w+\s*,\s*"([^"]+)"/g;
@@ -447,6 +455,9 @@ export class TalkerTransport implements ModelTransport {
         ended: false,
         brief: null,
         blocks: [],
+        measured: null,
+        measuring: Promise.resolve(),
+        facts: null,
         drawn: true,
         drawer: null,
         briefAt: -1,
@@ -507,6 +518,7 @@ export class TalkerTransport implements ModelTransport {
         if (blocks.length > turn.blocks.length) {
           if (turn.blocks.length === 0) this.note("drawer:first-block");
           turn.blocks = blocks;
+          this.measure(turn);
           this.pump();
         }
       })
@@ -521,9 +533,36 @@ export class TalkerTransport implements ModelTransport {
       });
   }
 
+  private measure(turn: Turn): void {
+    const ready = this.options.ready;
+    if (!ready) return;
+    const blocks = [...turn.blocks];
+    turn.measuring = turn.measuring.then(async () => {
+      if (blocks.length < turn.blocks.length) return;
+      try {
+        turn.measured = { count: blocks.length, things: await ready(blocks) };
+        this.note("prerun:ready", turn.measured.things.map((t) => t.name).join(","));
+      } catch (error) {
+        this.note("prerun:failed", error instanceof Error ? error.message : String(error));
+      }
+    });
+  }
+
   private sendBoard(turn: Turn): void {
     turn.walkSent = true;
-    const text = boardMessage(readyOf(turn.blocks), turn.brief ?? "");
+    let waited = false;
+    const go = () => {
+      if (waited) return;
+      waited = true;
+      const measured = turn.measured?.count === turn.blocks.length ? turn.measured.things : null;
+      turn.facts = measured ?? readyOf(turn.blocks);
+      this.board(turn, boardMessage(turn.facts, turn.brief ?? ""));
+    };
+    void turn.measuring.then(go);
+    this.after(go, this.options.readyMs ?? READY_MS);
+  }
+
+  private board(turn: Turn, text: string): void {
     const anchor = () => {
       if (turn.anchor !== null) return;
       turn.anchor = this.now();
@@ -542,7 +581,7 @@ export class TalkerTransport implements ModelTransport {
 
   private plan(turn: Turn): Plan {
     const anchor = turn.anchor ?? this.now();
-    const ready = readyOf(turn.blocks);
+    const ready = turn.facts ?? readyOf(turn.blocks);
     const msPerWord = 1000 / (this.options.wordsPerSecond ?? 2.5);
     const starts = new Map<number, number>();
     const blockDue = new Map<number, number>();

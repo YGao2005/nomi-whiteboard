@@ -24,6 +24,7 @@ import { describeStartError } from "../tavus/errors";
 import { createFace } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
+import { PreRun } from "../tavus/prerun";
 import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import {
@@ -139,6 +140,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let tavusSpeaker: TavusSpeaker | null = null;
   let ears: BrowserEars | undefined;
   let talker: TalkerTransport | null = null;
+  const prerun = new PreRun(() => host.slide);
   let mic: MicState = "ok";
   let watch: CallWatch | null = null;
   let menu: LessonMenu | null = null;
@@ -333,6 +335,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     face.clear();
     relay?.dispose();
     talker?.dispose();
+    prerun.dispose();
     watch?.stop();
     menu?.destroy();
     ears?.stop();
@@ -549,6 +552,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
           ? realtimeFeed(live.realtime, channel)
           : sseFeed(gateway, channel),
       draw: gatewayDraw(gateway, code),
+      ready: (blocks) => prerun.ready(blocks),
       topic: input.value.trim() || topic,
       live: () => live.phase === "live",
       onFaceStart: (fn) => {
