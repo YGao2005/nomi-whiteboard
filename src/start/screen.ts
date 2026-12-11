@@ -18,11 +18,14 @@ export interface StartOptions {
 export const PRIVACY =
   "Your voice and camera go to our video partner, Tavus. Please don't share private details.";
 
-type Way = { mode: "invite"; code: string } | { mode: "keys"; keys: Keys };
+type Way = { mode: "invite"; code: string; face?: boolean } | { mode: "keys"; keys: Keys };
 
 type LinkCase = "bad" | "missing" | "usedup" | "off" | "trouble";
 
-const LINK_COPY: Record<Exclude<LinkCase, "trouble">, { title: string; text: string; paste: boolean }> = {
+const LINK_COPY = (): Record<
+  Exclude<LinkCase, "trouble">,
+  { title: string; text: string; paste: boolean }
+> => ({
   bad: {
     title: "This link didn't work",
     text: "It may be cut off, or the invite has ended. Paste the whole link again, or ask the person who sent it for a new one.",
@@ -43,7 +46,7 @@ const LINK_COPY: Record<Exclude<LinkCase, "trouble">, { title: string; text: str
     text: "Nothing is wrong with your link. Try it again later.",
     paste: false,
   },
-};
+});
 
 const caseOf = (found: Explained): LinkCase =>
   found.kind === "invite"
@@ -147,7 +150,7 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
       for (const control of page.querySelectorAll("button, textarea")) control.setAttribute("disabled", "");
       options.onReady(
         way.mode === "invite"
-          ? { mode: "invite", code: way.code, topic: text }
+          ? { mode: "invite", code: way.code, topic: text, ...(way.face === false ? { face: false } : {}) }
           : { mode: "keys", keys: way.keys, topic: text },
       );
     };
@@ -216,7 +219,7 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
   const tryInvite = async (code: string, onFail: (found: Explained) => void) => {
     try {
       const status = await checkInvite(code, options.probes);
-      entry({ mode: "invite", code }, status.lessonsLeft);
+      entry({ mode: "invite", code, face: status.face }, status.lessonsLeft);
     } catch (error) {
       onFail(explainError(error, "gateway"));
     }
@@ -227,7 +230,7 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
     const copy =
       kind === "trouble"
         ? { title: found?.title ?? "Nomi cannot connect right now.", text: found?.fix ?? "", paste: false }
-        : LINK_COPY[kind];
+        : LINK_COPY()[kind];
     const problem = el("p", { class: "start-problem", attrs: { role: "alert" } });
     problem.hidden = true;
     let action: HTMLElement;

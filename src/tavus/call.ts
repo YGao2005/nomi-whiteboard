@@ -28,6 +28,7 @@ type Listener = (event: TavusEvent) => void;
 export class TavusCall {
   phase: CallPhase = "idle";
   conversationId: string | null = null;
+  capSeconds: number | null = null;
   channel: string | null = null;
   realtime: { url: string; key: string } | null = null;
   createdAt: number | null = null;
@@ -89,6 +90,7 @@ export class TavusCall {
       this.mark("created");
       this.createdAt = (this.options.now ?? (() => performance.now()))();
       const cap = Math.min(started.maxSeconds, this.options.capSeconds ?? started.maxSeconds);
+      this.capSeconds = cap;
       const set = this.options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
       this.capTimer = set(() => {
         void this.end("cap");

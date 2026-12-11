@@ -26,7 +26,7 @@ import type { PictureSource } from "../pictures/source";
 import { WebPictures } from "../pictures/web-pictures";
 import { BrowserSpeaker } from "../tavus/browser-speaker";
 import { BoardShare, boardCanvas } from "../tavus/board-share";
-import { TavusCall } from "../tavus/call";
+import { TavusCall, type EndReason } from "../tavus/call";
 import { realDaily, type DailyFactory } from "../tavus/daily";
 import { watchEmotion } from "../tavus/emotion";
 import { describeStartError } from "../tavus/errors";
@@ -97,6 +97,7 @@ export interface LessonAppOptions {
   };
   onNote?: (name: string, detail?: string) => void;
   onboarding?: { kind: SessionKind };
+  notice?: string;
 }
 
 export interface LessonApp {
@@ -480,7 +481,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     return true;
   };
 
-  const ending = (capped: boolean) => {
+  const ending = () => {
     binding?.destroy();
     face.element.remove();
     shell.setDock({
@@ -517,19 +518,19 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         },
         note: mark,
       },
-      capped,
+      false,
     ).then(() => {
       root.dataset["app"] = "ended";
     });
   };
 
-  const finish = async (outcome: LessonOutcome | null, capped = false) => {
+  const finish = async (outcome: LessonOutcome | null) => {
     if (ended) return;
     ended = true;
     clearTimeout(minuteTimer);
     minuteTimer = undefined;
     for (const pill of shell.slots.top.querySelectorAll("[data-minute]")) pill.remove();
-    mark("lesson-ended", outcome?.how ?? (capped ? "cap" : ""));
+    mark("lesson-ended", outcome?.how ?? "");
     root.dataset["app"] = "ended";
     await call?.end("leave");
     face.clear();
@@ -546,7 +547,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     progress.stop();
     shell.boardMenu?.setUndoTurn(null);
     if (tour && (controller?.state.frames.length ?? 0) > 0) {
-      ending(capped);
+      ending();
       return;
     }
     card.querySelector("h1")?.replaceChildren("Lesson ended");
@@ -566,9 +567,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     cover.hidden = false;
   };
 
-  const endLesson = (capped = false): Promise<void> => {
+  const endLesson = (): Promise<void> => {
     controller?.stop();
-    return finish(null, capped);
+    return finish(null);
   };
 
   const warnLastMinute = (capSeconds: number) => {
@@ -582,7 +583,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
             "span",
             { class: "nomi-pill end-minute", attrs: { role: "status", "data-minute": "" } },
             icon("clock", { size: "s" }),
-            "1 minute left",
+            "1 minute of video left",
           ),
         );
       },
@@ -590,12 +591,60 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     );
   };
 
+  const useBrowserEars = (): void => {
+    if (ears || mic !== "ok" || !hasBrowserEars()) return;
+    ears = new BrowserEars();
+    controller?.useEars(ears);
+  };
+
+  const bindDock = (wired: LessonController, hears: boolean): void => {
+    binding?.destroy();
+    binding = bindLessonUi({
+      controller: wired as unknown as LessonControllerLike,
+      hears,
+      setDock: (state) => {
+        shell.setDock(withoutUpgrade(state, stopped?.limit ? stopped.resetAt : undefined));
+        face.look(
+          state.status === "talking" ? "speaking" : state.status === "listening" ? "listening" : "idle",
+        );
+      },
+      speaking: () =>
+        tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),
+      karaoke: options.voice !== "tavus" || talker !== null,
+      listening: () => mic === "ok" && call?.phase === "live" && tavusSpeaker?.speaking !== true,
+      onMute: () => undefined,
+      onFocusBoard: () => {
+        viewport.element.focus();
+      },
+    });
+  };
+
+  const voiceOnly = (switcher: FallbackSpeaker, text: string): void => {
+    switcher.fallBack();
+    face.element.remove();
+    clearTimeout(minuteTimer);
+    minuteTimer = undefined;
+    for (const pill of shell.slots.top.querySelectorAll("[data-minute]")) pill.remove();
+    useBrowserEars();
+    if (controller) {
+      bindDock(controller, mic === "ok" && ears !== undefined);
+      controller.alwaysListen(false);
+      controller.alwaysListen(mic === "ok" && ears !== undefined);
+    }
+    tell(text);
+  };
+
+  const faceOverText = (reason: EndReason): string =>
+    reason === "cap"
+      ? "The video time is up. The lesson goes on with voice only."
+      : "The video call ended. The lesson goes on with voice only.";
+
   const speakerFor = async (chosen: () => void): Promise<void> => {
     if (options.voice === "none") return;
     const browser = new BrowserSpeaker();
     speaker = browser;
     if (options.voice === "browser") {
-      if (hasBrowserEars()) ears = new BrowserEars();
+      useBrowserEars();
       return;
     }
     const tavus = options.tavus ?? {};
@@ -637,18 +686,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onEnd: (reason) => {
         mark("call-ended", reason);
-        if (reason === "cap" && tour && !ended) {
-          void endLesson(true);
-          return;
-        }
         stopFaceTools();
         faceGone();
-        if (reason !== "leave" && !ended) {
-          fallback?.fallBack();
-          controller?.alwaysListen(false);
-          face.element.remove();
-          tell("The video call ended. The lesson goes on with voice only.");
-        }
+        if (reason !== "leave" && !ended && fallback) voiceOnly(fallback, faceOverText(reason));
       },
     });
     tavusSpeaker = new TavusSpeaker(call, {
@@ -665,17 +705,15 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     try {
       await call.start();
       startFaceTools(call, await video);
-      warnLastMinute(tavus.capSeconds ?? 140);
+      warnLastMinute(call.capSeconds ?? tavus.capSeconds ?? 140);
       await faceReady(call);
     } catch (error) {
       const described = describeStartError(error);
       mark("call-failed", described.code);
-      tell(`${described.message} The lesson goes on with voice only.`);
       progress.fail("connect", `${described.message} The lesson goes on with voice only.`);
-      switcher.fallBack();
-      face.element.remove();
       call = null;
       tavusSpeaker = null;
+      voiceOnly(switcher, `${described.message} The lesson goes on with voice only.`);
       return;
     }
     call.subscribe((event) => {
@@ -876,33 +914,28 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onEnd: (reason) => {
         mark("call-ended", reason);
-        if (reason === "cap" && tour && !ended) {
-          void endLesson(true);
-          return;
-        }
         stopFaceTools();
         stopFace.hidden = true;
         voice.dispose();
         face.clear();
-        face.element.remove();
-        switcher.fallBack();
         faceGone();
-        if (!ended) tell("The face call ended. The lesson goes on with voice only.");
+        if (ended) {
+          switcher.fallBack();
+          face.element.remove();
+        } else voiceOnly(switcher, faceOverText(reason));
       },
     });
     shell.slots.top.append(stopFace, faceSeconds);
     try {
       await call.start();
-      warnLastMinute(tavus.capSeconds ?? 120);
+      warnLastMinute(call.capSeconds ?? tavus.capSeconds ?? 120);
     } catch (error) {
       const described = describeStartError(error);
       mark("call-failed", described.code);
-      tell(`${described.message} The lesson goes on with voice only.`);
       progress.fail("connect", `${described.message} The lesson goes on with voice only.`);
-      switcher.fallBack();
-      face.element.remove();
       stopFace.hidden = true;
       call = null;
+      voiceOnly(switcher, `${described.message} The lesson goes on with voice only.`);
       return;
     }
     const live = call;
@@ -1077,6 +1110,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     root.dataset["app"] = "starting";
     cover.hidden = true;
     progress.begin("board");
+    if (options.notice) tell(options.notice);
     try {
       mark("click:start");
       let chosen: () => void = () => undefined;
@@ -1175,24 +1209,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         },
       });
       controller = wired;
-      binding = bindLessonUi({
-        controller: wired as unknown as LessonControllerLike,
-        hears: mic === "ok" && !(options.voice === "tavus" && call === null),
-        setDock: (state) => {
-          shell.setDock(withoutUpgrade(state, stopped?.limit ? stopped.resetAt : undefined));
-          face.look(
-            state.status === "talking" ? "speaking" : state.status === "listening" ? "listening" : "idle",
-          );
-        },
-        speaking: () =>
-          tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),
-        karaoke: options.voice !== "tavus" || talker !== null,
-        listening: () => mic === "ok" && call?.phase === "live" && tavusSpeaker?.speaking !== true,
-        onMute: () => undefined,
-        onFocusBoard: () => {
-          viewport.element.focus();
-        },
-      });
+      bindDock(wired, mic === "ok" && (ears !== undefined || !(options.voice === "tavus" && call === null)));
       bar = createLessonBar({
         onPause: () => {
           wired.run("pause");

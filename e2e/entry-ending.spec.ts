@@ -146,10 +146,3 @@ test("Skip the check goes straight to where you are, with the rest not checked",
   await page.getByRole("button", { name: "Skip the check" }).click();
   await expect(page.locator(".end-row .end-tag")).toHaveText(["Not checked", "Not checked", "Not checked"]);
 });
-
-test("the cap: a 1 minute left pill, then 'Our time is up' and the same check", async ({ page }) => {
-  await reachLesson(page, "&cap=25");
-  await expect(page.locator("[data-minute]")).toContainText("1 minute left");
-  await expect(card(page)).toContainText("Our time is up. Before you go: 1 of 3", { timeout: 40_000 });
-  await expect(page.locator("[data-minute]")).toHaveCount(0);
-});
