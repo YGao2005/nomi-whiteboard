@@ -53,7 +53,7 @@ test("the P key turns the pen on, a loop around a thing asks about it, a plain l
   await page.waitForTimeout(1500);
   const box = await firstThing(page);
   if (!box) throw new Error("the slide has no thing to circle");
-  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pan");
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "select");
   await page.keyboard.press("p");
   await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
   await loopAround(page, box, 30);
@@ -74,7 +74,7 @@ test("the P key turns the pen on, a loop around a thing asks about it, a plain l
   await page.waitForTimeout(500);
   expect(await person.count()).toBe(asked);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pan");
+  await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "select");
   await page.keyboard.press("7");
   await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
 });

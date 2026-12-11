@@ -92,7 +92,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       if (this.following) this.refit();
     }).observe(viewport.element);
     viewport.panOnDrag = true;
-    viewport.element.dataset["drag"] = "pan";
+    viewport.element.dataset["drag"] = "select";
     this.sketch = new SketchLayer(viewport, this.sketches);
     this.sketch.onPen = (down) => {
       this.onPen?.(down);
@@ -356,8 +356,10 @@ export class LessonCanvas implements LessonBoard, SlideStage {
           ? "text"
           : kind
             ? "shape"
-            : "pan";
-    this.viewport.panOnDrag = mode === "pan";
+            : tool === "hand"
+              ? "pan"
+              : "select";
+    this.viewport.panOnDrag = mode === "pan" || mode === "select";
     this.viewport.element.dataset["drag"] = mode;
   }
 
