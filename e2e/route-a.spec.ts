@@ -223,6 +223,13 @@ type RouteApp = {
   call: { phase: string; endedBy: string | null } | null;
   controller: { debugState: () => Record<string, unknown> };
 };
+const asked = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __app: { controller: { state: { questionOpen: boolean } } } }).__app.controller
+        .state.questionOpen,
+  );
+
 const phase = (page: Page) =>
   page.evaluate(() => (window as unknown as { __app: RouteApp }).__app.call?.phase);
 const endedBy = (page: Page) =>
@@ -255,7 +262,7 @@ test("route A: the cue starts the talker, the drawer draws the brief, and the qu
   expect(drawer.messages[0]?.content).toContain("declare function slide(");
   expect(drawer.messages[1]?.content).toMatch(/^BRIEF:\n<brief frame="new" title="Two gears">/);
   await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
-  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
   await expect(page.locator("[data-face-seconds]")).toContainText("Face");
   const marks = await page.evaluate(() => window.__app.marks().map((m) => m.name));
   expect(marks).toEqual(expect.arrayContaining(["talker:bound", "drawer:first-block", "drawer:done"]));
@@ -270,7 +277,7 @@ test("route A: the learner speaks to the face, and the core opens a turn for the
   for (const seg of TURN.filter((s) => s.kind !== "brief"))
     await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
   await feed(page, { event: "end", seq: "s1", at: 3 });
-  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
   await feed(page, { event: "turn", seq: "s2", at: 4, user: "the small one", cue: false });
   await feed(page, {
     event: "seg",
@@ -414,7 +421,7 @@ test("route A on a deployed gateway: the page joins the Realtime channel and dra
   await broadcast("end", { seq: "r1", at: 3 });
   await expect.poll(() => calls.filter((c) => c.path === "/ai/chat").length).toBe(1);
   await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
-  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
 });
 
 test("route A: a drawing that lands after the talker's turn is carried with its question into the next core turn", async ({
@@ -429,7 +436,7 @@ test("route A: a drawing that lands after the talker's turn is carried with its 
     .poll(() => page.evaluate(() => window.__app.marks().map((m) => m.name)))
     .toContain("talker:carry");
   await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
-  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
   expect((await sent(page, "conversation.respond")).map((p) => p["text"])).toEqual([
     "[lesson] Begin the lesson.",
   ]);
@@ -447,9 +454,9 @@ test("no mic: the page says to type, never that it listens, and a typed answer s
   for (const seg of TURN.filter((s) => s.kind !== "brief"))
     await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
   await feed(page, { event: "end", seq: "s1", at: 3 });
-  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
   await expect(page.locator(".nomi-dock")).not.toContainText("Listening");
-  await page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything").fill("the small one");
+  await page.locator(".nomi-dock").getByRole("textbox").first().fill("the small one");
   await page.keyboard.press("Enter");
   await expect
     .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
@@ -508,7 +515,7 @@ test("route A walk: the talker walks the ready things, and each part's pen start
   for (const seg of walk) await feed(page, { event: "seg", seq: "w1", at: 5, ...seg });
   await feed(page, { event: "end", seq: "w1", at: 6 });
   await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
-  await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: 30_000 });
+  await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
   const marks = await page.evaluate(() =>
     (window.__app.marks() as { name: string; at: number; detail?: string }[]).filter((m) =>
       ["walk:anchor", "walk:pen"].includes(m.name),

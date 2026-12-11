@@ -21,6 +21,13 @@ const marks = (page: Page) =>
   );
 
 test.skip(process.env["ROUTE_A_LIVE"] !== "1", "a live Tavus call: set ROUTE_A_LIVE=1 and ROUTE_A_GATEWAY");
+const asked = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __app: { controller: { state: { questionOpen: boolean } } } }).__app.controller
+        .state.questionOpen,
+  );
+
 test.use({
   video: "on",
   launchOptions: {
@@ -61,7 +68,7 @@ test("route A live: a short call that ends by the chosen way out", async ({ page
     );
   }
   if (EXIT === "typed") {
-    await expect(page.locator(".viewport")).toHaveAttribute("data-asked", "true", { timeout: AT * 1000 });
+    await expect.poll(() => asked(page), { timeout: AT * 1000 }).toBe(true);
     await page.locator(".nomi-dock").getByRole("textbox").first().fill("I think the small one turns more");
     await page.keyboard.press("Enter");
   }
