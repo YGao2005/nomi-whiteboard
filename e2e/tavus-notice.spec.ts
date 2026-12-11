@@ -56,10 +56,11 @@ test.describe("notices: hints", () => {
     ]);
     r.advance(9_000);
     r.cue("nomi_learner_cue", camera("raises a hand"));
-    expect(r.lane.lines(r.now())).toHaveLength(2);
+    expect(r.lane.lines(r.now())).toHaveLength(3);
     r.advance(600);
     r.cue("nomi_learner_cue", camera("raises a hand"));
-    expect(r.lane.lines(r.now())).toContain("noticed: camera: raises a hand (0 s ago)");
+    expect(r.lane.lines(r.now())).toHaveLength(3);
+    expect(r.lane.lines(r.now())).toContain("noticed: camera: raises a hand (1 s ago)");
   });
 
   test("the window can be set, and the notice callback runs once per accepted notice", () => {
@@ -160,6 +161,19 @@ test.describe("notices: interrupt policy", () => {
     r.advance(700);
     r.cue("nomi_learner_cue", camera("raises a hand"));
     expect(r.log).toEqual(["interrupt"]);
+  });
+
+  test("Raven's wording of a raised hand counts, and another camera cue just before it does not hide it", () => {
+    const hands: string[] = [];
+    const r = lane({ raised: () => hands.push("raised") });
+    r.cue("nomi_learner_cue", camera("gestures with their hands out to the sides"));
+    r.advance(3_000);
+    r.cue("nomi_learner_cue", camera("The person raised their hands up with palms facing forward"));
+    expect(hands).toEqual(["raised"]);
+    r.advance(1_000);
+    r.cue("nomi_learner_cue", camera("raises their hands, palms forward"));
+    expect(hands).toEqual(["raised"]);
+    expect(r.log).toEqual([]);
   });
 
   test("a board cue is marked seen only after a local pen stroke in the last 8 s", () => {
