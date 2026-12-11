@@ -170,7 +170,6 @@ const shell = createShell({
   canvas: viewport.element,
   onFollow: () => undefined,
   onZoom: () => undefined,
-  onBack: () => undefined,
   onTyping: (typing) => {
     relay.floor("typing", typing);
   },

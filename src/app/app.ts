@@ -162,7 +162,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     onZoom: (action) => {
       canvas.zoomBy(action);
     },
-    onBack: () => undefined,
     onTyping: (typing) => {
       relay?.floor("typing", typing);
     },

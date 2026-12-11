@@ -130,10 +130,6 @@
   cursor: pointer;
 }
 
-.nomi-pill-button[data-shown="false"] {
-  display: none;
-}
-
 .nomi-pill-dot {
   width: 6px;
   height: 6px;
@@ -600,22 +596,6 @@
   left: 0;
   display: flex;
   gap: var(--nomi-space-xs);
-}
-
-.nomi-corner .nomi-bar-panel[hidden] {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .nomi-pill-button[data-shown="true"] {
-    animation: nomi-fade var(--nomi-duration-fade) ease-out;
-  }
-}
-
-@keyframes nomi-fade {
-  from {
-    opacity: 0;
-  }
 }
 
 .nomi-shell-top-right {

@@ -34,7 +34,6 @@ const shell = createShell({
     else viewport.zoomAt(action === "in" ? 1.25 : 0.8, x, y);
     if (action !== "fit") userMoved();
   },
-  onBack: () => undefined,
   onSend: (text) => {
     const id = `person-${(shell.panel.transcript.lines().length + 1).toString()}`;
     shell.panel.transcript.set([...shell.panel.transcript.lines(), { id, who: "person", text }]);

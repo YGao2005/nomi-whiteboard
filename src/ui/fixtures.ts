@@ -119,7 +119,6 @@ export const shellFixture = (): HTMLElement => {
     canvas,
     onFollow: () => undefined,
     onZoom: () => undefined,
-    onBack: () => undefined,
     onSend: (text) => {
       const id = `p${(shell.panel.transcript.lines().length + 1).toString()}`;
       shell.panel.transcript.set([...shell.panel.transcript.lines(), { id, who: "person", text }]);
@@ -343,7 +342,6 @@ export const dockFixture = (
     },
     onFollow: () => undefined,
     onZoom: () => undefined,
-    onBack: () => undefined,
     onSend: () => undefined,
   });
   if (chrome) {

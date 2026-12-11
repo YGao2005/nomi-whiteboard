@@ -8,7 +8,6 @@ export type ZoomAction = "out" | "in" | "actual" | "fit" | "selection";
 export interface CornerProps {
   onFollow: (on: boolean) => void;
   onZoom: (action: ZoomAction) => void;
-  onBack: () => void;
   onUndo?: () => void;
   onRedo?: () => void;
   withMenu?: boolean;
@@ -18,15 +17,12 @@ export interface CornerControls {
   element: HTMLElement;
   setFollowing: (following: boolean) => void;
   setPercent: (percent: number) => void;
-  setBack: (visible: boolean) => void;
-  setZoomShown: (shown: boolean) => void;
   setUndo: (canUndo: boolean, canRedo: boolean) => void;
 }
 
 export const createCornerControls = ({
   onFollow,
   onZoom,
-  onBack,
   onUndo,
   onRedo,
   withMenu = false,
@@ -42,18 +38,6 @@ export const createCornerControls = ({
       },
     },
   });
-  const back = el(
-    "button",
-    {
-      class: "nomi-pill nomi-pill-button",
-      attrs: { type: "button" },
-      tip: "Back",
-      data: { shown: "false" },
-      on: { click: onBack },
-    },
-    icon("back", { size: "s" }),
-    el("span", { text: "Back" }),
-  );
 
   const step = (text: string, label: string, action: ZoomAction) =>
     el("button", {
@@ -124,7 +108,7 @@ export const createCornerControls = ({
   const element = el(
     "div",
     { class: "nomi-corner" },
-    withMenu ? null : el("div", { class: "nomi-corner-pills" }, camera, back),
+    withMenu ? null : el("div", { class: "nomi-corner-pills" }, camera),
     zoom,
   );
 
@@ -133,12 +117,6 @@ export const createCornerControls = ({
     setFollowing,
     setPercent: (value) => {
       percent.textContent = `${Math.round(value).toString()}%`;
-    },
-    setBack: (visible) => {
-      back.dataset["shown"] = String(visible);
-    },
-    setZoomShown: (shown) => {
-      zoom.hidden = !shown;
     },
     setUndo: (canUndo, canRedo) => {
       undo.disabled = !canUndo;
