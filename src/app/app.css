@@ -116,3 +116,94 @@
 [data-app="starting"] .nomi-app-begin {
   display: none;
 }
+
+.nomi-app-board-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 30%;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nomi-space-xs);
+  margin: 0;
+  transform: translateX(-50%);
+  color: var(--nomi-text-secondary);
+  opacity: 0.8;
+  pointer-events: none;
+  animation: nomi-hint-breathe 2.4s ease-in-out infinite;
+}
+
+.nomi-app-board-hint[hidden] {
+  display: none;
+}
+
+@keyframes nomi-hint-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nomi-app-board-hint {
+    animation: none;
+  }
+}
+
+.nomi-app-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nomi-space-xs);
+  margin: var(--nomi-space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nomi-app-steps[hidden] {
+  display: none;
+}
+
+.nomi-app-step {
+  display: flex;
+  align-items: center;
+  gap: var(--nomi-space-xs);
+  color: var(--nomi-text-secondary);
+}
+
+.nomi-app-step-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.nomi-app-step[data-state="next"] .nomi-app-step-mark > *,
+.nomi-app-step[data-state="now"] .nomi-app-step-mark > * {
+  display: none;
+}
+
+.nomi-app-step[data-state="next"] .nomi-app-step-mark::before,
+.nomi-app-step[data-state="now"] .nomi-app-step-mark::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.nomi-app-step[data-state="next"] .nomi-app-step-mark::before {
+  opacity: 0.4;
+}
+
+.nomi-app-step[data-state="now"] {
+  color: var(--nomi-text-primary);
+}
+
+.nomi-app-step[data-state="now"] .nomi-app-step-mark::before {
+  animation: nomi-hint-breathe 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nomi-app-step[data-state="now"] .nomi-app-step-mark::before {
+    animation: none;
+  }
+}

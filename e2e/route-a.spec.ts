@@ -508,6 +508,7 @@ test("route A walk: the talker walks the ready things, and each part's pen start
   expect(board).toContain('- big | tags: "big gear"');
   expect(board).toContain('- small | tags: "small gear"');
   expect(calls.filter((c) => c.path === "/ai/chat").length).toBe(1);
+  await expect(page.locator(".nomi-app-board-hint")).toBeVisible();
   await emit(page, "conversation.replica.started_speaking");
   await feed(page, { event: "turn", seq: "w1", at: 4, user: board, cue: true });
   const walk = [
@@ -525,6 +526,7 @@ test("route A walk: the talker walks the ready things, and each part's pen start
       ["walk:anchor", "walk:pen"].includes(m.name),
     ),
   );
+  await expect(page.locator(".nomi-app-board-hint")).toBeHidden();
   const anchor = marks.find((m) => m.name === "walk:anchor")?.at ?? 0;
   const pens = marks.filter((m) => m.name === "walk:pen").map((m) => m.at - anchor);
   expect(pens.length).toBe(2);
@@ -587,12 +589,22 @@ test("the first turn waits until the face is joined and its audio plays, and the
 }) => {
   await prepare(page);
   await page.getByRole("button", { name: "Start lesson" }).click();
-  await expect(page.getByText("Your tutor is joining...")).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page
+      .locator('.nomi-app-step[data-state="now"]')
+      .getByText(/^(Connecting your tutor|Your tutor is joining)$/),
+  ).toBeVisible({
+    timeout: 20_000,
+  });
   await expect.poll(() => page.evaluate(() => window.__app.call?.phase)).toBe("live");
   await page.waitForTimeout(1500);
   expect((await sent(page, "conversation.respond")).length).toBe(0);
   await emit(page, "system.pal_present");
-  await expect(page.getByText("Almost ready...")).toBeVisible({ timeout: 10_000 });
+  await expect(
+    page.locator('.nomi-app-step[data-state="now"]').getByText("Nomi is planning your first drawing"),
+  ).toBeVisible({
+    timeout: 10_000,
+  });
   await expect
     .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
     .toEqual([BEGIN]);

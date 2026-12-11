@@ -30,15 +30,16 @@ import { FaceSpeaker } from "../tavus/face-speaker";
 import { gatewayDraw, realtimeFeed, sseFeed, TalkerTransport, type TalkerFeed } from "../tavus/talker";
 import { CallWatch } from "../tavus/watch";
 import {
-  ALMOST_READY_TEXT,
   CONNECTING_TEXT,
   JOINING_TEXT,
+  PLANNING_TEXT,
   MIC_FIRST_TEXT,
   NO_MIC_TEXT,
   probeMic,
   type MicState,
 } from "../tavus/mic";
 import { el } from "../ui/dom";
+import { icon } from "../ui/icons";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
 import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
 import { createShell, type Shell } from "../ui/shell/shell";
@@ -324,6 +325,32 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     begin,
     notice,
   );
+  const stepRow = (text: string) =>
+    el(
+      "li",
+      { class: "nomi-app-step nomi-body", data: { state: "next" } },
+      el(
+        "span",
+        { class: "nomi-app-step-mark", attrs: { "aria-hidden": "true" } },
+        icon("check", { size: "s", weight: "s" }),
+      ),
+      el("span", { text }),
+    );
+  const startSteps = [CONNECTING_TEXT, JOINING_TEXT, PLANNING_TEXT].map((text) =>
+    stepRow(text.replace(/\.+$/, "")),
+  );
+  const stepList = el("ol", { class: "nomi-app-steps", attrs: { "aria-live": "polite" } }, ...startSteps);
+  stepList.hidden = true;
+  card.append(stepList);
+  const showStep = (at: number) => {
+    stepList.hidden = false;
+    input.hidden = true;
+    begin.hidden = true;
+    notice.hidden = true;
+    startSteps.forEach((row, i) => {
+      row.dataset["state"] = i < at ? "done" : i === at ? "now" : "next";
+    });
+  };
   const cover = el("div", { class: "nomi-app-cover" }, card);
   shell.element.append(cover);
   root.dataset["app"] = "idle";
@@ -347,6 +374,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     input.hidden = true;
     begin.textContent = "Start another lesson";
     begin.disabled = false;
+    begin.hidden = false;
+    stepList.hidden = true;
     begin.onclick = () => {
       location.reload();
     };
@@ -382,7 +411,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       banner.textContent = NO_MIC_TEXT;
       banner.hidden = false;
     }
-    say(CONNECTING_TEXT);
+    if (tavus.route === "a") showStep(0);
+    else say(CONNECTING_TEXT);
     const media = {
       audioSource: mic === "ok" ? (tavus.audioSource ?? true) : false,
       video,
@@ -480,6 +510,16 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     void call?.end("stop");
   });
 
+  let inked = false;
+  const boardHint = el(
+    "p",
+    { class: "nomi-app-board-hint nomi-secondary-body", attrs: { role: "status" } },
+    icon("toolDraw", { size: "s", weight: "s" }),
+    el("span", { text: PLANNING_TEXT }),
+  );
+  boardHint.hidden = true;
+  viewport.element.append(boardHint);
+
   const routeA = async (
     browser: BrowserSpeaker,
     media: { audioSource: MediaStreamTrack | boolean; video: boolean },
@@ -501,6 +541,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       onEnd: (reason) => {
         mark("call-ended", reason);
         stopFace.hidden = true;
+        boardHint.hidden = true;
         voice.dispose();
         face.clear();
         face.element.remove();
@@ -581,9 +622,14 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         controller?.hear(text, "");
         controller?.talk();
       },
-      note: mark,
+      note: (name, detail) => {
+        mark(name, detail);
+        if (name === "drawer:start" && !inked) boardHint.hidden = false;
+        if (name === "walk:pen" || name === "draw:pen") inked = true;
+        if (inked || name === "drawer:failed") boardHint.hidden = true;
+      },
     });
-    say(JOINING_TEXT);
+    showStep(1);
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 8000);
       const off = live.subscribe((event) => {
@@ -595,7 +641,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       });
     });
     mark("face:audible", await audible(AUDIBLE_MS));
-    say(ALMOST_READY_TEXT);
+    showStep(2);
   };
 
   const holdCover = (live: TavusCall) => {
@@ -688,7 +734,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     say("Starting the board...");
     try {
       mark("click:start");
-      if (options.voice === "tavus") say(CONNECTING_TEXT);
+      if (options.voice === "tavus" && options.tavus?.route === "a") showStep(0);
+      else if (options.voice === "tavus") say(CONNECTING_TEXT);
       const voice = speakerFor();
       await load();
       await canvas.ready();

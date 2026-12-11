@@ -475,8 +475,8 @@ export class TalkerTransport implements ModelTransport {
 
   private startDrawer(turn: Turn, brief: string): void {
     const chat = this.chat;
-    if (!chat) return;
     turn.brief = brief;
+    if (!chat) return;
     turn.drawn = false;
     const abort = new AbortController();
     turn.drawer = abort;
@@ -556,6 +556,7 @@ export class TalkerTransport implements ModelTransport {
     const binding = this.binding;
     if (!binding) return;
     binding.turn = turn;
+    if (turn.brief !== null && turn.drawer === null) this.startDrawer(turn, turn.brief);
     this.note("talker:bound", turn.seq);
     this.pump();
   }
@@ -596,7 +597,7 @@ export class TalkerTransport implements ModelTransport {
     let wait = Infinity;
     const plan = turn.walk && turn.anchor !== null && turn.walkDone ? this.plan(turn) : null;
     const block = () => {
-      if (turn.walk) this.note("walk:pen", String(turn.skip));
+      this.note(turn.walk ? "walk:pen" : "draw:pen", String(turn.skip));
       this.push(b, `\`\`\`js\n${turn.blocks[turn.skip++] ?? ""}\`\`\`\n`);
     };
     if (!turn.walk && turn.ended) while (turn.skip < turn.blocks.length) block();
