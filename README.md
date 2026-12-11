@@ -11,14 +11,16 @@ This repository holds no secrets: never commit a key, a token, or a `.env` file.
 
 Open https://ygao2005.github.io/nomi-whiteboard/ in Chrome.
 
-1. Pick "Use an invite code" and type the invite you were given. An invite shares our gateway: you need no key. A link of the form `...#code=<invite>` fills it in for you.
-2. Pick a topic, or type your own. The start screen lists eight topics that we tested (`src/demo-prompts.ts`).
-3. Press Start lesson. Allow the microphone if you use the Tavus face: the tutor talks, you can speak, and it stops when you interrupt.
+1. Open the invite link you were given (`...#code=<invite>`). The code stays in this browser tab and leaves the address bar. You need no key.
+2. Pick one of the six example lessons, or type your own and press Start. The topic starts at once (`src/demo-prompts.ts`).
+3. Allow the microphone: the tutor talks, you can speak, and it stops when you interrupt.
+
+A link that fails opens "This link didn't work", which takes the whole link pasted again.
 
 What to expect: the first mark appears in about 4 to 6 seconds. Each turn adds a slide to the right of the last one. Drag or scroll to pan, pinch or Ctrl+scroll to zoom. M mutes the microphone. The lesson menu ends the lesson. The call has a time cap.
 Topics that need a map or a body diagram use a real picture from Wikimedia Commons when you use an invite.
 
-Own keys: pick "Use your own keys" and paste an Anthropic key and a Tavus key. Both are needed. The browser sends tutor calls to api.anthropic.com and face calls to tavusapi.com, and nothing else. The first lesson makes the two tools and the persona in your Tavus account (`src/tavus/persona.ts`), and later lessons reuse them. The face call has a 15 minute cap. With your own keys, the board draws a labelled placeholder frame where a web picture would go.
+Own keys: on "This link didn't work" (open the page with no invite), click "Developer? Use your own keys" and paste an Anthropic key and a Tavus key. Both are needed. The browser sends tutor calls to api.anthropic.com and face calls to tavusapi.com, and nothing else. The first lesson makes the two tools and the persona in your Tavus account (`src/tavus/persona.ts`), and later lessons reuse them. The face call has a 15 minute cap. With your own keys, the board draws a labelled placeholder frame where a web picture would go.
 
 Privacy: the page is static. Your keys stay in this browser (localStorage) until you press Forget keys. Your invite stays in this browser tab (sessionStorage). Your voice goes to Tavus for the face call only. With an invite, tutor words go through our gateway to zero-data-retention model providers; with your own keys, they go straight from your browser to Anthropic. We keep no recording.
 
@@ -48,7 +50,7 @@ Then open one of these pages on the address that `pnpm dev` prints (usually http
 | Page                                           | Needs     | What it does                                                        |
 | ---------------------------------------------- | --------- | ------------------------------------------------------------------- |
 | `/lesson.html?replay=caching-draw&autostart=1` | nothing   | Plays a saved lesson through the real lesson code. No network call. |
-| `/lesson.html`                                 | an invite | The start screen, then a live lesson through our gateway.           |
+| `/lesson.html#code=<invite>`                   | an invite | The entry screen, then a live lesson through our gateway.           |
 | `/lesson.html`, "Use your own keys"            | two keys  | A live lesson that calls Anthropic and Tavus from your browser.     |
 | `/ui.html`                                     | nothing   | The component gallery.                                              |
 
@@ -56,7 +58,7 @@ Then open one of these pages on the address that `pnpm dev` prints (usually http
 
 ### Lesson page options
 
-- `?replay=<deck>` plays a saved lesson with no model call: `caching-draw` (drawn slides, `src/lesson/page/decks/`) or `caching` (the core's test deck, `packages/lesson-wasm/test/fixtures/decks/`). `?autostart=1` skips the start screen.
+- `?replay=<deck>` plays a saved lesson with no model call: `caching-draw` (drawn slides, `src/lesson/page/decks/`) or `caching` (the core's test deck, `packages/lesson-wasm/test/fixtures/decks/`). `?autostart=1` or `?topic=` skips the entry screen.
 - `#code=<invite>` sets the invite (kept in sessionStorage). `?topic=` sets the topic. `?gw=<url>` sets the demo gateway.
 - `?voice=tavus` (the default), `browser`, or `none`. A replay uses `none` unless you set it. `?cap=<seconds>` sets the Tavus call cap. `?video=0` leaves your camera off.
 - `?fakemic=1` feeds `public/voices/*.wav` to the Tavus call as the learner (`window.__voice.play("voices/answer.wav")`).

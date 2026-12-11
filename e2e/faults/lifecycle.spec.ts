@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openInvite, pickFirst } from "../support/entry";
 import { Learner, browserArgs } from "../s6/learner";
 import {
   GATEWAY,
@@ -194,11 +195,8 @@ test("a tab hidden while Nomi speaks is not stuck when it is visible again", asy
   await freezable(page);
   await fakeSpeech(page);
   await gateway(page, [ok(), ok()]);
-  await page.goto(`/lesson.html?voice=browser&gw=${encodeURIComponent(GATEWAY)}`);
-  await page.getByRole("tab", { name: "Use an invite code" }).click();
-  await page.getByLabel("Invite code").fill("test-code-0000000000");
+  await openInvite(page, `voice=browser&gw=${encodeURIComponent(GATEWAY)}`);
   await page.locator(".start-chip").first().click();
-  await page.getByRole("button", { name: "Start the lesson" }).click();
   await expect
     .poll(() => page.evaluate(() => window.speechSynthesis.speaking), { timeout: 30_000 })
     .toBe(true);
@@ -226,19 +224,16 @@ test("a tab hidden while the board draws is not stuck when it is visible again",
   expect(problems()).toEqual([]);
 });
 
-test("a reload mid-lesson opens a clean start card, and a new lesson starts from it", async ({ page }) => {
+test("a reload mid-lesson opens a clean entry screen, and a new lesson starts from it", async ({ page }) => {
   const problems = watch(page);
   await gateway(page, [ok(), ok()]);
   const learner = await midLesson(page);
   await learner.chip("Left");
   await page.reload();
-  await expect(page.locator("#app")).toHaveAttribute("data-app", "idle");
-  await expect(page.getByRole("region", { name: "Start a lesson" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What do you want to learn?" })).toBeVisible();
   await expect(page.locator(".slot-label")).toHaveCount(0);
-  await expect(page.locator(".nomi-app-toast")).toBeHidden();
-  await expect(page.locator(".nomi-app-limit")).toBeHidden();
-  await page.getByRole("button", { name: "Start lesson" }).click();
-  await expect(page.locator("#app")).toHaveAttribute("data-app", "running", { timeout: 60_000 });
+  await expect(page.locator(".nomi-app-toast")).toHaveCount(0);
+  await pickFirst(page);
   await new Learner(page).waitQuestion();
   await expect(page.locator(".slot-label")).toHaveCount(1);
   expect(problems()).toEqual([]);
