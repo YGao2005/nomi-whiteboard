@@ -26,14 +26,8 @@ import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
 import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
-import {
-  gatewayDraw,
-  realtimeFeed,
-  SilentSpeaker,
-  sseFeed,
-  TalkerTransport,
-  type TalkerFeed,
-} from "../tavus/talker";
+import { FaceSpeaker } from "../tavus/face-speaker";
+import { gatewayDraw, realtimeFeed, sseFeed, TalkerTransport, type TalkerFeed } from "../tavus/talker";
 import { CallWatch } from "../tavus/watch";
 import {
   ALMOST_READY_TEXT,
@@ -493,7 +487,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const tavus = options.tavus ?? {};
     const tavusGateway =
       tavus.gateway ?? httpGateway({ url: gateway, code, talker: { cap: tavus.capSeconds ?? 120 } });
-    const switcher = new FallbackSpeaker(new SilentSpeaker(), browser);
+    const voice = new FaceSpeaker();
+    const switcher = new FallbackSpeaker(voice, browser);
     speaker = switcher;
     call = new TavusCall({
       gateway: tavusGateway,
@@ -506,6 +501,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       onEnd: (reason) => {
         mark("call-ended", reason);
         stopFace.hidden = true;
+        voice.dispose();
         face.clear();
         face.element.remove();
         switcher.fallBack();
@@ -526,6 +522,13 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       return;
     }
     const live = call;
+    live.subscribe((event) => {
+      if (event.kind === "pal_speaking") {
+        if (event.on) voice.started();
+        else voice.stopped();
+      }
+      if (event.kind === "spoken") voice.heard(event.words);
+    });
     stopFace.hidden = false;
     faceSeconds.hidden = false;
     watch = new CallWatch(live, tavusGateway, {
@@ -730,7 +733,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         },
         speaking: () =>
           tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),
-        karaoke: options.voice !== "tavus",
+        karaoke: options.voice !== "tavus" || talker !== null,
         listening: () => mic === "ok" && call?.phase === "live" && tavusSpeaker?.speaking !== true,
         onMute: () => undefined,
         onTranscript: () => {

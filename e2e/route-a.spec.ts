@@ -609,3 +609,54 @@ test("the first turn waits until the face is joined and its audio plays, and the
   await emit(page, "conversation.replica.started_speaking");
   await expect(page.locator(".nomi-app-cover")).toBeHidden();
 });
+
+test("captions follow the face: a line is captioned and kept only as the face speaks its words", async ({
+  page,
+}) => {
+  await prepare(page);
+  await live(page);
+  const state = () =>
+    page.evaluate(() => {
+      const ui = (
+        window as unknown as {
+          __app: {
+            controller: {
+              state: { caption: string | null; said: number };
+              debugState: () => Record<string, unknown>;
+            };
+          };
+        }
+      ).__app.controller;
+      return {
+        caption: ui.state.caption,
+        said: ui.state.said,
+        transcript: ui.debugState()["transcript"] as string[],
+      };
+    });
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
+  for (const seg of TURN.filter((s) => s.kind !== "brief"))
+    await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect.poll(async () => (await state()).caption).toBe("Gears trade speed for force.");
+  expect((await state()).said).toBe(0);
+  await emit(page, "conversation.replica.started_speaking");
+  const stream = (speech: string) =>
+    emit(page, "conversation.utterance.streaming", { role: "replica", speech, final: false });
+  await stream("Gears trade");
+  await expect.poll(async () => (await state()).said).toBeGreaterThan(0);
+  expect((await state()).caption).toBe("Gears trade speed for force.");
+  await stream("Gears trade speed for force. The big");
+  await expect.poll(async () => (await state()).caption).toBe("The big gear turns once per pedal stroke.");
+  expect((await state()).transcript).not.toContain("nomi: The small gear turns four times for that.");
+  await stream(
+    "Gears trade speed for force. The big gear turns once per pedal stroke. The small gear turns four times for that.",
+  );
+  await emit(page, "conversation.replica.stopped_speaking");
+  await expect.poll(() => asked(page), { timeout: 15_000 }).toBe(true);
+  expect((await state()).transcript).toEqual(
+    expect.arrayContaining([
+      "nomi: Gears trade speed for force.",
+      "nomi: The small gear turns four times for that.",
+    ]),
+  );
+});
