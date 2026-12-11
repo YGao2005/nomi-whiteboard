@@ -955,6 +955,11 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     progress.begin("board");
     try {
       mark("click:start");
+      let chosen: () => void = () => undefined;
+      const picked = new Promise<void>((resolve) => {
+        chosen = resolve;
+      });
+      const joined = speakerFor(chosen);
       await load();
       await canvas.ready();
       canvas.showTitle(topicNow());
@@ -962,11 +967,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       const realClock = options.clock ?? new RealClock();
       const pictures = options.pictures ? await openPictures(options.pictures) : undefined;
       progress.done("board");
-      let chosen: () => void = () => undefined;
-      const picked = new Promise<void>((resolve) => {
-        chosen = resolve;
-      });
-      const joined = speakerFor(chosen);
       await (options.tavus?.route === "a" ? joined : Promise.race([picked, joined]));
       const routeBTransport = (): ModelTransport => {
         const plain = new GatewayTransport({ url: gateway, code });
@@ -1085,6 +1085,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       begun = false;
       begin.disabled = false;
       root.dataset["app"] = "error";
+      void call?.end("error");
       mark("start-failed", error instanceof Error ? error.message : String(error));
       failStart("board", error instanceof Error ? error.message : "The lesson could not start.");
     }
