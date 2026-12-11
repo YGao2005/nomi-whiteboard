@@ -119,8 +119,14 @@ Board.scene3d = (() => {
     state.renderer.render(scene, camera);
   };
 
+  const canWebgl = () => {
+    const probe = new OffscreenCanvas(1, 1);
+    return probe.getContext("webgl2") !== null || probe.getContext("webgl") !== null;
+  };
+
   const init = () => {
     try {
+      if (!canWebgl()) throw new Error("no WebGL");
       state.renderer = new THREE.WebGLRenderer({ canvas: new OffscreenCanvas(64, 64), antialias: true, alpha: true, preserveDrawingBuffer: true });
       state.renderer.setPixelRatio(1);
       warm();

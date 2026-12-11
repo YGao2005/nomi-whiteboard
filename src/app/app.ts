@@ -955,6 +955,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         ...(prompt ? { prompt } : {}),
         board: canvas,
         stage: canvas,
+        webgl: canvas.webgl,
         ...(speaker ? { speaker } : {}),
         ...(ears ? { ears } : {}),
         ...(pictures ? { pictures } : {}),

@@ -1,5 +1,6 @@
 import { BOARD_SIZE } from "../canvas/slots";
 import type { BoardPage, Report, Slide, Stroke, ToHost, ToPage } from "./messages";
+import { canRenderWebgl } from "./webgl";
 
 export { BOARD_SIZE };
 export const FLOOR_PT = 11;
@@ -38,6 +39,7 @@ export class BoardHost {
   private page: BoardPage | null = null;
   private lastId = 0;
   private slideId: number | null = null;
+  private heardWebgl: boolean | null = null;
   private readonly waiters = new Map<number, Waiter>();
 
   constructor(private readonly backing = 2) {
@@ -68,6 +70,10 @@ export class BoardHost {
       if (performance.now() > deadline) throw new Error("the board page did not start");
       await sleep(POLL_MS);
     }
+  }
+
+  get webgl(): boolean {
+    return this.heardWebgl ?? canRenderWebgl();
   }
 
   async load(slide: Slide, options: { motion?: boolean } = {}): Promise<Report> {
@@ -158,7 +164,10 @@ export class BoardHost {
   }
 
   private receive(message: ToHost): void {
-    if (message.cmd === "ready") return;
+    if (message.cmd === "ready") {
+      this.heardWebgl = message.webgl;
+      return;
+    }
     const waiter = this.waiters.get(message.id);
     if (!waiter) return;
     if (message.cmd === "report") {

@@ -131,7 +131,7 @@ test("a chip asks for the microphone at once, shows why, sends the topic before 
 }) => {
   const calls = await rig(page, "wait");
   await open(page);
-  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await page.getByRole("button", { name: "How do the gears on a bicycle work?" }).click();
   await expect(card(page)).toContainText("Click Allow at the top of the window");
   await expect(card(page)).toContainText("your camera so it can see what you draw and how it's going");
   await expect(card(page)).toContainText("No camera? That's fine.");
@@ -139,7 +139,7 @@ test("a chip asks for the microphone at once, shows why, sends the topic before 
   expect(await page.evaluate(() => window.__mic.asked)).toBe(1);
   await expect.poll(() => calls.some((call) => call.path === "/ai/chat"), { timeout: 30_000 }).toBe(true);
   expect(calls.some((call) => call.path === "/tavus/start")).toBe(false);
-  await expect(page.locator(".slot-title")).toContainText("vaccines");
+  await expect(page.locator(".slot-title")).toContainText("bicycle");
   await page.waitForTimeout(2000);
   await expect(page.locator(".slot-label")).toHaveCount(0);
   await page.evaluate(() => {
@@ -157,7 +157,7 @@ test("a blocked microphone shows the fix steps, and Try again goes on once it is
 }) => {
   await rig(page, "NotAllowedError");
   await open(page);
-  await page.getByRole("button", { name: "Why do prices rise when supply drops?" }).click();
+  await page.getByRole("button", { name: "What does the DNA double helix look like in 3D?" }).click();
   await expect(card(page)).toContainText("Nomi can't hear you yet");
   await expect(card(page)).toContainText("Your browser blocked the microphone. To turn it on:");
   await expect(card(page)).toContainText("Turn on Microphone and Camera.");
@@ -175,7 +175,7 @@ test("a blocked microphone shows the fix steps, and Try again goes on once it is
 test("no microphone: plug one in, then Try again", async ({ page }) => {
   const calls = await rig(page, "NotFoundError");
   await open(page);
-  await page.getByRole("button", { name: "How does Redis make apps faster?" }).click();
+  await page.getByRole("button", { name: "How do the planets orbit the Sun? Show it in 3D" }).click();
   await expect(card(page)).toContainText("No microphone found");
   await expect(card(page)).toContainText("Plug in a headset or a microphone, then click Try again.");
   await page.waitForTimeout(1000);
@@ -185,7 +185,7 @@ test("no microphone: plug one in, then Try again", async ({ page }) => {
 test("a second visit with the microphone allowed shows no card", async ({ page }) => {
   await rig(page, "allow", "granted");
   await open(page);
-  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await page.getByRole("button", { name: "How do the gears on a bicycle work?" }).click();
   await expect.poll(() => page.evaluate(() => window.__mic.joined.length), { timeout: 30_000 }).toBe(1);
   await expect(page.locator("[data-mic-layer]")).toHaveCount(0);
 });
@@ -195,7 +195,9 @@ test("route A from the link: the chip's mic track starts the talker call after A
 }) => {
   const calls = await rig(page, "wait");
   await open(page, "&route=a");
-  await page.getByRole("button", { name: "How do AI avatars read your expression?" }).click();
+  await page
+    .getByRole("button", { name: "Draw how a Tavus video avatar sees, hears and answers you on a call" })
+    .click();
   await expect(card(page)).toContainText("Click Allow at the top of the window");
   await page.waitForTimeout(1000);
   expect(calls.some((call) => call.path === "/tavus/start")).toBe(false);
@@ -220,7 +222,7 @@ test("no camera, or a camera that is not allowed: the lesson goes on with the mi
     window.__mic.camera = false;
   });
   await open(page);
-  await page.getByRole("button", { name: "How does Redis make apps faster?" }).click();
+  await page.getByRole("button", { name: "How do the planets orbit the Sun? Show it in 3D" }).click();
   await expect
     .poll(() => page.evaluate(() => window.__mic.joined), { timeout: 30_000 })
     .toEqual([{ audio: "track", video: false }]);
@@ -232,7 +234,7 @@ test("the mic allowed before but the camera not asked yet: the card still shows 
 }) => {
   await rig(page, "wait", "granted", "prompt");
   await open(page);
-  await page.getByRole("button", { name: "How does Redis make apps faster?" }).click();
+  await page.getByRole("button", { name: "How do the planets orbit the Sun? Show it in 3D" }).click();
   await expect(card(page)).toContainText("Click Allow at the top of the window");
 });
 
@@ -242,7 +244,7 @@ test("a long wait at the browser prompt: one tutor call, no failed lane, and the
   test.setTimeout(150_000);
   const calls = await rig(page, "wait");
   await open(page);
-  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await page.getByRole("button", { name: "How do the gears on a bicycle work?" }).click();
   await expect(card(page)).toBeVisible();
   await page.waitForTimeout(45_000);
   const lane = () =>
