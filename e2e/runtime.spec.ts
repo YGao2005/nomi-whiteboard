@@ -153,7 +153,14 @@ test("an icon name that is not in the packs draws the closest icon or a box with
       await host.load({ v: 1, packs: ["tabler@2"], seed: 1, parts: ['slide("Icons", 1);', part(name)] });
       return (await host.play(1, { speed: 8 })).report;
     };
-    return { bolt: await run("bolt"), db: await run("db"), phone: await run("phone"), gear: await run("gear"), typo: await run("databse"), exact: await run("database") };
+    return {
+      bolt: await run("bolt"),
+      db: await run("db"),
+      phone: await run("phone"),
+      gear: await run("gear"),
+      typo: await run("databse"),
+      exact: await run("database"),
+    };
   });
   const check = (report: Report) => report.checks.find((c) => c.id === "icon-unknown");
   expect(got.bolt.errors).toEqual([]);
