@@ -233,5 +233,7 @@ test("a loop around nothing still asks: a muted ring, no can't-tell chip, and th
   const ring = await ringAt(page, true);
   expect(ring.w).toBeGreaterThan(empty.w);
   const prompt = await askedUnsure(page, bodies);
-  expect(prompt).toMatch(/CIRCLED: the ring \[\d+,\d+,\d+,\d+\] \(slide units\) is /);
+  expect(prompt).toMatch(
+    /CIRCLED: the ring \[\d+,\d+,\d+,\d+\] \(slide units\) has none of your things inside it\. Nearest first: left box /,
+  );
 });
