@@ -26,7 +26,8 @@ import { describeStartError } from "../tavus/errors";
 import { createFace } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
-import { NoticeLane } from "../tavus/notice";
+import { NoticeLane, observed, PAUSED_PHRASE } from "../tavus/notice";
+import { createNotices, type Notices } from "../tavus/notices-ui";
 import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import {
@@ -51,6 +52,7 @@ import { LessonCanvas } from "./lesson-canvas";
 export type VoiceMode = "tavus" | "browser" | "none";
 
 const SPEECH_START_MS = 1500;
+const SEEN_KEPT = 3;
 
 export interface LessonAppOptions {
   root: HTMLElement;
@@ -86,6 +88,7 @@ export interface LessonApp {
   start: () => Promise<void>;
   end: () => Promise<void>;
   call: TavusCall | null;
+  notices: Notices | null;
   marks: () => { name: string; at: number; detail?: string }[];
   note: (name: string, detail?: string) => void;
 }
@@ -486,6 +489,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     void call?.end("stop");
   });
 
+  let notices: Notices | null = null;
+
   const routeA = async (
     browser: BrowserSpeaker,
     media: { audioSource: MediaStreamTrack | boolean; video: boolean },
@@ -504,9 +509,14 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       onTrack: (kind, track) => {
         face.attach(kind, track);
       },
+      onLocalVideo: (track) => {
+        notices?.setLocalVideo(track);
+      },
       onEnd: (reason) => {
         mark("call-ended", reason);
         boardShare?.stop();
+        notices?.element.remove();
+        notices = null;
         stopFace.hidden = true;
         face.clear();
         face.element.remove();
@@ -528,7 +538,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       return;
     }
     const live = call;
-    if (tavus.shareBoard !== false) {
+    const shareBoard = (): void => {
       const share = new BoardShare({
         frame: () => boardCanvas(host.element),
         ink: () => canvas.liveInk(),
@@ -536,8 +546,27 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       boardShare = share;
       share.start();
       void live.shareBoard(share.stream()).then((started) => {
-        if (!started) share.stop();
+        if (!started && boardShare === share) share.stop();
       });
+    };
+    const unshareBoard = (): void => {
+      boardShare?.stop();
+      boardShare = null;
+      live.stopBoard();
+    };
+    const boardOn = tavus.shareBoard !== false;
+    if (boardOn) shareBoard();
+    if (live.phase === "live") {
+      const shown = createNotices();
+      shown.set({ voice: true, board: boardOn, face: media.video });
+      shown.onToggle((what, on) => {
+        if (what === "face") live.setCamera(on);
+        else if (on) shareBoard();
+        else unshareBoard();
+      });
+      notices = shown;
+      shell.slots.top.append(shown.element);
+      face.element.append(shown.selfView);
     }
     stopFace.hidden = false;
     faceSeconds.hidden = false;
@@ -570,19 +599,30 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         ? realtimeFeed(live.realtime, channel)
         : sseFeed(gateway, channel);
     offEmotion = watchEmotion(feed, live);
+    const seen: string[] = [];
+    const saw = (phrase: string, chip: boolean): void => {
+      seen.push(phrase);
+      if (seen.length > SEEN_KEPT) seen.shift();
+      notices?.recent([...seen].reverse());
+      if (chip) notices?.noticed(phrase);
+    };
     lane = new NoticeLane(live, {
       interrupt: () => {
         live.interrupt();
       },
       stuck: () => {
+        saw(PAUSED_PHRASE, false);
         controller?.run("stuck");
       },
       markSeen: (text) => {
         mark("notice:seen", text);
       },
       question: () => talker?.openQuestion() ?? "",
+      camera: () => notices?.state.face ?? media.video,
     });
-    lane.onNotice(() => {
+    lane.onNotice((notice) => {
+      const phrase = observed(notice);
+      if (phrase !== null) saw(phrase, true);
       talker?.noticeChanged();
     });
     talker = new TalkerTransport({
@@ -793,6 +833,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     end: endLesson,
     get call() {
       return call;
+    },
+    get notices() {
+      return notices;
     },
     note: mark,
     marks: () =>

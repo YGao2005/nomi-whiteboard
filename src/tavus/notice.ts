@@ -19,6 +19,7 @@ export interface NoticeOptions {
   stuck: () => void;
   markSeen: (text: string) => void;
   question: () => string;
+  camera?: () => boolean;
   now?: () => number;
   windowMs?: number;
   penMs?: number;
@@ -38,7 +39,7 @@ const EXPIRE_MS = 60_000;
 const KEPT = 5;
 const SHOWN = 3;
 const TEXT_MOST = 140;
-const RAISED_HAND = /\bhand\b.*\b(raise|up)|\braises?\b.*\bhand/i;
+export const RAISED_HAND = /\bhand\b.*\b(raise|up)|\braises?\b.*\bhand/i;
 const HESITATION = /hesitat|trail|pause|unsure|uncertain/i;
 
 const FILLERS = /\b(?:u+m+|u+h+|h+m+|e+r+m*|a+h+|i think)\b/g;
@@ -72,6 +73,14 @@ export const cueText = (args: string, field: string): string => {
         : "";
   return typeof raw === "string" ? raw.trim().slice(0, TEXT_MOST).trim() : "";
 };
+
+export const observed = (notice: Notice): string | null => {
+  if (notice.modality === "board") return "Saw your mark on the board";
+  if (notice.modality === "camera" && RAISED_HAND.test(notice.text)) return "Saw your hand up";
+  return null;
+};
+
+export const PAUSED_PHRASE = "You paused on the question";
 
 export class NoticeLane {
   private readonly kept: Notice[] = [];
@@ -140,6 +149,7 @@ export class NoticeLane {
     if (!tool) return;
     const text = cueText(event.args, tool.field);
     if (text === "") return;
+    if (tool.modality === "camera" && !(this.options.camera?.() ?? true)) return;
     if (tool.modality === "voice") this.hesitating(text);
     this.accept(event.name, tool.modality, text);
   }
