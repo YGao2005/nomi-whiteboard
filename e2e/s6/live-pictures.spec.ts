@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { inviteCode } from "./kit";
+import { inviteCode, shotsRoot } from "./kit";
 import { Learner, browserArgs } from "./learner";
 
 const live = process.env["S6_LIVE"] === "1";
@@ -21,10 +21,7 @@ const mimes: Record<string, string> = {
   ".jsonl": "text/plain",
 };
 const label = process.env["S6_INVITE"] ?? "overnight-test-1";
-const shots = join(
-  "/Users/yang/Nomi/local/design/demo/overnight/browser-shots",
-  process.env["S6_ROUND"] ?? "pictures-web",
-);
+const shots = join(shotsRoot, process.env["S6_ROUND"] ?? "pictures-web");
 
 test.use({
   viewport: { width: 1280, height: 800 },

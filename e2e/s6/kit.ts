@@ -2,7 +2,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page, TestInfo } from "@playwright/test";
 
-const invitesFile = "/Users/yang/Nomi/local/design/demo/overnight/invites.txt";
+const invitesFile = process.env["S6_INVITES"] ?? "";
+export const shotsRoot = process.env["S6_SHOTS"] ?? "test-results/s6";
 const ledgerFile = `${process.env["HOME"] ?? ""}/.cache/nomi-eval/spend/browser-e2e-1210.ledger`;
 const capUsd = Number(process.env["S6_CAP_USD"] ?? 3);
 
@@ -12,7 +13,7 @@ export const gatewayUrl =
 export const inviteCode = (label = "browser-e2e"): string => {
   const fromEnv = process.env["NOMI_INVITE_CODE"];
   if (fromEnv) return fromEnv;
-  if (!existsSync(invitesFile)) return "";
+  if (!invitesFile || !existsSync(invitesFile)) return "";
   const row = readFileSync(invitesFile, "utf8")
     .split("\n")
     .map((line) => line.trim().split(/\s+/))
@@ -51,11 +52,7 @@ export interface Recorder {
 }
 
 export const record = (page: Page, info: TestInfo, round = process.env["S6_ROUND"] ?? "dev"): Recorder => {
-  const dir = join(
-    "/Users/yang/Nomi/local/design/demo/overnight/browser-shots",
-    round,
-    info.title.replace(/\W+/g, "-").slice(0, 60),
-  );
+  const dir = join(shotsRoot, round, info.title.replace(/\W+/g, "-").slice(0, 60));
   mkdirSync(dir, { recursive: true });
   const errors: string[] = [];
   const log: string[] = [];

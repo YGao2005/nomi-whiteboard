@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { browserArgs } from "./learner";
-import { inviteCode, record } from "./kit";
+import { inviteCode, record, shotsRoot } from "./kit";
 
 const run = process.env["S6_TAVUS"] === "1";
 const base = process.env["S6_BASE"] ?? "https://ygao2005.github.io/nomi-whiteboard/";
@@ -10,7 +10,7 @@ const voices = process.env["S6_VOICES"] ?? "";
 const prompt = process.env["S6_PROMPT"] ?? "How does binary search work?";
 const capSeconds = Number(process.env["S6_CAP"] ?? "170");
 const round = process.env["S6_ROUND"] ?? "rehearsal";
-const reportDir = join("/Users/yang/Nomi/local/design/demo/overnight/browser-shots", round);
+const reportDir = join(shotsRoot, round);
 
 test.skip(!run, "set S6_TAVUS=1 to run the real Tavus rehearsal (costs Tavus minutes)");
 test.use({

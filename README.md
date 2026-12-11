@@ -77,13 +77,13 @@ All tests are Playwright specs in `e2e/`. They mock the gateway, Anthropic and T
 
 The live specs skip themselves, and they cost money. Each needs credentials and a switch. Put the credentials in `.env` (copy `.env.example`); the Playwright configs read it. Type the switch for one run only, so that a plain `pnpm test:e2e` never spends money: `SMOKE_LIVE=1 pnpm exec playwright test e2e/live-smoke.spec.ts`.
 
-| Switch (one run)              | Credentials (`.env`)                   | Spec                                                                                               |
-| ----------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `SMOKE_LIVE=1`                | `NOMI_GATEWAY_URL`, `NOMI_INVITE_CODE` | `e2e/live-smoke.spec.ts`                                                                           |
-| `S6_LIVE=1` or `S6_TAVUS=1`   | `NOMI_INVITE_CODE`                     | `e2e/s6/*` rehearsals (`S6_TAVUS` spends Tavus minutes)                                            |
-| `LIVE=smoke` or `LIVE=full`   | `NOMI_DEMO_CODE`                       | `e2e/tavus-live.spec.ts` (spends Tavus minutes)                                                    |
-| `KEYS_LIVE=1`                 | `ANTHROPIC_API_KEY`, `TAVUS_API_KEY`   | `e2e/keys-live.spec.ts`                                                                            |
-| `HOSTED_LIVE=1`, `HOSTED_URL` | `NOMI_INVITE_CODE`                     | `pnpm exec playwright test -c playwright.hosted.config.ts` (`e2e/hosted/`, not in the default run) |
+| Switch (one run)              | Credentials (`.env`)                   | Spec                                                                                                                                                                                             |
+| ----------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SMOKE_LIVE=1`                | `NOMI_GATEWAY_URL`, `NOMI_INVITE_CODE` | `e2e/live-smoke.spec.ts`                                                                                                                                                                         |
+| `S6_LIVE=1` or `S6_TAVUS=1`   | `NOMI_INVITE_CODE`                     | `e2e/s6/*` rehearsals (`S6_TAVUS` spends Tavus minutes). Shots and reports go to `S6_SHOTS` (default `test-results/s6`). `S6_INVITES=<file>` with `<label> <code>` rows gives the code by label. |
+| `LIVE=smoke` or `LIVE=full`   | `NOMI_DEMO_CODE`                       | `e2e/tavus-live.spec.ts` (spends Tavus minutes)                                                                                                                                                  |
+| `KEYS_LIVE=1`                 | `ANTHROPIC_API_KEY`, `TAVUS_API_KEY`   | `e2e/keys-live.spec.ts`                                                                                                                                                                          |
+| `HOSTED_LIVE=1`, `HOSTED_URL` | `NOMI_INVITE_CODE`                     | `pnpm exec playwright test -c playwright.hosted.config.ts` (`e2e/hosted/`, not in the default run)                                                                                               |
 
 `e2e/no-flicker.spec.ts` and one test of `e2e/s6/full-lesson-replay.spec.ts` need `ffmpeg` and skip without it.
 

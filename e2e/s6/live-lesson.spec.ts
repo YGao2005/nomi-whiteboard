@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { Learner, browserArgs } from "./learner";
-import { addSpend, inviteCode, liveAllowed, record } from "./kit";
+import { addSpend, inviteCode, liveAllowed, record, shotsRoot } from "./kit";
 
 const live = process.env["S6_LIVE"] === "1";
 const topic = process.env["S6_TOPIC"] ?? "How do supply and demand set a price?";
@@ -30,7 +30,7 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
   }, code);
   mkdirSync(info.outputDir, { recursive: true });
   const round = process.env["S6_ROUND"] ?? "live";
-  const roundDir = join("/Users/yang/Nomi/local/design/demo/overnight/browser-shots", round);
+  const roundDir = join(shotsRoot, round);
   const rec = record(page, info, round);
   mkdirSync(roundDir, { recursive: true });
   const repliesFile = join(roundDir, "live-replies.jsonl");
