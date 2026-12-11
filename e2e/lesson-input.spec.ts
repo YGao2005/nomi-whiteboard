@@ -142,7 +142,7 @@ test.describe("what the learner does on the board reaches the engine: pen, edits
         sent: s.board.inkSubmitted,
       };
     });
-    expect(got.events).toEqual([{ type: "circled", text: "I circled the heart. What is it?" }]);
+    expect(got.events).toEqual([{ type: "circled", text: "I circled the heart. What is it?", near: null }]);
     expect(got.rings).toEqual([{ area: { x: SLOT_W + 100, y: 140, w: 200, h: 200 }, muted: false }]);
     expect(got.last).toMatchObject({ who: "person", text: "I circled the heart. What is it?" });
     expect(got.notice).toBeNull();
@@ -174,11 +174,17 @@ test.describe("what the learner does on the board reaches the engine: pen, edits
       return s.session.events;
     });
     expect(text).toEqual([
-      { type: "circled", text: 'I circled the label "cerebrum" of the brain. What does it mean?' },
+      {
+        type: "circled",
+        text: 'I circled the label "cerebrum" of the brain. What does it mean?',
+        near: null,
+      },
     ]);
   });
 
-  test("a loop around nothing rings muted and shows the chip, and sends nothing", async ({ page }) => {
+  test("a loop around nothing rings muted and still asks, with the ring and what is near it for the tutor", async ({
+    page,
+  }) => {
     const got = await page.evaluate(async () => {
       const { scene, op, settle, playLoad } = window.kit.testkit;
       const s = scene();
@@ -195,13 +201,21 @@ test.describe("what the learner does on the board reaches the engine: pen, edits
         events: s.session.events,
         rings: s.board.rings,
         chip: s.controller.state.chips.map((chip) => chip.text),
+        last: s.controller.state.transcript.at(-1),
         sent: s.board.inkSubmitted,
       };
     });
-    expect(got.events).toEqual([]);
+    expect(got.events).toEqual([
+      {
+        type: "circled",
+        text: "I circled this. What is it?",
+        near: expect.stringMatching(/^the ring \[820,420,980,580\] \(slide units\) /) as unknown,
+      },
+    ]);
     expect(got.rings).toHaveLength(1);
     expect(got.rings[0]?.muted).toBe(true);
-    expect(got.chip).toEqual(["I can't tell what you circled. Circle one thing or type it."]);
+    expect(got.chip).toEqual([]);
+    expect(got.last).toMatchObject({ who: "person", text: "I circled this. What is it?" });
     expect(got.sent).toBe(1);
   });
 

@@ -193,7 +193,7 @@ test.describe("the lesson facade in wasm", () => {
     expect(speeds).toContain(1);
   });
 
-  test("a ring round a picture part names the part, and a ring round nothing names nothing", async ({
+  test("a ring round a picture part names the part; a ring round nothing, or with no area, still asks", async ({
     page,
   }) => {
     const ring = (x: number, y: number, r: number): [number, number][] =>
@@ -201,13 +201,19 @@ test.describe("the lesson facade in wasm", () => {
         const angle = (i * Math.PI * 2) / 24;
         return [x + r * Math.cos(angle), y + r * Math.sin(angle)];
       });
-    const [named, nothing, tiny] = await page.evaluate(
+    type Found = {
+      hit: { thing: string; part: string | null } | null;
+      question: string;
+      near: string | null;
+    };
+    const [named, nothing, tiny, unreported] = await page.evaluate(
       ([text, round, empty, line]) => {
-        const { hit } = (window as unknown as Holder).wasm;
+        const { circle } = (window as unknown as Holder).wasm;
         return [
-          JSON.parse(hit(JSON.stringify(round), text)) as { thing: string; part: string | null } | null,
-          JSON.parse(hit(JSON.stringify(empty), text)) as unknown,
-          JSON.parse(hit(JSON.stringify(line), text)) as unknown,
+          JSON.parse(circle(JSON.stringify(round), text)) as Found,
+          JSON.parse(circle(JSON.stringify(empty), text)) as Found,
+          JSON.parse(circle(JSON.stringify(line), text)) as Found,
+          JSON.parse(circle(JSON.stringify(round))) as Found,
         ];
       },
       [
@@ -220,9 +226,17 @@ test.describe("the lesson facade in wasm", () => {
         ],
       ] as const,
     );
-    expect(named).toMatchObject({ thing: "heart", part: "aorta" });
-    expect(nothing).toBeNull();
-    expect(tiny).toBeNull();
+    expect(named).toMatchObject({
+      hit: { thing: "heart", part: "aorta" },
+      question: "I circled the aorta of the heart. What is it?",
+      near: null,
+    });
+    for (const unsure of [nothing, tiny, unreported]) {
+      expect(unsure.hit).toBeNull();
+      expect(unsure.question).toBe("I circled this. What is it?");
+      expect(unsure.near).toMatch(/^the ring \[/);
+    }
+    expect(nothing.near).toContain("[1970,1970,2030,2030] (slide units) is on none of your slide's things");
   });
 
   test("the replay model answers a brief with the lines of its fixture", async ({ page }) => {

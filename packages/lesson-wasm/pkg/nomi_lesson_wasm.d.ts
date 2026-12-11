@@ -34,9 +34,9 @@ export function camera(signals: string, person: string, mode: string): string;
 
 export function camera_tune(): string;
 
-export function default_mode(session: string, stage: string): string;
+export function circle(circle: string, report?: string | null): string;
 
-export function hit(circle: string, report: string): string;
+export function default_mode(session: string, stage: string): string;
 
 export function picture_needs(action: string): string;
 
@@ -54,8 +54,8 @@ export interface InitOutput {
     readonly __wbg_replay_free: (a: number, b: number) => void;
     readonly camera: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly camera_tune: () => [number, number, number, number];
+    readonly circle: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly default_mode: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly hit: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly lesson_board_ink: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly lesson_event: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly lesson_fail: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];

@@ -39,8 +39,7 @@ export type Chip =
   | { chip: "voice_offer" }
   | { chip: "check_this_step" };
 
-export type ChipKind =
-  { type: "engine"; chip: Chip } | { type: "xp"; amount: number } | { type: "circle_missed" };
+export type ChipKind = { type: "engine"; chip: Chip } | { type: "xp"; amount: number };
 
 export type ChipAction = { type: "send"; event: Event } | { type: "voice" };
 
@@ -223,12 +222,7 @@ export const chipItem = (id: number, kind: ChipKind): ChipItem => {
   return {
     id,
     kind,
-    text:
-      kind.type === "xp"
-        ? `+${String(kind.amount)} XP`
-        : engine
-          ? chipText(engine)
-          : "I can't tell what you circled. Circle one thing or type it.",
+    text: kind.type === "xp" ? `+${String(kind.amount)} XP` : chipText(kind.chip),
     button: engine ? chipButton(engine) : null,
     action: engine ? chipAction(engine) : null,
     fades: kind.type !== "engine",
