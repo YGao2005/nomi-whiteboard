@@ -41,17 +41,19 @@ interface VoicePlan {
   voice: VoiceMode;
   notice: boolean;
   speech: boolean;
+  tour: boolean;
 }
 
 const planVoice = (choice: Chosen): VoicePlan => {
   const asked = askedVoice(params.get("voice"));
-  if (choice.mode !== "invite") return { voice: asked ?? "tavus", notice: false, speech: false };
+  if (choice.mode !== "invite") return { voice: asked ?? "tavus", notice: false, speech: false, tour: false };
   const wanted = asked ?? choice.voice ?? "tavus";
   const speech = choice.speech === true;
+  const tour = asked !== "browser" && asked !== "none";
   if (wanted === "tavus" && choice.face === false) {
-    return { voice: speech ? "deepgram" : "browser", notice: true, speech };
+    return { voice: speech ? "deepgram" : "browser", notice: true, speech, tour };
   }
-  return { voice: wanted, notice: false, speech };
+  return { voice: wanted, notice: false, speech, tour };
 };
 
 const decks = {
@@ -111,7 +113,7 @@ const launch = async (
       : {}),
     voice: replayName ? voiceOf(params.get("voice") ?? "none") : voice,
     ...(replay ? { replay } : {}),
-    ...(plan ? { onboarding: { kind: "lesson" as const } } : {}),
+    ...(media || plan?.tour ? { onboarding: { kind: "lesson" as const } } : {}),
     ...(plan?.notice ? { notice: `${NO_FACE} The lesson goes on with voice only.` } : {}),
     ...(plan?.speech || params.get("speech") === "1" ? { speech: true } : {}),
     tavus: {
