@@ -443,7 +443,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     if (picture && picture.style.visibility !== "hidden") {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          if (here?.picture === picture) picture.style.visibility = "hidden";
+          if (here.picture === picture) picture.style.visibility = "hidden";
         });
       });
     }
