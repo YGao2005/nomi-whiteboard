@@ -211,6 +211,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   };
 
   const shell = createShell({
+    micLevel: () => call?.micLevel() ?? null,
     chrome: {
       keys: false,
       onTool: (id) => {
@@ -613,6 +614,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   });
 
   let notices: Notices | null = null;
+  let localVideo: MediaStreamTrack | null = null;
 
   const routeA = async (
     browser: BrowserSpeaker,
@@ -637,6 +639,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         face.attach(kind, track);
       },
       onLocalVideo: (track) => {
+        localVideo = track;
         notices?.setLocalVideo(track);
       },
       onEnd: (reason) => {
@@ -699,6 +702,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         else if (on) shareBoard();
         else unshareBoard();
       });
+      shown.setLocalVideo(localVideo);
       notices = shown;
       shell.slots.top.append(shown.element);
       face.element.append(shown.selfView);

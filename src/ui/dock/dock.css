@@ -473,26 +473,14 @@
 
 .nomi-wave-bar {
   width: 3px;
-  height: 10px;
+  height: 3px;
   border-radius: 99px;
   background: currentcolor;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .nomi-wave-bar {
-    animation: nomi-wave 628ms ease-in-out infinite;
-    animation-delay: calc(var(--nomi-wave-index) * -260ms);
-  }
-}
-
-@keyframes nomi-wave {
-  0%,
-  100% {
-    height: 6px;
-  }
-
-  50% {
-    height: 16px;
+@media (prefers-reduced-motion: reduce) {
+  .nomi-wave-bar:not(:first-child) {
+    display: none;
   }
 }
 

@@ -224,8 +224,8 @@
 
 .nomi-self {
   position: absolute;
+  right: var(--nomi-space-xs);
   bottom: var(--nomi-space-xs);
-  left: var(--nomi-space-xs);
   z-index: 1;
   width: 40px;
   height: 40px;
@@ -234,6 +234,7 @@
   box-shadow: 0 0 0 2px rgb(255 255 255 / 85%);
 }
 
+.nomi-face:not([data-size="full"]) .nomi-self,
 .nomi-self[hidden] {
   display: none;
 }

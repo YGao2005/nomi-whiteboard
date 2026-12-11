@@ -81,6 +81,7 @@ export interface DockEvents {
 export interface LessonDockProps extends DockEvents {
   tips: Tips;
   timeline?: Partial<TimelineEvents>;
+  level?: () => number | null;
 }
 
 export interface LessonDock {
@@ -102,9 +103,10 @@ const isEditable = (target: EventTarget | null): boolean =>
 
 type MicLook = "rest" | "turn" | "live" | "muted" | "quiet";
 
-const micLook = (state: DockState): MicLook => {
+const micLook = (state: DockState, live: boolean): MicLook => {
   if (state.status === "none") return "quiet";
   if (state.hears && isMuted(state)) return "muted";
+  if (live) return "live";
   if (state.status === "listening") return "live";
   if (state.status === "yourTurn" || (state.questionOpen && state.status === "waiting")) return "turn";
   return "rest";
@@ -117,18 +119,15 @@ const workingLine = (state: DockState): string | null => {
   return null;
 };
 
-const wave = () =>
-  el(
-    "span",
-    { class: "nomi-wave" },
-    ...[0, 1, 2, 3].map((n) =>
-      el("span", { class: "nomi-wave-bar", attrs: { style: `--nomi-wave-index: ${n.toString()}` } }),
-    ),
-  );
+const BAR_WEIGHTS = [0.7, 1, 0.85, 0.55];
+const BAR_REST = 3;
+const BAR_PEAK = 16;
+const BAR_FALL = 0.85;
 
 export const createLessonDock = ({
   tips,
   timeline: timelineEvents = {},
+  level = () => null,
   ...events
 }: LessonDockProps): LessonDock => {
   let state: DockState = IDLE_DOCK;
@@ -420,12 +419,40 @@ export const createLessonDock = ({
     );
   };
 
+  let meterFrame = 0;
+  const stopMeter = () => {
+    cancelAnimationFrame(meterFrame);
+    meterFrame = 0;
+  };
+  const meter = () => {
+    const bars = BAR_WEIGHTS.map(() => el("span", { class: "nomi-wave-bar" }));
+    let shown = 0;
+    const tick = () => {
+      const input = level();
+      if (input === null) {
+        paintMic();
+        return;
+      }
+      shown = Math.max(input, shown * BAR_FALL);
+      bars.forEach((bar, n) => {
+        bar.style.height = `${(BAR_REST + (BAR_PEAK - BAR_REST) * shown * (BAR_WEIGHTS[n] ?? 1)).toFixed(1)}px`;
+      });
+      meterFrame = requestAnimationFrame(tick);
+    };
+    tick();
+    return el("span", { class: "nomi-wave" }, ...bars);
+  };
+
   const paintMic = () => {
-    const look = micLook(state);
+    const hearing = state.hears && level() !== null;
+    const look = micLook(state, hearing);
     mic.dataset["state"] = look;
     mic.disabled = !state.hears;
+    stopMeter();
     micGlyph.replaceChildren(
-      look === "live" ? wave() : icon(look === "muted" ? "microphoneOff" : "microphone", { weight: "s" }),
+      hearing && look === "live"
+        ? meter()
+        : icon(look === "muted" || !state.hears ? "microphoneOff" : "microphone", { weight: "s" }),
     );
     const label = state.hears ? (isMuted(state) ? "Unmute" : "Mute") : "Your turn";
     mic.setAttribute("aria-label", label);
@@ -547,6 +574,7 @@ export const createLessonDock = ({
     destroy: () => {
       window.removeEventListener("keydown", keydown);
       clearTimeout(nudgeTimer);
+      stopMeter();
       watcher.stop();
       tape.destroy();
     },
