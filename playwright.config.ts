@@ -26,6 +26,7 @@ const moduleSpecs = [
   "tavus",
   "tavus-notice",
   "tavus-relay",
+  "tavus-v2",
   "tavus-words",
   "ui-bind",
 ].map((name) => `${name}.spec.ts`);

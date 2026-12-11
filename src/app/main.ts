@@ -86,8 +86,9 @@ const launch = async (
     voice: replayName ? voiceOf(params.get("voice") ?? "none") : voiceOf(params.get("voice")),
     ...(replay ? { replay } : {}),
     tavus: {
-      capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : routeA ? "120" : "140")),
+      capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : "600")),
       ...(routeA ? { route: "a" as const } : {}),
+      ...(!routeA && params.get("talk") === "v2" ? { talk: "v2" as const } : {}),
       ...(params.get("micfirst") === "1" ? { micFirst: true } : {}),
       ...(params.has("hidden") ? { hiddenMs: Number(params.get("hidden")) * 1000 } : {}),
       ...(params.has("idle") ? { idleMs: Number(params.get("idle")) * 1000 } : {}),

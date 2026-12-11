@@ -1,0 +1,101 @@
+import { expect, test } from "@playwright/test";
+import {
+  askLineOf,
+  briefOf,
+  doneLineOf,
+  drawerLimit,
+  found,
+  normalize,
+  Reveal,
+  TalkSse,
+  termsIn,
+  termsOfBlock,
+} from "../src/tavus/lines2";
+
+const DRAW = {
+  frame: "new" as const,
+  idea: "a big gear drives a small gear",
+  terms: ["Big gear", "small gear!", "big gear"],
+};
+const block = (name: string, tag: string) =>
+  `thing("${name}", 2, (g, t) => { K.tag(g, "${tag}", [1, 2]); });\n`;
+
+test("brief: the idea and one name per term, unique, one lowercase word", () => {
+  const brief = briefOf(DRAW);
+  expect(brief).toContain('<brief frame="new"');
+  expect(brief).toContain("show: a big gear drives a small gear");
+  expect(brief).toContain("- big | Big gear | your choice");
+  expect(brief).toContain("- small | small gear! | your choice");
+  expect(brief).toContain("- big3 | big gear | your choice");
+  expect(briefOf({ ...DRAW, frame: "open" })).toContain('<brief frame="open"');
+});
+
+test("terms are found in a sentence on word edges, in any case", () => {
+  const said = normalize("The Big, gear turns once.");
+  expect(found(said, "big gear", 0)).toBeGreaterThan(0);
+  expect(found(said, "ear turns", 0)).toBe(-1);
+  expect(
+    termsIn("The small gear spins and the big gear waits.", ["big gear", "small gear", "chain"]),
+  ).toEqual([0, 1]);
+  expect(normalize("  A, b!  c ")).toBe("a b c");
+});
+
+test("block terms: the tags of a block map to term numbers, and an unknown tag maps to none", () => {
+  const terms = ["big gear", "small gear", "chain"];
+  expect(termsOfBlock(terms, ["small gear", "Big gear"])).toEqual([0, 1]);
+  expect(termsOfBlock(terms, ["the chain"])).toEqual([2]);
+  expect(termsOfBlock(terms, ["pedal"])).toEqual([]);
+});
+
+test("reveal: a block comes out before the sentence that names its term, in order, and the rest at the end", () => {
+  const reveal = new Reveal(["big gear", "small gear", "chain"]);
+  const blocks = [block("big", "big gear"), block("small", "small gear"), block("loose", "pedal")];
+  expect(reveal.sentence("Gears trade speed for force.")).toEqual([]);
+  expect(reveal.arrive(blocks.slice(0, 2))).toEqual([]);
+  expect(reveal.sentence("The small gear turns four times.")).toEqual([]);
+  expect(reveal.sentence("The big gear turns once.")).toEqual([blocks[0], blocks[1]]);
+  expect(reveal.arrive(blocks)).toEqual([]);
+  expect(reveal.complete).toBe(false);
+  expect(reveal.finish()).toEqual([blocks[2]]);
+  expect(reveal.complete).toBe(true);
+});
+
+test("reveal: a block that arrives late is pushed at once when its term was already said", () => {
+  const reveal = new Reveal(["big gear", "small gear"]);
+  reveal.sentence("The big gear turns once.");
+  reveal.sentence("The small gear turns four times.");
+  expect(reveal.arrive([block("big", "big gear")])).toEqual([block("big", "big gear")]);
+  expect(reveal.arrive([block("big", "big gear"), block("small", "small gear")])).toEqual([
+    block("small", "small gear"),
+  ]);
+});
+
+test("talk stream: frames split across chunks become events, and a bad frame is skipped", () => {
+  const sse = new TalkSse();
+  const first = sse.push('event: say\ndata: {"text":"One."}\n\nevent: dr');
+  expect(first).toEqual([{ name: "say", data: { text: "One." } }]);
+  const next = sse.push(
+    'aw\ndata: {"idea":"x","terms":["a"]}\n\nevent: x\ndata: nope\n\nevent: end\ndata: {}',
+  );
+  expect(next).toEqual([{ name: "draw", data: { idea: "x", terms: ["a"] } }]);
+  expect(sse.finish()).toEqual([{ name: "end", data: {} }]);
+});
+
+test("ask and done lines: the model's calls become the lesson app's lines", () => {
+  expect(askLineOf({ format: "choice", question: "Which turns faster?", options: ["Big", "Small"] })).toBe(
+    '<ask format="choice">Which turns faster?<option>Big</option><option>Small</option></ask>',
+  );
+  expect(askLineOf({ format: "choice", question: "Why?", options: ["One"] })).toBe(
+    '<ask format="talk">Why?</ask>',
+  );
+  expect(askLineOf({ format: "type", question: "Name it" })).toBe('<ask format="type">Name it</ask>');
+  expect(doneLineOf({})).toBe('<done grade="null" finished="false"/>');
+  expect(doneLineOf({ grade: "partly", finished: true })).toBe('<done grade="partly" finished="true"/>');
+  expect(doneLineOf({ grade: "great" })).toBe('<done grade="null" finished="false"/>');
+});
+
+test("drawer limit: 3D asks get 120 s, others 60 s", () => {
+  expect(drawerLimit(DRAW)).toBe(60_000);
+  expect(drawerLimit({ ...DRAW, idea: "a cube that rotates" })).toBe(120_000);
+  expect(drawerLimit({ ...DRAW, terms: ["the model", "orbit"] })).toBe(120_000);
+});
