@@ -5,10 +5,12 @@ export interface Voice {
   speed: number;
   say(text: string, on: SpeechHandlers): void;
   stop(): void;
+  prefetch?(text: string): void;
 }
 
 export class FallbackSpeaker {
   private active: Voice;
+  private next: Voice | null = null;
   private line: { text: string; on: SpeechHandlers } | null = null;
   fellBack = false;
 
@@ -32,7 +34,20 @@ export class FallbackSpeaker {
     this.secondary.speed = value;
   }
 
+  queue(voice: Voice): void {
+    this.next = voice;
+  }
+
+  prefetch(text: string): void {
+    this.active.prefetch?.(text);
+  }
+
   say(text: string, on: SpeechHandlers): void {
+    if (this.next) {
+      this.active.stop();
+      this.active = this.next;
+      this.next = null;
+    }
     const line = { text, on };
     this.line = line;
     this.active.say(text, {

@@ -50,8 +50,13 @@ export const checkKeys = async (keys: Keys, options: Probes = {}): Promise<void>
   await Promise.all([checkAnthropic(keys.anthropic, options), checkTavus(keys.tavus, options)]);
 };
 
+export type ServedVoice = "tavus" | "deepgram" | "browser";
+
 export interface InviteStatus {
   lessonsLeft: number | null;
+  face: boolean;
+  voice?: ServedVoice;
+  speech: boolean;
 }
 
 export const checkInvite = async (code: string, options: Probes = {}): Promise<InviteStatus> => {
@@ -63,9 +68,26 @@ export const checkInvite = async (code: string, options: Probes = {}): Promise<I
     ai?: unknown;
     tavus?: unknown;
     lessons_left?: unknown;
+    tavus_seconds_left?: unknown;
+    budget_left_usd?: unknown;
+    voice?: unknown;
+    speech?: unknown;
   };
-  if (body.ai !== true || body.tavus !== true) {
+  if (body.ai !== true) {
     throw new ProblemError({ provider: "gateway", status: 403, detail: "demo_off" });
   }
-  return { lessonsLeft: typeof body.lessons_left === "number" ? body.lessons_left : null };
+  const lessonsLeft = typeof body.lessons_left === "number" ? body.lessons_left : null;
+  const budgetLeft = typeof body.budget_left_usd === "number" ? body.budget_left_usd : null;
+  if (lessonsLeft === 0 || (budgetLeft !== null && budgetLeft <= 0)) {
+    throw new ProblemError({ provider: "gateway", status: 429, detail: "daily_limit" });
+  }
+  const seconds = typeof body.tavus_seconds_left === "number" ? body.tavus_seconds_left : null;
+  const voice =
+    body.voice === "tavus" || body.voice === "deepgram" || body.voice === "browser" ? body.voice : undefined;
+  return {
+    lessonsLeft,
+    face: body.tavus === true && (seconds === null || seconds > 0),
+    ...(voice === undefined ? {} : { voice }),
+    speech: body.speech === true,
+  };
 };

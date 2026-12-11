@@ -11,6 +11,8 @@ import { takeMic, type Media } from "../start/mic-card";
 import { mountStart } from "../start/screen";
 import { installPictureServer } from "../pictures/shelf";
 import { GatewayPictures } from "../pictures/source";
+import { NO_FACE } from "../tavus/errors";
+import { gatewayStarts } from "../lesson/start";
 import { createFakeMic } from "../tavus/fake-mic";
 import { mountLesson, type VoiceMode } from "./app";
 
@@ -30,8 +32,29 @@ const code =
       ? ""
       : (sessionStorage.getItem(CODE_KEY) ?? ""));
 
-const voiceOf = (value: string | null): VoiceMode =>
-  value === "browser" || value === "none" || value === "tavus" ? value : "tavus";
+const askedVoice = (value: string | null): VoiceMode | null =>
+  value === "browser" || value === "none" || value === "tavus" || value === "deepgram" ? value : null;
+
+const voiceOf = (value: string | null): VoiceMode => askedVoice(value) ?? "tavus";
+
+interface VoicePlan {
+  voice: VoiceMode;
+  notice: boolean;
+  speech: boolean;
+  tour: boolean;
+}
+
+const planVoice = (choice: Chosen): VoicePlan => {
+  const asked = askedVoice(params.get("voice"));
+  if (choice.mode !== "invite") return { voice: asked ?? "tavus", notice: false, speech: false, tour: false };
+  const wanted = asked ?? choice.voice ?? "tavus";
+  const speech = choice.speech === true;
+  const tour = asked !== "browser" && asked !== "none";
+  if (wanted === "tavus" && choice.face === false) {
+    return { voice: speech ? "deepgram" : "browser", notice: true, speech, tour };
+  }
+  return { voice: wanted, notice: false, speech, tour };
+};
 
 const decks = {
   ...import.meta.glob<string>("../../packages/lesson-wasm/test/fixtures/decks/*/*.jsonl", {
@@ -62,7 +85,9 @@ const launch = async (
   inviteCode: string,
   startNow: boolean,
   media?: Promise<Media>,
+  plan?: VoicePlan,
 ): Promise<void> => {
+  const voice = plan?.voice ?? voiceOf(params.get("voice"));
   let noteMark: (name: string, detail?: string) => void = () => undefined;
   const fakeMic =
     params.get("fakemic") === "1"
@@ -83,9 +108,17 @@ const launch = async (
     topic: params.get("topic") ?? choice?.topic ?? "How a cache speeds up reads",
     ...(own ? { transport: new DirectTransport(own.anthropic) } : {}),
     ...(pictures ? { pictures } : {}),
-    voice: replayName ? voiceOf(params.get("voice") ?? "none") : voiceOf(params.get("voice")),
+    ...(inviteCode !== "" && !own && !replay
+      ? { starts: gatewayStarts({ url: gateway, code: inviteCode }) }
+      : {}),
+    voice: replayName ? voiceOf(params.get("voice") ?? "none") : voice,
     ...(replay ? { replay } : {}),
-    ...(media ? { onboarding: { kind: "lesson" as const } } : {}),
+    ...(media || plan?.tour ? { onboarding: { kind: "lesson" as const } } : {}),
+    ...(plan?.notice ? { notice: `${NO_FACE} The lesson goes on with voice only.` } : {}),
+    ...(plan?.speech || params.get("speech") === "1" ? { speech: true } : {}),
+    ...(params.get("talkover") === "1" || params.get("talkover") === "0"
+      ? { talkOver: params.get("talkover") === "1" }
+      : {}),
     tavus: {
       capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : "600")),
       ...(routeA ? { route: "a" as const } : {}),
@@ -131,14 +164,15 @@ if (direct) {
     code: hashCode ?? undefined,
     probes: { gateway },
     onReady: (choice) => {
+      const plan = planVoice(choice);
       const media =
-        voiceOf(params.get("voice")) === "tavus" && params.get("fakemic") !== "1"
+        plan.voice === "tavus" && params.get("fakemic") !== "1"
           ? takeMic({ host: document.body })
           : undefined;
       remember(choice);
       document.body.classList.remove("start-page");
       root.replaceChildren();
-      void launch(choice, choice.mode === "invite" ? choice.code : "", true, media);
+      void launch(choice, choice.mode === "invite" ? choice.code : "", true, media, plan);
     },
   });
 }

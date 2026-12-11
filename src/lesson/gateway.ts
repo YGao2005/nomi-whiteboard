@@ -18,7 +18,7 @@ export const userContent = (chat: Chat): string | { type: string; [field: string
       ]
     : chat.user;
 
-interface Refusal {
+export interface Refusal {
   message: string;
   limit: boolean;
   resetAt?: number;
@@ -31,7 +31,7 @@ const resetOf = (response: Response, body: { reset_at?: unknown }): number | und
   return Number.isFinite(seconds) && seconds > 0 ? Date.now() + seconds * 1000 : undefined;
 };
 
-const refusal = async (response: Response): Promise<Refusal> => {
+export const refusal = async (response: Response): Promise<Refusal> => {
   const text = await response.text().catch(() => "");
   let body: { error?: unknown; limit?: unknown; reset_at?: unknown } = {};
   try {
