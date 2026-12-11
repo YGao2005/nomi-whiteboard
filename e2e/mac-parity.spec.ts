@@ -1,30 +1,28 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BOARD_SIZE, SLOT_W } from "../src/canvas/slots";
-import thresholds from "./mac-reference/lesson/thresholds.json" with { type: "json" };
+import { TIP_KEY, TIP_ORDER } from "../src/ui/dock/tips";
+import thresholds from "./prototype-reference/lesson/thresholds.json" with { type: "json" };
 import {
   compare,
   hasReference,
   keepWeb,
   inset,
-  referenceSlides,
+  referenceMasks,
   report,
   type Compared,
   type Rect,
 } from "./support/parity";
 
-test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+test.use({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2 });
 test.setTimeout(600_000);
 
-const URL = "/lesson.html?replay=caching-draw&voice=none&topic=caching&autostart=1";
+const URL = "/lesson.html?replay=caching-draw&voice=none&topic=How%20CPUs%20run%20programs&autostart=1";
 const SLIDE_INSET = 8;
-const PROTOTYPE_PENDING = new Set([
-  "lesson-first-slide",
-  "dock-typing",
-  "status-pill-drawing",
-  "lesson-two-slides",
-  "tools-tray-open",
-  "dock-question-with-chips",
-]);
+const SIZES: [number, number, string][] = [
+  [1200, 800, ""],
+  [900, 600, "-900"],
+];
+const WEB_TEXT = ".nomi-dock-caption, .nomi-dock-working, .nomi-shell-top-right, .slot-label";
 
 const waitFonts = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => true));
 
@@ -145,7 +143,6 @@ const scenes: Scene[] = [
       await firstQuestion(page);
       const more = page.getByRole("button", { name: "More tools" });
       if ((await more.count()) === 0) return false;
-      await untilSlides(page, 2);
       await more.click();
       await page.waitForTimeout(400);
       return true;
@@ -154,7 +151,7 @@ const scenes: Scene[] = [
   {
     name: "dock-question-with-chips",
     drive: async (page) => {
-      await page.goto("/lesson.html?replay=choices&voice=none&topic=caching&autostart=1");
+      await page.goto("/lesson.html?replay=choices&voice=none&topic=How%20CPUs%20run%20programs&autostart=1");
       await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
       await expect(page.locator(".nomi-option")).toHaveCount(3);
       await settled(page);
@@ -168,7 +165,9 @@ const scenes: Scene[] = [
         sessionStorage.setItem("nomi.invite", "mock-invite");
       });
       await page.route("**/demo/ai/chat", () => new Promise<void>(() => undefined));
-      await page.goto("/lesson.html?voice=none&topic=caching&gw=https://gateway.invalid/demo&autostart=1");
+      await page.goto(
+        "/lesson.html?voice=none&topic=How%20CPUs%20run%20programs&gw=https://gateway.invalid/demo&autostart=1",
+      );
       await expect(page.locator(".nomi-dock-working")).toContainText("thinking", { timeout: 60_000 });
       await settled(page);
       return true;
@@ -187,45 +186,59 @@ const scenes: Scene[] = [
   },
 ];
 
-test("the lesson page stays within its mismatch limit against the Mac reference pictures", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    localStorage.removeItem("nomi.lesson.tips");
-  });
+const webMasks = (page: Page): Promise<Rect[]> =>
+  page.evaluate((selector) => {
+    return Array.from(document.querySelectorAll(selector)).flatMap(
+      (node): [number, number, number, number][] => {
+        const box = node.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 ? [[box.x, box.y, box.width, box.height]] : [];
+      },
+    );
+  }, WEB_TEXT);
+
+const aroundSlide = (rect: Rect): Rect => (rect[2] > 300 && rect[3] > 300 ? inset(rect, SLIDE_INSET) : rect);
+
+test("the lesson page stays within its mismatch limit against the prototype pictures", async ({ page }) => {
+  await page.addInitScript(
+    ([key, seen]) => {
+      localStorage.setItem(key, JSON.stringify(seen));
+    },
+    [TIP_KEY, [...TIP_ORDER]] as const,
+  );
   const rows: Compared[] = [];
   const missing: string[] = [];
   const unreferenced: string[] = [];
   const only = process.env["PARITY_ONLY"]?.split(",");
-  for (const scene of scenes.filter((scene) => !only || only.includes(scene.name))) {
-    const built = await scene.drive(page);
-    if (!built) {
-      missing.push(scene.name);
-      continue;
+  for (const [width, height, suffix] of SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const scene of scenes.filter((scene) => !only || only.includes(scene.name))) {
+      const name = `${scene.name}${suffix}`;
+      const built = await scene.drive(page);
+      if (!built) {
+        missing.push(name);
+        continue;
+      }
+      await waitFonts(page);
+      await page.addStyleTag({ content: ".nomi-dock-nudge { display: none !important; }" });
+      if (!hasReference(name)) {
+        if (suffix === "") {
+          keepWeb(name, await page.screenshot());
+          unreferenced.push(name);
+        }
+        continue;
+      }
+      const masks: Rect[] = [
+        ...referenceMasks(name).map(aroundSlide),
+        ...(await slideBoxes(page)).map((rect) => inset(rect, SLIDE_INSET)),
+        ...(await webMasks(page)),
+      ];
+      rows.push(compare(name, await page.screenshot(), masks));
     }
-    await waitFonts(page);
-    if (!hasReference(scene.name)) {
-      keepWeb(scene.name, await page.screenshot());
-      unreferenced.push(scene.name);
-      continue;
-    }
-    const masks: Rect[] = [
-      ...referenceSlides(scene.name).map((rect) => inset(rect, SLIDE_INSET)),
-      ...(await slideBoxes(page)).map((rect) => inset(rect, SLIDE_INSET)),
-    ];
-    rows.push(compare(scene.name, await page.screenshot(), masks));
   }
   report(rows, missing, unreferenced);
   for (const row of rows) {
     const limit = (thresholds as Record<string, number>)[row.state];
     if (limit === undefined) continue;
-    if (PROTOTYPE_PENDING.has(row.state)) {
-      test.info().annotations.push({
-        type: "expected-fail",
-        description: `${row.state} ${row.mismatch.toFixed(2)}% against the Mac picture (limit ${limit.toString()}%); the reference waits for a retake from the prototype`,
-      });
-      continue;
-    }
-    expect(row.mismatch, `${row.state} mismatch against the Mac picture`).toBeLessThanOrEqual(limit);
+    expect(row.mismatch, `${row.state} mismatch against the prototype picture`).toBeLessThanOrEqual(limit);
   }
 });

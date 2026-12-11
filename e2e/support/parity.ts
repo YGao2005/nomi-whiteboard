@@ -4,7 +4,7 @@ import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 
 export const SCALE = 2;
-export const REFERENCE_DIR = join(import.meta.dirname, "..", "mac-reference", "lesson");
+export const REFERENCE_DIR = join(import.meta.dirname, "..", "prototype-reference", "lesson");
 export const OUT_DIR = join(import.meta.dirname, "..", "..", "test-results", "mac-parity");
 
 export type Rect = [number, number, number, number];
@@ -43,22 +43,8 @@ export const keepWeb = (state: string, png: Buffer): void => {
   writeFileSync(join(OUT_DIR, `${state}.web.png`), png);
 };
 
-export const referenceSlides = (state: string): Rect[] => {
-  const board = JSON.parse(readFileSync(join(REFERENCE_DIR, `${state}.state.json`), "utf8")) as {
-    camera: { x: number; y: number; zoom: number };
-    canvasTop: number;
-    kinds: { kind: string; box: Rect }[];
-  };
-  const { x, y, zoom } = board.camera;
-  return board.kinds
-    .filter((kind) => kind.kind === "slide")
-    .map(({ box }) => [
-      (box[0] - x) * zoom,
-      (box[1] - y) * zoom + board.canvasTop,
-      box[2] * zoom,
-      box[3] * zoom,
-    ]);
-};
+export const referenceMasks = (state: string): Rect[] =>
+  (JSON.parse(readFileSync(join(REFERENCE_DIR, `${state}.json`), "utf8")) as { masks: Rect[] }).masks;
 
 const half = (png: PNG): PNG => {
   const out = new PNG({ width: png.width >> 1, height: png.height >> 1 });
@@ -113,7 +99,7 @@ const blocks = (png: PNG): PNG => {
 };
 
 const TITLE_BAR_HEIGHT = 53;
-const MAC_TITLE_FROM = 140;
+const MAC_TITLE_FROM = 112;
 const WEB_TITLE_FROM = 16;
 const MAC_TITLE_WIDTH = 220;
 
