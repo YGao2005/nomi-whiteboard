@@ -38,6 +38,8 @@ import {
 import { CallWatch } from "../tavus/watch";
 import { GETTING_READY_TEXT, MIC_FIRST_TEXT, NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
 import { el } from "../ui/dom";
+import { icon } from "../ui/icons";
+import type { Stroke } from "../host/messages";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
 import { createLessonMenu, type LessonMenu } from "../ui/shell/lesson-menu";
 import { createShell, type Shell } from "../ui/shell/shell";
@@ -46,6 +48,7 @@ import { BrowserEars, hasBrowserEars } from "./browser-ears";
 import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
 import { gated, heldClock } from "./gated";
 import { startOnboarding, type Onboarding } from "./onboarding";
+import { runEnding, type Complete } from "./ending";
 import type { SessionKind } from "./tour";
 import { LessonCanvas } from "./lesson-canvas";
 
@@ -148,6 +151,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let watch: CallWatch | null = null;
   let menu: LessonMenu | null = null;
   let tour: Onboarding | null = null;
+  let typedTo: ((text: string) => void) | null = null;
+  let strokeTo: ((stroke: Stroke) => void) | null = null;
+  let complete: Complete | null = null;
+  let minuteTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTool = "selection";
   let begun = false;
   let ended = false;
@@ -195,7 +202,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     dock: {
       onSubmit: (text) => {
         mark("typed", text);
-        controller?.submit(text);
+        if (typedTo) typedTo(text);
+        else controller?.submit(text);
       },
       onAnswer: (option) => {
         mark("chip", option);
@@ -265,7 +273,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     controller?.pen(down);
   };
   canvas.onStroke = (slide, stroke) => {
-    controller?.stroke(slide, stroke);
+    if (strokeTo) strokeTo(stroke);
+    else controller?.stroke(slide, stroke);
   };
   canvas.onZoom = (zoom) => {
     shell.corner.setPercent(zoom * 100);
@@ -330,10 +339,73 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   shell.element.append(cover);
   root.dataset["app"] = "idle";
 
-  const finish = async (outcome: LessonOutcome | null) => {
+  const download = async (): Promise<boolean> => {
+    const blob = await canvas.picture();
+    if (!blob) return false;
+    const link = el("a", {
+      attrs: {
+        href: URL.createObjectURL(blob),
+        download: `${(input.value.trim() || topic).replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 60)}.png`,
+      },
+    });
+    link.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(link.href);
+    }, 10_000);
+    mark("board-saved");
+    return true;
+  };
+
+  const ending = (capped: boolean) => {
+    binding?.destroy();
+    face.element.remove();
+    shell.setDock({
+      running: true,
+      caption: null,
+      questionOpen: false,
+      options: [],
+      drawQuestion: false,
+      notice: null,
+      heard: "",
+    });
+    root.dataset["app"] = "checking";
+    typedTo = () => undefined;
+    void runEnding(
+      {
+        show: (node) => {
+          shell.dock.slots.intro.replaceChildren(node);
+        },
+        complete,
+        topic: input.value.trim() || topic,
+        transcript: () =>
+          (controller?.state.visibleTranscript ?? []).map((line) => `${line.who}: ${line.text}`),
+        things: () => canvas.things,
+        pen: setPen,
+        onStroke: (handler) => {
+          strokeTo = handler;
+        },
+        onTyped: (handler) => {
+          typedTo = handler ?? (() => undefined);
+        },
+        save: download,
+        startNew: () => {
+          location.reload();
+        },
+        note: mark,
+      },
+      capped,
+    ).then(() => {
+      root.dataset["app"] = "ended";
+    });
+  };
+
+  const finish = async (outcome: LessonOutcome | null, capped = false) => {
     if (ended) return;
     ended = true;
-    mark("lesson-ended", outcome?.how ?? "");
+    clearTimeout(minuteTimer);
+    minuteTimer = undefined;
+    for (const pill of shell.slots.top.querySelectorAll("[data-minute]")) pill.remove();
+    mark("lesson-ended", outcome?.how ?? (capped ? "cap" : ""));
     root.dataset["app"] = "ended";
     await call?.end("leave");
     face.clear();
@@ -344,6 +416,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     ears?.stop();
     shell.setDock({ running: false });
     menu?.element.remove();
+    if (tour && (controller?.state.frames.length ?? 0) > 0) {
+      ending(capped);
+      return;
+    }
     card.querySelector("h1")?.replaceChildren("Lesson ended");
     card.querySelector(".nomi-app-lede")?.replaceChildren(stopped?.text ?? "Thanks for learning with Nomi.");
     input.hidden = true;
@@ -362,9 +438,28 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     cover.hidden = false;
   };
 
-  const endLesson = (): Promise<void> => {
+  const endLesson = (capped = false): Promise<void> => {
     controller?.stop();
-    return finish(null);
+    return finish(null, capped);
+  };
+
+  const warnLastMinute = (capSeconds: number) => {
+    if (!tour) return;
+    minuteTimer = setTimeout(
+      () => {
+        if (ended) return;
+        mark("one-minute-left");
+        shell.slots.top.append(
+          el(
+            "span",
+            { class: "nomi-pill end-minute", attrs: { role: "status", "data-minute": "" } },
+            icon("clock", { size: "s" }),
+            "1 minute left",
+          ),
+        );
+      },
+      Math.max(capSeconds - 60, 0) * 1000,
+    );
   };
 
   const speakerFor = async (chosen: () => void): Promise<void> => {
@@ -405,6 +500,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onEnd: (reason) => {
         mark("call-ended", reason);
+        if (reason === "cap" && tour && !ended) {
+          void endLesson(true);
+          return;
+        }
         if (reason !== "leave" && !ended) {
           fallback?.fallBack();
           controller?.alwaysListen(false);
@@ -425,6 +524,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     chosen();
     try {
       await call.start();
+      warnLastMinute(tavus.capSeconds ?? 140);
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, 8000);
         const off = call?.subscribe((event) => {
@@ -505,6 +605,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onEnd: (reason) => {
         mark("call-ended", reason);
+        if (reason === "cap" && tour && !ended) {
+          void endLesson(true);
+          return;
+        }
         stopFace.hidden = true;
         face.clear();
         face.element.remove();
@@ -515,6 +619,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     shell.slots.top.append(stopFace, faceSeconds);
     try {
       await call.start();
+      warnLastMinute(tavus.capSeconds ?? 120);
     } catch (error) {
       const described = describeStartError(error);
       mark("call-failed", described.code);
@@ -684,6 +789,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         (options.replay
           ? new ReplayTransport({ fixtures: options.replay, clock: realClock })
           : (talker ?? new GatewayTransport({ url: gateway, code })));
+      const writer =
+        options.transport ?? (options.replay ? null : new GatewayTransport({ url: gateway, code }));
+      complete = writer?.complete ? writer.complete.bind(writer) : null;
       const transport = tapFailures(gated(base, gate), (failure) => {
         mark("model-failed", failure.detail.slice(0, 80));
         stopped = failure;
