@@ -5,7 +5,7 @@ A tutor talks with you and draws on an infinite canvas, one step at a time. You 
 
 See it with no key and no sign-in: [a saved lesson on the hosted site](https://ygao2005.github.io/nomi-whiteboard/lesson.html?replay=caching-draw&autostart=1).
 
-This repository is private for now. It holds no secrets: never commit a key, a token, or a `.env` file.
+This repository holds no secrets: never commit a key, a token, or a `.env` file.
 
 ## Try it (hosted)
 
@@ -174,4 +174,13 @@ Check a hosted site with `HOSTED_URL=<site> pnpm exec playwright test -c playwri
 
 ## License
 
-No license has been chosen yet. See `LICENSE`.
+MIT, see `LICENSE`. These parts keep their own licenses:
+
+| Path                                           | License                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------ |
+| `vendor/board-runtime/three.min.js`            | MIT, `vendor/board-runtime/three.LICENSE`                                |
+| `vendor/packs/tabler@2`, `src/ui/icons/tabler` | MIT, Tabler Icons (`src/ui/icons/tabler/LICENSE.txt`)                    |
+| `vendor/packs/anatomy@2`                       | CC BY 4.0, Servier Medical Art (`pack.json` names the source)            |
+| `vendor/packs/health-icons@3`                  | CC0 1.0, Health Icons                                                    |
+| `src/ui/fonts/`                                | SIL Open Font License 1.1: Inter, DM Sans, IBM Plex Mono, Source Serif 4 |
+| `@daily-co/daily-js` (a dependency)            | BSD 2-Clause                                                             |
