@@ -1,7 +1,7 @@
 Board.tags = (() => {
   const { clamp, ease } = Board.math;
   const W = 1280, H = 720, BAND = 656, FPS = 10, FADE = 0.3, MERGE = 0.6, CELL = 4, CW = W / CELL, CH = H / CELL;
-  const BG = "#fbfbf8", INK = "#1d2330", MUTED = "#8f96a3", STICKY_COST = 3, STICKY_BONUS = 1e6, INK_COST = 14, TEXT_OVER = 60, FAR = 40, FAR_EM = 1.5, PARK_MOST = 520, PARK_PER = 8, INSIDE_COST = 0.5, WRAP_EM = 12, WRAP_CHARS = 160, LINE = 1.15, TIP = 12, PART_INSET = 3, INK_PAD = 3, BOX_INK = 2, SCAN_SPOTS = 12000;
+  const BG = "#fbfbf8", INK = "#1d2330", MUTED = "#8f96a3", STICKY_COST = 3, STICKY_BONUS = 1e6, INK_COST = 14, TEXT_OVER = 60, FAR = 40, FAR_EM = 1.5, PARK_MOST = 520, PARK_PER = 8, INSIDE_COST = 0.5, WRAP_EM = 12, WRAP_FORCE_EM = 6, OFF_CENTRE_COST = 10, REACH_EM = 2, CENTRED_SLACK = 0.15, WRAP_CHARS = 160, LINE = 1.15, TIP = 12, PART_INSET = 3, INK_PAD = 3, BOX_INK = 2, SCAN_SPOTS = 12000;
   const PARTS_ONLY = [], TAG_PX = 28;
   const tagPx = () => Board.pen.tagPx();
   const font = (s, w = 500) => Board.pen.font(Math.max(tagPx(), s), w);
@@ -34,7 +34,9 @@ Board.tags = (() => {
   const linesOf = (e) => {
     if (e.lines) return e.lines;
     e.lines = [e.s];
-    if (e.chip || e.s.length > WRAP_CHARS || e.s.split(" ").length < 3 || measured(e, e.s) <= WRAP_EM * e.size) return e.lines;
+    const words = e.s.split(" ").length;
+    if (e.chip || e.s.length > WRAP_CHARS || words < 2 || (!e.wrap && words < 3)) return e.lines;
+    if (e.wrap ? measured(e, e.s) <= WRAP_FORCE_EM * e.size : measured(e, e.s) <= WRAP_EM * e.size) return e.lines;
     const half = e.s.length / 2, cuts = [...e.s.matchAll(/ /g)].map((m) => m.index).sort((a, b) => Math.abs(a - half) - Math.abs(b - half)).slice(0, 3);
     let best = Infinity;
     for (const i of cuts) {
@@ -216,7 +218,13 @@ Board.tags = (() => {
       return fig.hits.box({ x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }, pad);
     };
     const alignOf = (cand) => (cand.park || cand.dir === "in" || cand.dir === "N" || cand.dir === "S" ? "center" : cand.dir.includes("W") ? "right" : "left");
+    const lined = (e, cand) => {
+      const on = !!(cand && cand.wrap);
+      if (!!e.wrap !== on) { e.wrap = on; e.lines = null; }
+      return e;
+    };
     const textRect = (e, box, cand) => {
+      lined(e, cand);
       const w = widthOf(e), h = textHeight(e), align = alignOf(cand);
       const pad = padOf(e), x = align === "center" ? box.x + (box.w - w) / 2 : align === "left" ? box.x + pad : box.x + box.w - pad - w;
       return { x, y: box.y + (box.h - h) / 2, w, h };
@@ -267,15 +275,19 @@ Board.tags = (() => {
       return { dir: best.dir, gap: best.gap };
     };
 
-    const solve = (sp, a, b, prev, bonus = -3, sticky = null) => {
-      const e0 = entry(sp.id, a), [bw, bh] = sizeOf(sp, a, b);
+    const solve = async (sp, a, b, prev, bonus = -3, sticky = null) => {
+      const e0 = entry(sp.id, a);
+      let [bw, bh] = sizeOf(sp, a, b), wrapped = false;
       const ks = []; for (let k = a; k <= b; k++) ks.push(k);
       const lastFirst = [b, ...ks.slice(0, -1)];
       let snug = false;
       const cost = (k, box, at, cand) => costAt(sp.id, k, box, at, cand, snug ? (k === b ? 2 : 1) : 0);
       const pref = (d) => e0.side === d && !CORNERS.includes(d) ? -1 : rankOf(d, a0);
       let best = null;
+      const offCentre = (c) => (c.park ? (thinUp(a0) ? Math.abs(c.park.y + bh / 2 - mid.y) > bh * 0.15 : Math.abs(c.park.x + bw / 2 - mid.x) > bw * 0.15) : CORNERS.includes(c.dir) || (INSIDE[c.dir] && c.dir !== "in"));
       const tryCand = (cand, base) => {
+        if (wrapped) cand = { ...cand, wrap: true };
+        base += offCentre(cand) ? OFF_CENTRE_COST : 0;
         if (best && base >= best.cost) return;
         let sum = 0, bad = 0;
         for (const k of lastFirst) {
@@ -300,8 +312,9 @@ Board.tags = (() => {
       };
       let cx = 0, cy = 0; ks.forEach((k) => { const p = centre(entry(sp.id, k).at); cx += p[0]; cy += p[1]; });
       const mid = { x: cx / ks.length, y: cy / ks.length, w: 0, h: 0 };
-      const parked = (x0, x1, dx, y0, y1, dy) => {
+      const parked = async (x0, x1, dx, y0, y1, dy) => {
         for (let y = y0; y <= y1; y += dy) for (let x = x0; x <= x1; x += dx) {
+          if (x === x0) await Board.breathe();
           const box = { x, y, w: bw, h: bh }, L = boxDist(box, mid);
           if (L < 28 || L > PARK_MOST || ks.some((k) => { const t = entry(sp.id, k).at; return (t.w || t.h) && overlap(box, t); })) continue;
           const base = 6 + L / PARK_PER + (thinUp(a0) ? Math.abs(y + bh / 2 - mid.y) : Math.abs(x + bw / 2 - mid.x)) / CENTRE_PER;
@@ -310,26 +323,44 @@ Board.tags = (() => {
         }
       };
       const board = () => parked(8, W - 8 - bw, 16, 76, BAND - bh, 12);
-      const beside = () => {
+      const beside = async (centredOnly = false) => {
         const u = ks.reduce((r, k) => {
           const t = entry(sp.id, k).at, x = Math.min(r.x, t.x), y = Math.min(r.y, t.y);
           return { x, y, w: Math.max(r.x + r.w, t.x + t.w) - x, h: Math.max(r.y + r.h, t.y + t.h) - y };
         }, a0);
-        const x0 = Math.max(8, Math.ceil(u.x - bw - farOf(e0))), x1 = Math.min(W - 8 - bw, Math.floor(u.x + u.w + farOf(e0)));
-        const y0 = Math.max(76, Math.ceil(u.y - bh - farOf(e0))), y1 = Math.min(BAND - bh, Math.floor(u.y + u.h + farOf(e0)));
+        const far = farOf(e0), reach = centredOnly ? REACH_EM * far : far;
+        const slack = centredOnly ? CENTRED_SLACK : Infinity, thin = thinUp(a0);
+        const x0 = Math.max(8, Math.ceil(u.x - bw - far), thin ? 0 : Math.floor(mid.x - bw / 2 - slack * bw)), x1 = Math.min(W - 8 - bw, Math.floor(u.x + u.w + far), thin ? Infinity : Math.ceil(mid.x - bw / 2 + slack * bw));
+        const y0 = Math.max(76, Math.ceil(u.y - bh - reach), thin ? Math.floor(mid.y - bh / 2 - slack * bh) : 0), y1 = Math.min(BAND - bh, Math.floor(u.y + u.h + reach), thin ? Math.ceil(mid.y - bh / 2 + slack * bh) : Infinity);
         const m = Math.max(1, Math.ceil(Math.sqrt(((x1 - x0) / 4) * ((y1 - y0) / 2) / SCAN_SPOTS)));
-        parked(x0, x1, 4 * m, y0, y1, 2 * m);
+        await parked(x0, x1, 4 * m, y0, y1, 2 * m);
       };
-      sides();
-      if (best.bad > 0) beside();
-      if (best.bad > 0) board();
+      const search = async () => {
+        sides();
+        if (best.bad > 0) await beside();
+        else if (offCentre(best)) await beside(true);
+        if (best.bad > 0) await board();
+      };
+      const wrap = (on) => {
+        wrapped = on;
+        for (const k of ks) { const e = entry(sp.id, k); e.wrap = on; e.lines = null; }
+        [bw, bh] = sizeOf(sp, a, b);
+      };
+      await search();
+      if ((best.bad > 0 || offCentre(best)) && !wrapped) {
+        const flat = best;
+        best = null;
+        wrap(true);
+        await search();
+        if (!best || best.cost > flat.cost - 1) { wrap(false); best = flat; }
+      }
       const lies = () => { const at = entry(sp.id, b).at; return costAt(sp.id, b, best.park || followBox(best, at, bw, bh), at, best, 2) === Infinity; };
       if (lies()) {
         const roomy = best;
         best = null; snug = true;
         sides();
-        if (!best || best.bad > 0) beside();
-        if (!best || best.bad > 0) board();
+        if (!best || best.bad > 0) await beside();
+        if (!best || best.bad > 0) await board();
         snug = false;
         best = best || roomy;
       }
@@ -351,7 +382,7 @@ Board.tags = (() => {
       const gname = entry(sp.id, sp.a).group;
       if (gname && !shared.has(gname)) shared.set(gname, groupCand(groups.get(gname)));
       const first = entry(sp.id, sp.a), stay = carry && first.persist && sp.a === 0 && first.thing !== undefined ? carry.get(`${first.thing}#${first.call}`) : null;
-      let pieces = [gname ? solve(sp, sp.a, sp.b, shared.get(gname), -10, stay) : solve(sp, sp.a, sp.b, undefined, undefined, stay)];
+      let pieces = [gname ? await solve(sp, sp.a, sp.b, shared.get(gname), -10, stay) : await solve(sp, sp.a, sp.b, undefined, undefined, stay)];
       if (pieces[0].cand.bad > 0.02) {
         const words = []; for (let k = sp.a + 1; k <= sp.b; k++) { const u = frames[k - 1].tags.get(sp.id), v = frames[k].tags.get(sp.id); if (u && v && u.s.replace(/[\d.,]+/g, "#") !== v.s.replace(/[\d.,]+/g, "#")) words.push(k); }
         const cuts = [...new Set(words)].filter((k) => k > sp.a && k <= sp.b).sort((x, y) => x - y);
@@ -359,10 +390,10 @@ Board.tags = (() => {
           for (let k = sp.a; k <= sp.b; k++) placed[k].pop();
           const edges = [sp.a, ...cuts, sp.b + 1];
           const split = [];
-          edges.slice(0, -1).forEach((s, i) => split.push(solve(sp, s, edges[i + 1] - 1, split[i - 1] && strip(split[i - 1].cand))));
+          for (let i = 0; i < edges.length - 1; i++) split.push(await solve(sp, edges[i], edges[i + 1] - 1, split[i - 1] && strip(split[i - 1].cand)));
           const worse = (ps) => ps.reduce((m, p) => m + p.cand.bad * (p.b - p.a + 1), 0);
           if (worse(split) < worse(pieces) * 0.5) pieces = split;
-          else { for (let k = sp.a; k <= sp.b; k++) placed[k].pop(); pieces = [solve(sp, sp.a, sp.b)]; }
+          else { for (let k = sp.a; k <= sp.b; k++) placed[k].pop(); pieces = [await solve(sp, sp.a, sp.b)]; }
         }
       }
       let e = sp.b / FPS, last = entry(sp.id, sp.b);
@@ -432,6 +463,7 @@ Board.tags = (() => {
     const pointerOf = (e, box, cand) => (leads(cand) || boxDist(textRect(e, box, cand), e.at) > farOf(e) ? leaderEnds(box, e.at) : null);
     const drawTag = (g, e, box, cand, alpha, fill) => {
       if (alpha <= 0.001) return;
+      lined(e, cand);
       g.save(); g.globalAlpha = alpha;
       const lead = pointerOf(e, box, cand);
       if (lead) {
@@ -494,7 +526,7 @@ Board.tags = (() => {
       const cur = pl.pieces[pl.pieces.length - 1];
       const box = boxAt(cur, pl.last.at);
       const text = textRect(pl.last, box, cur.cand), leader = pointerOf(pl.last, box, cur.cand), gap = boxDist(text, pl.last.at);
-      placedAt.set(`${pl.last.thing}#${pl.last.call}`, { ...text, leader, gap, on: onOf(pl.last, box, text, leader, gap) });
+      placedAt.set(`${pl.last.thing}#${pl.last.call}`, { ...text, s: pl.last.s, target: { ...pl.last.at }, leader, gap, on: onOf(pl.last, box, text, leader, gap) });
     }
     Board.lap("tagsPlace", placing);
     return {

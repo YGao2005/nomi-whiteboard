@@ -983,6 +983,12 @@ Board.engine = (() => {
     return { texts, ...shot };
   };
 
+  const labels = () => {
+    const s = state.s;
+    if (!s || !s.placed) return { labels: [] };
+    return { labels: [...s.placed].map(([key, p]) => ({ key, text: p.s, x: p.x, y: p.y, w: p.w, h: p.h, target: p.target, gap: p.gap, leader: !!p.leader, on: p.on })) };
+  };
+
   const paths = () => {
     const s = state.s;
     if (!s) return { things: [], ink: [] };
@@ -1006,5 +1012,5 @@ Board.engine = (() => {
     return { width, height, data: surface.g.getImageData(0, 0, width, height).data };
   };
 
-  return { attach, finish, load, add, show, play, orbit, pixels, frame, audit, paths };
+  return { attach, finish, load, add, show, play, orbit, pixels, frame, audit, paths, labels };
 })();

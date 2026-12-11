@@ -308,6 +308,7 @@
     frame: async (t) => ask({ cmd: "frame", t }),
     audit: async (t, pixels = true) => { await queue; return inspect({ cmd: "audit", t, pixels }); },
     paths: async () => { await queue; return inspect({ cmd: "paths" }); },
+    labels: async () => { await queue; return (await inspect({ cmd: "labels" })).labels; },
   };
   const board = window.board = { receive, onmessage: null, pixels, stats, test };
 

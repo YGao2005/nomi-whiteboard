@@ -47,6 +47,7 @@ const handlers = {
   frame: (m) => { Board.engine.frame(m.t); return Board.engine.pixels(); },
   audit: (m) => Board.engine.audit(m.t, m.pixels !== false),
   paths: () => Board.engine.paths(),
+  labels: () => Board.engine.labels(),
 };
 
 const reply = (m, result, began = performance.now()) => {

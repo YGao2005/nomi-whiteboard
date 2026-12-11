@@ -10,7 +10,11 @@ Board.kit = (() => {
     const m = g.getTransform();
     return (x, y) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
   };
-  const asBox = (target) => (Array.isArray(target) ? { x: target[0], y: target[1], w: 0, h: 0 } : { x: target.x, y: target.y, w: target.w || 0, h: target.h || 0 });
+  const asBox = (target) => {
+    if (Array.isArray(target)) return { x: target[0], y: target[1], w: 0, h: 0 };
+    const t = target.ink || target;
+    return { x: t.x, y: t.y, w: t.w || 0, h: t.h || 0 };
+  };
   const pad = (b, n) => ({ x: b.x - n, y: b.y - n, w: b.w + 2 * n, h: b.h + 2 * n });
 
   const tag = (g, text, target, opts) => {
@@ -60,19 +64,10 @@ Board.kit = (() => {
     throw new assets.AssetError(found.miss.message);
   };
 
-  const icon = (g, words, cx, cy, size = "m", color = "#1d2330") => {
-    const side = ICON_SIDE[size] || Number(size) || ICON_SIDE.m;
-    const box = { x: cx - side / 2, y: cy - side / 2, w: side, h: side };
-    const found = assets.find("icon", words);
-    if (found.miss) { miss(found); return box; }
-    if (g == null) return box;
-    if (run.mode === "record") {
-      run.rec.assets.set(found.item.id, found.item);
-      run.rec.icons++;
-      return box;
-    }
-    const data = assets.file(found.item);
-    const s = side / data.box[2];
+  const INK_SCAN = 96, INK_ALPHA = 24;
+  const inkBounds = new Map();
+  const paintIcon = (g, data, box, color) => {
+    const s = box.w / data.box[2];
     const m = new DOMMatrix().translate(box.x, box.y).scale(s).translate(-data.box[0], -data.box[1]);
     const filled = data.style !== "stroke";
     const rule = data.style === "evenodd" ? "evenodd" : "nonzero";
@@ -90,6 +85,34 @@ Board.kit = (() => {
       else g.stroke(placed);
     }
     g.restore();
+  };
+  const inkOf = (item, data) => {
+    if (inkBounds.has(item.id)) return inkBounds.get(item.id);
+    const scan = new OffscreenCanvas(INK_SCAN, INK_SCAN).getContext("2d", { willReadFrequently: true });
+    paintIcon(scan, data, { x: 0, y: 0, w: INK_SCAN, h: INK_SCAN }, "#000");
+    const px = scan.getImageData(0, 0, INK_SCAN, INK_SCAN).data;
+    let x0 = INK_SCAN, y0 = INK_SCAN, x1 = -1, y1 = -1;
+    for (let y = 0; y < INK_SCAN; y++) for (let x = 0; x < INK_SCAN; x++) if (px[(y * INK_SCAN + x) * 4 + 3] > INK_ALPHA) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const out = x1 < 0 ? { x0: 0, y0: 0, x1: 1, y1: 1 } : { x0: x0 / INK_SCAN, y0: y0 / INK_SCAN, x1: (x1 + 1) / INK_SCAN, y1: (y1 + 1) / INK_SCAN };
+    inkBounds.set(item.id, out);
+    return out;
+  };
+
+  const icon = (g, words, cx, cy, size = "m", color = "#1d2330") => {
+    const side = ICON_SIDE[size] || Number(size) || ICON_SIDE.m;
+    const box = { x: cx - side / 2, y: cy - side / 2, w: side, h: side };
+    const found = assets.find("icon", words);
+    if (found.miss) { miss(found); return box; }
+    if (g == null) return box;
+    if (run.mode === "record") {
+      run.rec.assets.set(found.item.id, found.item);
+      run.rec.icons++;
+      return box;
+    }
+    const data = assets.file(found.item);
+    paintIcon(g, data, box, color);
+    const ink = inkOf(found.item, data);
+    Object.defineProperty(box, "ink", { value: { x: box.x + ink.x0 * side, y: box.y + ink.y0 * side, w: (ink.x1 - ink.x0) * side, h: (ink.y1 - ink.y0) * side } });
     return box;
   };
 

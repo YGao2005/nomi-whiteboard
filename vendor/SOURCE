@@ -10,3 +10,5 @@ vendor/board-runtime/ then copied (the runtime step of scripts/sync-core.sh only
 
 vendor/board-runtime/tags.js and README.md then copied from the Nomi branch nomi-board-label-center (bcd7c0871): a label is centred over its part (above, else below) and on the middle of an arrow. engine.js and kit.js keep the board-tools change (move and delete Nomi's things).
 vendor/board-runtime/ (scene3d.js, engine.js, page.js) and vendor/schemas/host.v1.schema.json then changed by hand for the learner's 3D view (Nomi branch nomi-board-orbit, f367e8370): the orbit message has pan (px, py) and zoom (dz), and show has keep.
+
+vendor/board-runtime/ then re-synced again from the Nomi branch nomi-board-label-center (label gallery work): icon ink bounds, centred-first label search that wraps a long label before it moves it, board.test.labels(). The engine.js and kit.js files keep the board-tools change (move and delete Nomi's things).
