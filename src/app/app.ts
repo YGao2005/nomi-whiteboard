@@ -122,6 +122,7 @@ const STEP_TITLES: Record<string, string> = {
 };
 
 const FACE_ROOM = 20;
+const LEARNER_HOLD_MS = 600;
 
 const chatLineOf =
   (frames: readonly LessonFrame[]) =>
@@ -718,15 +719,29 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     let palSpoke = false;
     const quiet: (() => void)[] = [];
     const starts: (() => void)[] = [];
+    let learnerSpeaking = false;
+    let learnerHold: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      if (!palSpeaking && !learnerSpeaking) for (const fn of quiet.splice(0)) fn();
+    };
     live.subscribe((event) => {
       if (event.kind === "utterance") mark(`said:${event.role}`, event.text.slice(0, 120));
-      if (event.kind === "user_speaking") mark(event.on ? "user:start" : "user:stop");
+      if (event.kind === "user_speaking") {
+        mark(event.on ? "user:start" : "user:stop");
+        clearTimeout(learnerHold);
+        if (event.on) learnerSpeaking = true;
+        else
+          learnerHold = setTimeout(() => {
+            learnerSpeaking = false;
+            settle();
+          }, LEARNER_HOLD_MS);
+      }
       if (event.kind !== "pal_speaking") return;
       mark(event.on ? "pal:start" : "pal:stop", event.interrupted ? "interrupted" : "");
       palSpeaking = event.on;
       if (palSpeaking) for (const fn of starts.splice(0)) fn();
       palSpoke = true;
-      if (!palSpeaking) for (const fn of quiet.splice(0)) fn();
+      settle();
     });
     const feed = tavus.feed
       ? tavus.feed(channel)
@@ -772,7 +787,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       whenQuiet: (fn) => {
         const go = () => {
-          if (palSpeaking) quiet.push(fn);
+          if (palSpeaking || learnerSpeaking) quiet.push(fn);
           else fn();
         };
         if (palSpoke) setTimeout(go, SPEECH_START_MS);

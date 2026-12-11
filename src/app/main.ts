@@ -108,6 +108,13 @@ const launch = async (
     },
   });
   noteMark = app.note;
+  void media?.then((picked) => {
+    const settings = picked.track.getSettings();
+    noteMark(
+      "mic:device",
+      `${picked.track.label} | ${settings.deviceId ?? ""} | en=${String(picked.track.enabled)} ${picked.track.readyState}`,
+    );
+  });
   Object.assign(window, { __app: app, __voice: fakeMic });
   if (startNow || params.get("autostart") === "1") void app.start();
 };
