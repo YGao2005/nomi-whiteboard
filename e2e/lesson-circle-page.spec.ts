@@ -221,7 +221,7 @@ test("a loop around two equal boxes is a tie: one question, and the tutor gets b
   expect(prompt).toContain("is not clearly on one thing. Near it, best first: ");
   expect(prompt).toContain("left box [198,258,462,422]");
   expect(prompt).toContain("right box [818,258,1082,422]");
-  expect(prompt).toContain("ask in one short line which one they mean.");
+  expect(prompt).toContain("Name the likely one, or ask in one short line what they mean");
 });
 
 test("a loop around nothing still asks: a muted ring, no can't-tell chip, and the tutor gets the ring", async ({

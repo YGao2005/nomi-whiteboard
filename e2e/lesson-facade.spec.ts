@@ -236,7 +236,9 @@ test.describe("the lesson facade in wasm", () => {
       expect(unsure.question).toBe("I circled this. What is it?");
       expect(unsure.near).toMatch(/^the ring \[/);
     }
-    expect(nothing.near).toContain("[1970,1970,2030,2030] (slide units) is on none of your slide's things");
+    expect(nothing.near).toContain(
+      "[1970,1970,2030,2030] (slide units) has none of your things inside it or near it",
+    );
   });
 
   test("the replay model answers a brief with the lines of its fixture", async ({ page }) => {
