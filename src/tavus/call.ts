@@ -68,9 +68,9 @@ export class TavusCall {
     page.addEventListener("beforeunload", this.unload);
     this.mark("start");
     try {
-      const audioSource = await (this.options.audioSource ?? true);
+      const source = this.options.audioSource ?? true;
+      const audioSource = source instanceof Promise ? await source : source;
       if (this.over()) return;
-      this.mark("mic");
       const started = await this.options.gateway.start();
       this.conversationId = started.conversationId;
       this.channel = started.channel ?? null;
