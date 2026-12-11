@@ -1,11 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { recordGateway } from "./v2-replay/record";
 
 const CODE = process.env["NOMI_DEMO_CODE"] ?? "";
 const CAP = Number(process.env["LIVE_CAP"] ?? "60");
 const OUT = process.env["LIVE_OUT"] ?? "test-results/route-b-v2-live";
 const URL_HOSTED = process.env["LIVE_URL"] ?? "";
 const WAV = process.env["LIVE_WAV"] ?? "";
+const RECORD = process.env["LIVE_RECORD"] ?? "";
 const TOPIC = process.env["LIVE_TOPIC"] ?? "How does Redis work?";
 
 type LiveApp = {
@@ -25,6 +27,7 @@ test.use({
   trace: "off",
   launchOptions: {
     args: [
+      "--mute-audio",
       "--use-fake-ui-for-media-stream",
       "--use-fake-device-for-media-stream",
       ...(WAV === "" ? [] : [`--use-file-for-fake-audio-capture=${WAV}`]),
@@ -74,6 +77,7 @@ test("route B v2 live: a short real call, with frames and marks", async ({ page,
       });
     });
   }
+  const recording = RECORD === "" ? null : await recordGateway(page);
   const bodies: string[] = [];
   page.on("request", (r) => {
     if (/\/talk$/.test(r.url()))
@@ -123,5 +127,9 @@ test("route B v2 live: a short real call, with frames and marks", async ({ page,
   const list = await marks(page);
   writeFileSync(`${OUT}/run.json`, JSON.stringify({ net, bodies, gateway, frames, marks: list }, null, 1));
   console.log(JSON.stringify({ net, frames: frames.join(" ") }));
+  if (recording) {
+    await page.waitForTimeout(1000);
+    await recording.save(`${OUT}/${RECORD}.json`, { topic: TOPIC, endAt: CAP });
+  }
   await expect.soft(page.locator("#app")).toBeAttached();
 });
