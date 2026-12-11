@@ -1,7 +1,7 @@
 Nomi b9d546496e7017bf8a2096587a502166457c9d99 apps/macos/Packages/NomiDesign (Tokens.swift, Palette.swift, TextStyle.swift, Shadow.swift, Arrival.swift, Control.swift, figma-tokens.json, Fonts, Icons)
 Nomi board-tools.json from Nomi main 3dd913e21 (PR 2701); tabler icons from Nomi main 3e616288b
 Step bar: Nomi/Board/LessonViews.swift (capsules 3 pt high, 4 pt apart, skipped ones dashed with the light stroke; the 8.5 pt width is measured).
-Dock: Nomi/Board/LessonDock.swift (700 pt wide, 12 pt padding, 2 pt ring while a question waits, shadow 0.1 black, radius 12, y 4; the web shadow blur is 24 because Shadow.swift halves it).
+Dock: the lead-approved LESSON prototype (Nomi local/design/ui-redesign/directions/LESSON/prototype, 12-10, with the chat box as the card's last row): card 640 wide, 8 padding, radius 16, 44 mic, 36 chat box, rest height 106, 16 above the edge or 68 when it would meet the zoom group; no ring on the card or the slide.
 Bar panels and the board chrome: Nomi/Board/BoardChromeLayer.swift (16 pt side, 12 pt top, 44 pt tiles in 4 pt padding).
 Measured from the Mac pictures in e2e/mac-reference/lesson (Nomi 68700f5ad, light mode, sRGB): title bar 53 pt, slide frame 1 pt with an 8 pt soft shadow, asking ring 2 pt at 9 pt, dot grid 0.7 pt radius, percent button 72 pt.
 Board colours (paper, ink, cue, ring) are the board runtime's own (vendor/board-runtime/engine.js, tags.js), not NomiDesign.

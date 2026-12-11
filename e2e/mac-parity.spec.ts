@@ -110,10 +110,7 @@ const scenes: Scene[] = [
     name: "dock-typing",
     drive: async (page) => {
       await firstQuestion(page);
-      await page
-        .locator(".nomi-dock")
-        .getByPlaceholder("Answer, or ask anything")
-        .fill("In front of the database");
+      await page.locator(".nomi-dock").getByPlaceholder("Type your answer…").fill("In front of the database");
       return true;
     },
   },
@@ -122,7 +119,7 @@ const scenes: Scene[] = [
     drive: async (page) => {
       await firstQuestion(page);
       await answer(page, "It expires the entry");
-      await expect(page.locator(".nomi-status-pill")).toContainText("drawing", { timeout: 30_000 });
+      await expect.poll(async () => (await lessonState(page)).lane, { timeout: 30_000 }).toBe("writing");
       return true;
     },
   },
@@ -151,7 +148,7 @@ const scenes: Scene[] = [
     drive: async (page) => {
       await page.goto("/lesson.html?replay=choices&voice=none&topic=caching&autostart=1");
       await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
-      await expect(page.locator(".nomi-chip")).toHaveCount(3);
+      await expect(page.locator(".nomi-option")).toHaveCount(3);
       await settled(page);
       return true;
     },
@@ -164,7 +161,7 @@ const scenes: Scene[] = [
       });
       await page.route("**/demo/ai/chat", () => new Promise<void>(() => undefined));
       await page.goto("/lesson.html?voice=none&topic=caching&gw=https://gateway.invalid/demo&autostart=1");
-      await expect(page.locator(".nomi-status-pill")).toContainText("thinking", { timeout: 60_000 });
+      await expect(page.locator(".nomi-dock-working")).toContainText("thinking", { timeout: 60_000 });
       await settled(page);
       return true;
     },

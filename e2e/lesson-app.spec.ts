@@ -24,7 +24,7 @@ test("the page shows a start card, then runs a replayed lesson to its first ques
   await expect(page.locator("#app")).toHaveAttribute("data-app", "running", { timeout: 60_000 });
   await expect(page.locator(".nomi-app-cover")).toBeHidden();
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 30_000 });
-  await expect(page.locator(".nomi-status-pill")).toBeVisible();
+  await expect(page.locator(".nomi-dock-mic")).toBeVisible();
   await expect(page.locator(".nomi-lesson-step")).toHaveText("Prime");
   expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);
 });
@@ -48,7 +48,7 @@ test("a typed answer becomes a lesson turn: it shows in the transcript and Nomi 
 }) => {
   await page.goto(`${REPLAY}&autostart=1`);
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
-  const box = page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything");
+  const box = page.locator(".nomi-dock").getByPlaceholder("Type your answer…");
   await box.fill("In front of the database");
   await box.press("Enter");
   await expect(page.locator("#app")).toHaveAttribute("data-lines", /^[1-9]/, { timeout: 30_000 });
@@ -83,11 +83,11 @@ test("mute, the hint key and the chat key work on the lesson page", async ({ pag
   await page.goto(`${REPLAY}&autostart=1`);
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
   await page.keyboard.press("m");
-  await expect(page.locator(".nomi-status-pill")).toContainText("Muted");
+  await expect(page.locator(".nomi-dock-mic")).toHaveAttribute("data-state", "muted");
   await page.keyboard.press("m");
-  await expect(page.locator(".nomi-status-pill")).not.toContainText("Muted");
+  await expect(page.locator(".nomi-dock-mic")).not.toHaveAttribute("data-state", "muted");
   await page.keyboard.press("/");
-  await expect(page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything")).toBeFocused();
+  await expect(page.locator(".nomi-dock").getByPlaceholder("Type your answer…")).toBeFocused();
 });
 
 test("the board draws in step, the slide clears the dock, and the next slide piles up to the right with the first kept as a picture", async ({

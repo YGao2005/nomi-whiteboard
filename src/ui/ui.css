@@ -439,6 +439,7 @@
   color: var(--nomi-text-primary);
   font: var(--nomi-type-body);
   --nomi-covered: 0px;
+  --nomi-dock-bottom: var(--nomi-space-m);
 }
 
 .nomi-shell-stage {
@@ -534,8 +535,15 @@
 }
 
 .nomi-shell-dock {
+  position: absolute;
+  right: var(--nomi-covered);
+  bottom: var(--nomi-dock-bottom, var(--nomi-space-m));
+  left: 0;
+  z-index: 1;
   display: flex;
   justify-content: center;
+  padding: 0 var(--nomi-space-m);
+  pointer-events: none;
 }
 
 .nomi-shell-row {

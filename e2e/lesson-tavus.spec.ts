@@ -122,7 +122,7 @@ const speakLine = async (page: Page, index: number, inference: string) => {
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test("the lesson starts when the face is present, Nomi's lines go to the face, the dock says Listening on Nomi's turn", async ({
+test("the lesson starts when the face is present, Nomi's lines go to the face, the mic shows it listens on the learner's turn", async ({
   page,
 }) => {
   await prepare(page);
@@ -133,7 +133,7 @@ test("the lesson starts when the face is present, Nomi's lines go to the face, t
   await expect(page.locator("#app")).toHaveAttribute("data-app", "running");
   await speakLine(page, 0, "a");
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 30_000 });
-  await expect(page.locator(".nomi-status-pill")).toContainText("Listening");
+  await expect(page.locator(".nomi-dock-mic")).toHaveAttribute("data-state", "live");
   expect((await echoes(page))[0]).toContain("Guess first");
 });
 
@@ -147,11 +147,11 @@ test("the learner speaks: the utterance becomes a turn, M mutes the mic, and the
   await speakLine(page, 0, "a");
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 30_000 });
   await page.keyboard.press("m");
-  await expect(page.locator(".nomi-status-pill")).toContainText("Muted");
+  await expect(page.locator(".nomi-dock-mic")).toHaveAttribute("data-state", "muted");
   const marks = await page.evaluate(() => window.__app.marks().map((m) => m.name));
   expect(marks).toContain("call:mic-off");
   await page.keyboard.press("m");
-  await expect(page.locator(".nomi-status-pill")).toContainText("Listening");
+  await expect(page.locator(".nomi-dock-mic")).toHaveAttribute("data-state", "live");
   await emit(page, "conversation.started_speaking", { role: "user" });
   await emit(page, "conversation.utterance", {
     role: "user",
@@ -191,10 +191,7 @@ test("a call that drops mid-lesson falls back to voice only", async ({ page }) =
     window.__room.drop();
   });
   await expect.poll(() => page.evaluate(() => window.__app.call?.phase)).toBe("ended");
-  await page
-    .locator(".nomi-dock")
-    .getByPlaceholder("Answer, or ask anything")
-    .fill("In front of the database");
+  await page.locator(".nomi-dock").getByPlaceholder("Type your answer…").fill("In front of the database");
   await page.keyboard.press("Enter");
   await expect
     .poll(() => page.evaluate(() => window.__spoken.length), { timeout: 30_000 })

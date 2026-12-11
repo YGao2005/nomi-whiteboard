@@ -112,7 +112,12 @@ test("controller state flows to the dock, dock events flow to the controller", (
       notice: { text: "Quiet", button: "Speak aloud", disabled: false, action: { type: "speak" } },
     }),
   );
-  expect(shown.at(-1)?.notice).toEqual({ text: "Quiet", button: "Speak aloud", disabled: false });
+  expect(shown.at(-1)?.notice).toEqual({
+    text: "Quiet",
+    button: "Speak aloud",
+    disabled: false,
+    fault: false,
+  });
   binding.events.onNotice();
   expect(model.calls.at(-1)).toBe('act:{"type":"speak"}');
   const before = shown.length;

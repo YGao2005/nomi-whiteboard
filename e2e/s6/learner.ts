@@ -26,7 +26,7 @@ export class Learner {
   constructor(readonly page: Page) {}
 
   get box(): Locator {
-    return this.page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything");
+    return this.page.locator(".nomi-dock .nomi-composer-input");
   }
 
   get caption(): Locator {

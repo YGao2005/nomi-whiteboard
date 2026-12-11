@@ -75,9 +75,29 @@ export const statusOf = (lane: LaneLike, flags: EarsFlags, listening: boolean): 
   return flags.hears ? "waiting" : "yourTurn";
 };
 
+export interface Asked {
+  question: string | null;
+  hinted: boolean;
+}
+
+export const withHint = (state: DockState, asked: Asked): DockState => {
+  const { question } = asked;
+  if (!state.questionOpen || !asked.hinted || question === null || state.caption === question) return state;
+  return { ...state, caption: question, said: question.length, captionShown: true, hint: state.caption };
+};
+
+const isHintAction = (action: unknown): boolean =>
+  (action as { chip?: { action?: { event?: { type?: unknown } } | null } } | null)?.chip?.action?.event
+    ?.type === "hint";
+
 export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true): DockState => {
   const notice: DockNotice | null = ui.notice
-    ? { text: ui.notice.text, button: ui.notice.button, disabled: ui.notice.disabled }
+    ? {
+        text: ui.notice.text,
+        button: ui.notice.button,
+        disabled: ui.notice.disabled,
+        fault: ui.lane.startsWith("failed_"),
+      }
     : null;
   return {
     running: ui.running,
@@ -90,6 +110,7 @@ export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true):
     drawQuestion: ui.drawQuestion,
     drawn: ui.drawn,
     heard: ui.heard,
+    hint: null,
     notice,
     status: statusOf(ui.lane, flags, ui.listening),
     hears: flags.hears,
@@ -131,12 +152,19 @@ export const bindLessonUi = ({
   onFocusBoard,
 }: BindOptions): Binding => {
   let muted = false;
+  const asked: Asked = { question: null, hinted: false };
   const refresh = () => {
     const ui =
       listening && !controller.state.listening
         ? { ...controller.state, listening: listening() }
         : controller.state;
-    setDock(dockStateOf(ui, { hears, muted, speaking: speaking() }, karaoke));
+    if (!ui.questionOpen) {
+      asked.question = null;
+      asked.hinted = false;
+    } else if (!asked.hinted) {
+      asked.question = ui.caption;
+    }
+    setDock(withHint(dockStateOf(ui, { hears, muted, speaking: speaking() }, karaoke), asked));
   };
   const events: DockEvents = {
     onSubmit: (text) => {
@@ -146,6 +174,7 @@ export const bindLessonUi = ({
       controller.answer(option);
     },
     onHint: () => {
+      asked.hinted = true;
       controller.run("hint");
     },
     onMute: (on) => {
@@ -167,6 +196,7 @@ export const bindLessonUi = ({
     },
     onNotice: () => {
       const action = controller.state.notice?.action;
+      if (isHintAction(action)) asked.hinted = true;
       if (action !== undefined && action !== null) controller.act(action as never);
     },
     onTyping: (on) => {

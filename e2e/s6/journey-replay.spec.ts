@@ -17,7 +17,9 @@ test("a learner starts, takes a hint, answers by typing, pans, zooms, reads the 
   await rec.shot("first-question");
 
   await learner.hint();
-  await expect(learner.caption).not.toContainText("Guess first", { timeout: 15_000 });
+  await expect(page.locator(".nomi-dock-hint-line")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".nomi-dock-hint-line")).not.toHaveText("");
+  await expect(learner.caption).toContainText("Guess first");
   await rec.shot("hint");
 
   await learner.type("Put a cache in front of the database");
@@ -42,7 +44,7 @@ test("a learner starts, takes a hint, answers by typing, pans, zooms, reads the 
   await rec.shot("transcript");
 
   await learner.mute();
-  await expect(page.locator(".nomi-status-pill")).toContainText("Muted");
+  await expect(page.locator(".nomi-dock-mic")).toHaveAttribute("data-state", "muted");
   await rec.shot("muted");
 
   await learner.endLesson();
@@ -115,5 +117,5 @@ test("M twice while the tutor is busy leaves the mic as it was", async ({ page }
   await learner.mute();
   await learner.mute();
   await learner.waitQuestion();
-  await expect(page.locator(".nomi-status-pill")).not.toContainText("Muted");
+  await expect(page.locator(".nomi-dock-mic")).not.toHaveAttribute("data-state", "muted");
 });

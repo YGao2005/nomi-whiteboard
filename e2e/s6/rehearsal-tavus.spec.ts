@@ -135,8 +135,9 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
   const dockState = async () =>
     (
       await page
-        .locator(".nomi-status-pill")
-        .innerText()
+        .locator(".nomi-dock-mic")
+        .getAttribute("aria-description")
+        .then((text) => text ?? "")
         .catch(() => "")
     ).replace(/\s+/g, " ");
   let spoken = false;
@@ -172,8 +173,7 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
         await done("chip answer", true, `at ${String(since())} s`);
       } else if (!typed) {
         await page
-          .locator(".nomi-dock")
-          .getByPlaceholder("Answer, or ask anything")
+          .locator(".nomi-dock .nomi-composer-input")
           .fill("Is it faster than checking every number?");
         await page.keyboard.press("Enter");
         typed = true;
@@ -242,7 +242,7 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
     await page.mouse.up();
   }
   await rec.shot("circle-drawn");
-  await page.locator(".nomi-dock").getByPlaceholder("Answer, or ask anything").fill("what is this?");
+  await page.locator(".nomi-dock .nomi-composer-input").fill("what is this?");
   await page.keyboard.press("Enter");
   const circleReply = await page
     .waitForFunction(
@@ -265,7 +265,7 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
   await page.waitForTimeout(500);
   const muted = /muted/i.test(await dockState());
   await page.keyboard.press("m");
-  await done("mute M", muted, `pill ${muted ? "Muted" : await dockState()}`);
+  await done("mute M", muted, `mic ${muted ? "Muted" : await dockState()}`);
 
   await page.getByRole("button", { name: "Lesson menu" }).click();
   await page.getByRole("menuitem", { name: "End lesson" }).click();

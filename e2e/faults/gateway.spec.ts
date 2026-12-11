@@ -35,7 +35,7 @@ test("a daily limit mid-lesson shows the limit lane, keeps the board, and does n
   await learner.chip("Left");
   await expect(notice(page)).toContainText("used today's lessons", { timeout: 30_000 });
   expect((await learner.state()).lane).toBe("failed_limit");
-  await expect(notice(page).getByRole("button")).toBeHidden();
+  await expect(page.locator(".nomi-dock .nomi-dock-notice-button")).toBeHidden();
   await expect(page.locator(".nomi-app-cover")).toBeHidden();
   await expect(page.locator(".viewport iframe")).toHaveCount(1);
   await learner.transcript();
@@ -56,7 +56,7 @@ test("a gateway 500 mid-lesson is a stream error, and Try again carries the less
   await expect(notice(page)).toContainText("Nomi could not answer", { timeout: 30_000 });
   expect((await learner.state()).lane).toBe("failed_model");
   await expect(page.locator(".nomi-app-toast")).toContainText("not available right now");
-  await notice(page).getByRole("button", { name: "Try again" }).click();
+  await page.locator(".nomi-dock").getByRole("button", { name: "Try again" }).click();
   await expect.poll(async () => (await learner.state()).lane, { timeout: 60_000 }).toBe("waiting");
   await learner.waitQuestion();
   await expect(notice(page)).toBeHidden();
@@ -76,7 +76,7 @@ test("a gateway 500 on the first call of the lesson is a stream error, and Try a
   const learner = await begin(page);
   await expect(notice(page)).toContainText("Nomi could not answer", { timeout: 30_000 });
   expect((await learner.state()).lane).toBe("failed_model");
-  await notice(page).getByRole("button", { name: "Try again" }).click();
+  await page.locator(".nomi-dock").getByRole("button", { name: "Try again" }).click();
   await learner.waitQuestion();
   await expect(notice(page)).toBeHidden();
   expect(await frames(page)).toBe(1);
@@ -96,7 +96,7 @@ test("an error event inside a 200 stream is a stream error, and Try again carrie
   await learner.chip("Left");
   await expect(notice(page)).toContainText("Nomi could not answer", { timeout: 30_000 });
   await expect(page.locator(".nomi-app-toast")).toContainText("did not answer");
-  await notice(page).getByRole("button", { name: "Try again" }).click();
+  await page.locator(".nomi-dock").getByRole("button", { name: "Try again" }).click();
   await expect.poll(async () => (await learner.state()).lane, { timeout: 60_000 }).toBe("waiting");
   expect(gw.tutorCalls()).toBe(4);
   expect(problems()).toEqual([]);
@@ -114,7 +114,7 @@ test("a network cut after some of the stream is one stream error, and Try again 
   await expect(notice(page)).toContainText("Nomi could not answer", { timeout: 30_000 });
   expect((await learner.state()).lane).toBe("failed_model");
   await expect(page.locator(".nomi-app-toast")).toContainText("Nomi lost its connection");
-  await notice(page).getByRole("button", { name: "Try again" }).click();
+  await page.locator(".nomi-dock").getByRole("button", { name: "Try again" }).click();
   await expect.poll(async () => (await learner.state()).lane, { timeout: 60_000 }).toBe("waiting");
   await learner.waitQuestion();
   await expect(notice(page)).toBeHidden();
