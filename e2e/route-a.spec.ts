@@ -22,6 +22,7 @@ declare global {
 }
 
 const GATEWAY = "https://gw.test/demo";
+const BEGIN = "[lesson] Begin the lesson. Greet the person in one short line first.";
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
 
 const DRAWER = [
@@ -137,7 +138,12 @@ const prepare = async (page: Page, query = "", beat = 204, realtime = false, dra
         onMessage: (fn: (d: unknown) => void) => {
           room.emit = fn;
         },
-        onTrack: () => undefined,
+        onTrack: (fn: (kind: "audio", track: MediaStreamTrack) => void) => {
+          setTimeout(() => {
+            const track = new AudioContext().createMediaStreamDestination().stream.getAudioTracks()[0];
+            if (track) fn("audio", track);
+          }, 50);
+        },
         onError: () => undefined,
         onLeft: () => undefined,
       });
@@ -217,6 +223,9 @@ const live = async (page: Page) => {
   await expect.poll(() => page.evaluate(() => window.__app.call?.phase)).toBe("live");
   await emit(page, "system.pal_present");
   await expect(page.locator("#app")).toHaveAttribute("data-app", "running");
+  await emit(page, "conversation.replica.started_speaking");
+  await emit(page, "conversation.replica.stopped_speaking");
+  await expect(page.locator(".nomi-app-cover")).toBeHidden();
 };
 
 type RouteApp = {
@@ -244,11 +253,11 @@ test("route A: the cue starts the talker, the drawer draws the brief, and the qu
   await live(page);
   await expect
     .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
-    .toEqual(["[lesson] Begin the lesson."]);
+    .toEqual([BEGIN]);
   const [context] = await sent(page, "conversation.overwrite_llm_context");
   expect(String(context?.["context"])).toMatch(/^LESSON NOW\ntopic: gears/);
   await expect(page.locator("[data-stop-face]")).toBeVisible();
-  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
   for (const seg of TURN) await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
   await feed(page, { event: "end", seq: "s1", at: 3 });
   await expect.poll(() => calls.filter((c) => c.path === "/ai/chat").length).toBe(1);
@@ -277,7 +286,7 @@ test("route A: the learner speaks to the face, and the core opens a turn for the
 }) => {
   await prepare(page);
   await live(page);
-  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
   for (const seg of TURN.filter((s) => s.kind !== "brief"))
     await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
   await feed(page, { event: "end", seq: "s1", at: 3 });
@@ -307,7 +316,7 @@ test("route A: the learner speaks to the face, and the core opens a turn for the
     .toEqual(expect.arrayContaining(["you: the small one", "nomi: Yes, the small gear spins faster."]));
   await expect
     .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
-    .toEqual(["[lesson] Begin the lesson.", expect.stringMatching(/^\[lesson\] Ask the next question/)]);
+    .toEqual([BEGIN, expect.stringMatching(/^\[lesson\] Ask the next question/)]);
 });
 
 test("minutes: Stop face ends the call through the gateway", async ({ page }) => {
@@ -420,7 +429,7 @@ test("route A on a deployed gateway: the page joins the Realtime channel and dra
       },
       [event, payload] as const,
     );
-  await broadcast("turn", { seq: "r1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  await broadcast("turn", { seq: "r1", at: 1, user: BEGIN, cue: true });
   for (const seg of TURN) await broadcast("seg", { seq: "r1", at: 2, ...seg });
   await broadcast("end", { seq: "r1", at: 3 });
   await expect.poll(() => calls.filter((c) => c.path === "/ai/chat").length).toBe(1);
@@ -433,7 +442,7 @@ test("route A: a drawing that lands after the talker's turn is carried with its 
 }) => {
   await prepare(page, "", 204, false, 6000);
   await live(page);
-  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
   for (const seg of TURN) await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
   await feed(page, { event: "end", seq: "s1", at: 3 });
   await expect
@@ -441,9 +450,7 @@ test("route A: a drawing that lands after the talker's turn is carried with its 
     .toContain("talker:carry");
   await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
   await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
-  expect((await sent(page, "conversation.respond")).map((p) => p["text"])).toEqual([
-    "[lesson] Begin the lesson.",
-  ]);
+  expect((await sent(page, "conversation.respond")).map((p) => p["text"])).toEqual([BEGIN]);
 });
 
 test("no mic: the page says to type, never that it listens, and a typed answer still reaches the face", async ({
@@ -454,7 +461,7 @@ test("no mic: the page says to type, never that it listens, and a typed answer s
   await expect(page.locator(".nomi-app-limit")).toHaveText(
     "Nomi cannot hear you. Type your answer in the box.",
   );
-  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
   for (const seg of TURN.filter((s) => s.kind !== "brief"))
     await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
   await feed(page, { event: "end", seq: "s1", at: 3 });
@@ -464,10 +471,7 @@ test("no mic: the page says to type, never that it listens, and a typed answer s
   await page.keyboard.press("Enter");
   await expect
     .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
-    .toEqual([
-      "[lesson] Begin the lesson.",
-      '[lesson] The person answered in the box: "the small one". Give feedback on it.',
-    ]);
+    .toEqual([BEGIN, '[lesson] The person answered in the box: "the small one". Give feedback on it.']);
   const marks = await page.evaluate(() =>
     (window.__app.marks() as { name: string; detail?: string }[])
       .filter((m) => m.name === "mic")
@@ -497,7 +501,7 @@ test("route A walk: the talker walks the ready things, and each part's pen start
 }) => {
   const calls = await prepare(page);
   await live(page);
-  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
   for (const seg of [TURN[0], TURN[1], TURN[2], { kind: "walk", text: "<walk/>" }])
     await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
   await feed(page, { event: "end", seq: "s1", at: 3 });
@@ -530,4 +534,133 @@ test("route A walk: the talker walks the ready things, and each part's pen start
   expect(pens.length).toBe(2);
   expect(pens[0]).toBeLessThan(500);
   expect(Math.abs((pens[1] ?? 0) - (11 * 400 - 1000))).toBeLessThan(700);
+});
+
+test("voice off silences the face: it interrupts, mutes the face's audio, keeps the captions, and voice on brings it back", async ({
+  page,
+}) => {
+  await prepare(page);
+  await live(page);
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
+  for (const seg of TURN.filter((s) => s.kind !== "brief"))
+    await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
+  const muted = () => page.locator(".nomi-face audio").evaluate((a) => (a as HTMLAudioElement).muted);
+  expect(await muted()).toBe(false);
+  await page.getByRole("button", { name: "Lesson menu" }).click();
+  await page.getByRole("menuitem", { name: "Stop speaking" }).click();
+  await expect.poll(muted).toBe(true);
+  expect((await sent(page, "conversation.interrupt")).length).toBe(1);
+  await page.locator(".nomi-dock").getByRole("textbox").first().fill("the small one");
+  await page.keyboard.press("Enter");
+  await feed(page, { event: "turn", seq: "s2", at: 4, user: "[lesson] The person answered.", cue: true });
+  await feed(page, {
+    event: "seg",
+    seq: "s2",
+    at: 5,
+    kind: "say",
+    text: "say: Yes, the small gear spins faster.",
+  });
+  await feed(page, {
+    event: "seg",
+    seq: "s2",
+    at: 5,
+    kind: "done",
+    text: '<done grade="right" finished="false"/>',
+  });
+  await feed(page, { event: "end", seq: "s2", at: 6 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { __app: { controller: { debugState: () => Record<string, unknown> } } }
+          ).__app.controller.debugState()["transcript"],
+      ),
+    )
+    .toEqual(expect.arrayContaining(["nomi: Yes, the small gear spins faster."]));
+  expect(await muted()).toBe(true);
+  await page.getByRole("button", { name: "Lesson menu" }).click();
+  await page.getByRole("menuitem", { name: "Speak aloud" }).click();
+  await expect.poll(muted).toBe(false);
+});
+
+test("the first turn waits until the face is joined and its audio plays, and the cover says so until the face speaks", async ({
+  page,
+}) => {
+  await prepare(page);
+  await page.getByRole("button", { name: "Start lesson" }).click();
+  await expect(page.getByText("Your tutor is joining...")).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => window.__app.call?.phase)).toBe("live");
+  await page.waitForTimeout(1500);
+  expect((await sent(page, "conversation.respond")).length).toBe(0);
+  await emit(page, "system.pal_present");
+  await expect(page.getByText("Almost ready...")).toBeVisible({ timeout: 10_000 });
+  await expect
+    .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
+    .toEqual([BEGIN]);
+  const marks = await page.evaluate(() =>
+    (window.__app.marks() as { name: string; detail?: string }[]).map((m) =>
+      `${m.name} ${m.detail ?? ""}`.trim(),
+    ),
+  );
+  expect(marks.indexOf("face:audible playing")).toBeGreaterThan(-1);
+  expect(marks.indexOf("face:audible playing")).toBeLessThan(
+    marks.findIndex((m) => m.startsWith("talker:cue")),
+  );
+  await expect(page.locator(".nomi-app-cover")).toBeVisible();
+  await emit(page, "conversation.replica.started_speaking");
+  await expect(page.locator(".nomi-app-cover")).toBeHidden();
+});
+
+test("captions follow the face: a line is captioned and kept only as the face speaks its words", async ({
+  page,
+}) => {
+  await prepare(page);
+  await live(page);
+  const state = () =>
+    page.evaluate(() => {
+      const ui = (
+        window as unknown as {
+          __app: {
+            controller: {
+              state: { caption: string | null; said: number };
+              debugState: () => Record<string, unknown>;
+            };
+          };
+        }
+      ).__app.controller;
+      return {
+        caption: ui.state.caption,
+        said: ui.state.said,
+        transcript: ui.debugState()["transcript"] as string[],
+      };
+    });
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
+  for (const seg of TURN.filter((s) => s.kind !== "brief"))
+    await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect.poll(async () => (await state()).caption).toBe("Gears trade speed for force.");
+  expect((await state()).said).toBe(0);
+  await emit(page, "conversation.replica.started_speaking");
+  const stream = (speech: string) =>
+    emit(page, "conversation.utterance.streaming", { role: "replica", speech, final: false });
+  await stream("Gears trade");
+  await expect.poll(async () => (await state()).said).toBeGreaterThan(0);
+  expect((await state()).caption).toBe("Gears trade speed for force.");
+  await stream("Gears trade speed for force. The big");
+  await expect.poll(async () => (await state()).caption).toBe("The big gear turns once per pedal stroke.");
+  expect((await state()).transcript).not.toContain("nomi: The small gear turns four times for that.");
+  await stream(
+    "Gears trade speed for force. The big gear turns once per pedal stroke. The small gear turns four times for that.",
+  );
+  await emit(page, "conversation.replica.stopped_speaking");
+  await expect.poll(() => asked(page), { timeout: 15_000 }).toBe(true);
+  expect((await state()).transcript).toEqual(
+    expect.arrayContaining([
+      "nomi: Gears trade speed for force.",
+      "nomi: The small gear turns four times for that.",
+    ]),
+  );
 });

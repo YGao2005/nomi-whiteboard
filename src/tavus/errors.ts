@@ -26,7 +26,7 @@ export const describeStartError = (error: unknown): Described => {
       return { code: "minutes", message: "The video minutes for this invite are used up." };
     }
     if (error.status === 502) {
-      return { code: "tavus", message: "The video tutor did not start. Check the Tavus key and plan." };
+      return { code: "tavus", message: "The video tutor did not start." };
     }
     return { code: "unavailable", message: "The video tutor is not available now." };
   }

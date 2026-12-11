@@ -3,7 +3,6 @@ import { boardText, namesOf } from "./frame";
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 import { MessagesSse } from "../lesson/sse";
 import type { Chat, ModelCall } from "../lesson/types";
-import type { SpeechHandlers } from "./speaker";
 
 export interface TalkerEvent {
   event: "turn" | "seg" | "end" | "cut";
@@ -92,6 +91,7 @@ export interface Ready {
 const EVENTS = ["turn", "seg", "end", "cut"] as const;
 const CONTEXT_MOST = 3500;
 const WINDOW_MS = 17_000;
+export const BEGIN_CUE = "[lesson] Begin the lesson. Greet the person in one short line first.";
 const ANCHOR_MS = 5_000;
 const LEAD_MS = 1_000;
 const THING = /thing\(\s*"([^"]+)"/g;
@@ -306,21 +306,6 @@ const askFixed = (text: string): string =>
 
 const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
-export class SilentSpeaker {
-  readonly kind = "tavus" as const;
-  speed = 1;
-
-  say(_text: string, on: SpeechHandlers): void {
-    queueMicrotask(() => {
-      on.done();
-    });
-  }
-
-  stop(): void {
-    return;
-  }
-}
-
 export class TalkerTransport implements ModelTransport {
   private readonly turns: Turn[] = [];
   private readonly walks = new Map<string, Turn>();
@@ -403,7 +388,7 @@ export class TalkerTransport implements ModelTransport {
       typeof answer === "string"
         ? `The person answered in the box: "${answer.slice(0, 300)}". Give feedback on it.`
         : (CUES[call.brief.kind] ?? `Go on with the lesson: ${call.brief.kind}.`);
-    const text = this.begun ? `[lesson] ${step}` : "[lesson] Begin the lesson.";
+    const text = this.begun ? `[lesson] ${step}` : BEGIN_CUE;
     this.begun = true;
     const send = () => {
       if (this.binding?.call !== call || this.binding.turn) return;
