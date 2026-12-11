@@ -31,7 +31,7 @@ import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/doc
 import { createLessonBar, type LessonBar } from "../ui/shell/lesson-bar";
 import { createLessonSteps } from "../ui/shell/lesson-steps";
 import { createShell, type Shell } from "../ui/shell/shell";
-import { BOARD_TOOLS } from "../ui/toolbar/catalog";
+import { toolForKey } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
 import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
 import { LessonCanvas } from "./lesson-canvas";
@@ -127,30 +127,62 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let bar: LessonBar | null = null;
   const steps = createLessonSteps();
   let idleTool = "selection";
+  let locked = false;
   let begun = false;
   let ended = false;
   let stopped: ModelFailure | null = null;
 
   const dockEvents = () => binding?.events;
 
+  const useTool = (id: string) => {
+    if (id !== "draw") idleTool = id;
+    canvas.setTool(id);
+    shell.setDock({ penOn: id === "draw" });
+    shell.setChrome({ tool: id });
+  };
+
   const setPen = (on: boolean) => {
-    canvas.setPen(on);
-    shell.setDock({ penOn: on });
-    shell.setChrome({ tool: on ? "draw" : idleTool });
+    useTool(on ? "draw" : idleTool);
+  };
+
+  const restyle = (change: Parameters<typeof canvas.sketch.restyle>[0]) => {
+    canvas.sketch.restyle(change);
+    shell.setChrome(change);
   };
 
   const shell = createShell({
     chrome: {
       keys: false,
       onTool: (id) => {
-        if (id === "draw") {
-          mark("pen");
-          setPen(true);
+        if (id === "lock") {
+          locked = !locked;
+          shell.setChrome({ locked });
           return;
         }
-        idleTool = id;
-        setPen(false);
+        if (id === "draw") mark("pen");
+        useTool(id);
       },
+      onColor: (color) => {
+        restyle({ color });
+      },
+      onWidth: (width) => {
+        restyle({ width });
+      },
+      onDashed: (dashed) => {
+        restyle({ dashed });
+      },
+      onFill: (fill) => {
+        restyle({ fill });
+      },
+      onDelete: () => {
+        canvas.sketch.deleteSelected();
+      },
+    },
+    onUndo: () => {
+      canvas.sketches.undo();
+    },
+    onRedo: () => {
+      canvas.sketches.redo();
     },
     canvas: viewport.element,
     onFollow: (on) => {
@@ -218,10 +250,49 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
     },
   });
-  const LIVE_TOOLS = new Set(["selection", "hand", "draw"]);
   shell.setChrome({
     tool: "selection",
-    unavailable: new Set(BOARD_TOOLS.filter((tool) => !LIVE_TOOLS.has(tool.id)).map((tool) => tool.id)),
+    ...canvas.sketch.look,
+    canUndo: false,
+    canRedo: false,
+  });
+  canvas.sketch.onMade = () => {
+    if (!locked) useTool("selection");
+  };
+  canvas.sketch.onSelect = (ids) => {
+    shell.setChrome({ selected: ids.length, ...(canvas.sketch.selectedLook() ?? canvas.sketch.look) });
+  };
+  canvas.sketches.subscribe(() => {
+    shell.setChrome({ canUndo: canvas.sketches.canUndo, canRedo: canvas.sketches.canRedo });
+  });
+  canvas.onRedraw = (slide, person) => {
+    controller?.redraw(slide, person);
+  };
+  window.addEventListener("keydown", (event) => {
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || ["INPUT", "TEXTAREA"].includes(target.tagName))
+    )
+      return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (event.shiftKey) canvas.sketches.redo();
+      else canvas.sketches.undo();
+      return;
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const tool = toolForKey(event.key);
+    if (!tool || tool.id === "draw") return;
+    const dock = shell.dock.state();
+    if (/^[0-9]$/.test(event.key) && dock.questionOpen && Number(event.key) <= dock.options.length) return;
+    event.preventDefault();
+    if (tool.id === "lock") {
+      locked = !locked;
+      shell.setChrome({ locked });
+      return;
+    }
+    useTool(tool.id);
   });
   canvas.onUserMove = () => {
     controller?.setFollowing(false);
@@ -236,9 +307,13 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.key !== "Escape" || !canvas.pen) return;
-      event.stopImmediatePropagation();
-      setPen(false);
+      if (event.key !== "Escape") return;
+      if (canvas.pen) {
+        event.stopImmediatePropagation();
+        setPen(false);
+      } else if (canvas.sketch.kind !== null) {
+        useTool("selection");
+      }
     },
     true,
   );

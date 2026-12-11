@@ -104,12 +104,14 @@ export const createShell = ({
   const menu: BoardMenu | null = chrome ? createBoardMenu(onZoom) : null;
   const toolbar: Toolbar | null = chrome ? createToolbar(chrome.onTool, chrome.keys ?? true) : null;
   const properties: Properties | null =
-    chrome?.onBrush && chrome.onColor && chrome.onDashed && chrome.onFill
+    chrome?.onColor && chrome.onDashed && chrome.onFill
       ? createProperties({
-          onBrush: chrome.onBrush,
           onColor: chrome.onColor,
           onDashed: chrome.onDashed,
           onFill: chrome.onFill,
+          ...(chrome.onBrush ? { onBrush: chrome.onBrush } : {}),
+          ...(chrome.onWidth ? { onWidth: chrome.onWidth } : {}),
+          ...(chrome.onDelete ? { onDelete: chrome.onDelete } : {}),
         })
       : null;
   const top = el("div", { class: "nomi-shell-top" });
@@ -264,7 +266,6 @@ export const createShell = ({
       toolbar?.set({
         ...(state.tool === undefined ? {} : { tool: state.tool }),
         ...(state.locked === undefined ? {} : { locked: state.locked }),
-        ...(state.unavailable === undefined ? {} : { unavailable: state.unavailable }),
       });
       properties?.set({
         ...(state.tool === undefined ? {} : { tool: state.tool }),
@@ -273,6 +274,7 @@ export const createShell = ({
         ...(state.color === undefined ? {} : { color: state.color }),
         ...(state.dashed === undefined ? {} : { dashed: state.dashed }),
         ...(state.fill === undefined ? {} : { fill: state.fill }),
+        ...(state.width === undefined ? {} : { width: state.width }),
       });
       if (state.canUndo !== undefined || state.canRedo !== undefined) {
         corner.setUndo(state.canUndo ?? false, state.canRedo ?? false);

@@ -45,21 +45,14 @@ for (const [name, text] of [
   });
 }
 
-test("the key hint shows apart from the label, and a disabled tool still explains itself", async ({
-  page,
-}) => {
+test("the key hint shows apart from the label", async ({ page }) => {
   await open(page, "dock=draw&tip=none&chrome=1");
-  await page.evaluate(() => {
-    (window as unknown as { __setChrome: (s: object) => void }).__setChrome({
-      unavailable: new Set(["image"]),
-    });
-  });
   await page.getByRole("button", { name: "Draw", exact: true }).hover();
   await expect(page.locator(".nomi-tooltip-label")).toHaveText("Draw");
   await expect(page.locator(".nomi-tooltip-key")).toHaveText("P or 7");
-  await page.getByRole("button", { name: "Image", exact: true }).hover({ force: true });
-  await expect(page.locator(".nomi-tooltip-label")).toHaveText("Image", { timeout: 1500 });
-  await expect(page.locator(".nomi-tooltip-key")).toHaveText("Coming soon");
+  await page.getByRole("button", { name: "Rectangle", exact: true }).hover();
+  await expect(page.locator(".nomi-tooltip-label")).toHaveText("Rectangle", { timeout: 1500 });
+  await expect(page.locator(".nomi-tooltip-key")).toHaveText("R or 2");
 });
 
 test("a click or a key press takes the tooltip away", async ({ page }) => {

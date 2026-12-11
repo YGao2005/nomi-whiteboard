@@ -34,20 +34,28 @@ export const SHAPE_TOOLS = ["rectangle", "diamond", "ellipse", "arrow", "line"] 
 export interface PropertySections {
   brush: boolean;
   stroke: boolean;
-  style: boolean;
   fill: boolean;
+  width: boolean;
+  style: boolean;
+  remove: boolean;
 }
 
 const STROKED = new Set<string>([...SHAPE_TOOLS, "draw", "text", "sticky"]);
 
-export const propertiesFor = (tool: string, selected: number): PropertySections | null => {
+const FILLED = new Set<string>(["rectangle", "diamond", "ellipse", "sticky"]);
+
+export const propertiesFor = (tool: string, selected: number, pen = true): PropertySections | null => {
   const drawn = STROKED.has(tool);
-  if (!drawn && selected === 0) return null;
+  if ((!drawn && selected === 0) || (tool === "draw" && !pen)) return null;
+  const shape = (SHAPE_TOOLS as readonly string[]).includes(tool);
+  const chosen = !drawn && selected > 0;
   return {
     brush: tool === "draw",
     stroke: true,
-    style: (SHAPE_TOOLS as readonly string[]).includes(tool) || (!drawn && selected > 0),
-    fill: tool === "sticky",
+    fill: FILLED.has(tool) || chosen,
+    width: shape || chosen,
+    style: shape || chosen,
+    remove: chosen,
   };
 };
 

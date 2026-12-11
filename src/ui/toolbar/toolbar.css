@@ -165,6 +165,12 @@
   border-top-style: dashed;
 }
 
+.nomi-width-sample {
+  width: var(--nomi-icon-m);
+  border-radius: 99px;
+  background: currentcolor;
+}
+
 .nomi-menu-wrap {
   position: relative;
 }

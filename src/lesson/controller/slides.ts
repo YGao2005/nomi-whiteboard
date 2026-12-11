@@ -171,6 +171,22 @@ export class LessonSlides {
     });
   }
 
+  redraw(slide: string, person: Pick<Slide, "ink" | "arranged">): void {
+    const content = this.stored.get(slide);
+    if (!content) return;
+    const next = { ...content, ...person };
+    this.stored.set(slide, next);
+    if (this.shown !== slide || this.intended !== slide) return;
+    const step = this.atStep;
+    this.enqueue(async (alive) => {
+      try {
+        await this.open(slide, next, step, null, alive);
+      } catch (error) {
+        if (alive()) this.hooks.onFault(`redraw ${slide}: ${message(error)}`);
+      }
+    });
+  }
+
   replace(slides: Map<string, Slide>): void {
     this.stored = new Map(slides);
     for (const slide of [...this.reached.keys()]) if (!slides.has(slide)) this.reached.delete(slide);

@@ -381,6 +381,12 @@ export class LessonController {
     });
   }
 
+  redraw(slide: string, person: Pick<Slide, "ink" | "arranged">): void {
+    if (!this.running) return;
+    this.slides?.redraw(slide, person);
+    if (person.arranged) this.personEdit({ added: [], changed: [slide], removed: [] });
+  }
+
   stroke(slide: string, stroke: Stroke): void {
     if (!this.running) return;
     this.batch(() => {

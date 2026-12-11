@@ -7,7 +7,6 @@ import { BAR_TOOLS, DIVIDER_AFTER, MORE_TOOLS, toolForKey, type BoardTool } from
 export interface ToolbarState {
   tool: string;
   locked: boolean;
-  unavailable: ReadonlySet<string>;
 }
 
 export interface Toolbar {
@@ -24,10 +23,8 @@ const isEditable = (target: EventTarget | null): boolean =>
     target.tagName === "TEXTAREA" ||
     target.tagName === "SELECT");
 
-export const SOON_TIP = "Coming soon";
-
 export const createToolbar = (onTool: (id: string) => void, keys = true): Toolbar => {
-  let state: ToolbarState = { tool: "selection", locked: false, unavailable: new Set() };
+  let state: ToolbarState = { tool: "selection", locked: false };
   let trayOpen = false;
   const tiles = new Map<string, HTMLButtonElement>();
 
@@ -85,11 +82,9 @@ export const createToolbar = (onTool: (id: string) => void, keys = true): Toolba
       const button = tiles.get(tool.id);
       if (!button) continue;
       const on = tool.id === "lock" ? state.locked : tool.id === state.tool;
-      const unavailable = state.unavailable.has(tool.id);
       button.dataset["on"] = String(on);
-      button.disabled = unavailable;
       button.setAttribute("aria-pressed", String(on));
-      setTip(button, unavailable ? `${tool.name} — ${SOON_TIP}` : tool.tooltip);
+      setTip(button, tool.tooltip);
       const glyph = button.querySelector(".nomi-tool-glyph");
       glyph?.replaceChildren(icon(on && tool.iconOn ? tool.iconOn : tool.icon, { size: "l" }));
     }
@@ -107,7 +102,7 @@ export const createToolbar = (onTool: (id: string) => void, keys = true): Toolba
   const keydown = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || isEditable(event.target)) return;
     const tool = toolForKey(event.key);
-    if (!tool || state.unavailable.has(tool.id)) return;
+    if (!tool) return;
     event.preventDefault();
     onTool(tool.id);
   };
@@ -118,7 +113,7 @@ export const createToolbar = (onTool: (id: string) => void, keys = true): Toolba
     element,
     set: (next) => {
       const previous = state.tool;
-      state = { ...state, ...next, ...(next.unavailable ? { unavailable: new Set(next.unavailable) } : {}) };
+      state = { ...state, ...next };
       if (state.tool !== previous) trayOpen = false;
       paint();
     },

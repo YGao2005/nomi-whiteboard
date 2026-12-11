@@ -9,7 +9,7 @@
       "glyph": "lock-open",
       "glyphOn": "lock",
       "tray": false,
-      "tooltip": "Keep the tool after one use — Q"
+      "tooltip": "Keep the tool after one use \u2014 Q"
     },
     {
       "id": "hand",
@@ -19,7 +19,7 @@
       "glyph": "hand-stop",
       "glyphOn": null,
       "tray": false,
-      "tooltip": "Hand — H"
+      "tooltip": "Hand \u2014 H"
     },
     {
       "id": "selection",
@@ -29,7 +29,7 @@
       "glyph": "pointer",
       "glyphOn": null,
       "tray": false,
-      "tooltip": "Selection — V or 1"
+      "tooltip": "Selection \u2014 V or 1"
     },
     {
       "id": "rectangle",
@@ -39,7 +39,7 @@
       "glyph": "square",
       "glyphOn": null,
       "tray": false,
-      "tooltip": "Rectangle — R or 2"
+      "tooltip": "Rectangle \u2014 R or 2"
     },
     {
       "id": "diamond",
@@ -49,7 +49,7 @@
       "glyph": "square-rotated",
       "glyphOn": null,
       "tray": false,
-      "tooltip": "Diamond — D or 3"
+      "tooltip": "Diamond \u2014 D or 3"
     },
     {
       "id": "ellipse",
@@ -59,7 +59,7 @@
       "glyph": "circle",
       "glyphOn": null,
       "tray": false,
-      "tooltip": "Ellipse — O or 4"
+      "tooltip": "Ellipse \u2014 O or 4"
     },
     {
       "id": "arrow",
@@ -69,7 +69,7 @@
       "glyph": "arrow-narrow-right",
       "glyphOn": null,
       "tray": false,
-      "tooltip": "Arrow — A or 5"
+      "tooltip": "Arrow \u2014 A or 5"
     },
     {
       "id": "line",
@@ -79,7 +79,7 @@
       "glyph": "minus",
       "glyphOn": null,
       "tray": false,
-      "tooltip": "Line — L or 6"
+      "tooltip": "Line \u2014 L or 6"
     },
     {
       "id": "draw",
@@ -89,7 +89,7 @@
       "glyph": "pencil",
       "glyphOn": null,
       "tray": false,
-      "tooltip": "Draw — P or 7"
+      "tooltip": "Draw \u2014 P or 7"
     },
     {
       "id": "text",
@@ -99,17 +99,7 @@
       "glyph": "typography",
       "glyphOn": null,
       "tray": false,
-      "tooltip": "Text — T or 8"
-    },
-    {
-      "id": "image",
-      "name": "Image",
-      "key": null,
-      "number": "9",
-      "glyph": "photo",
-      "glyphOn": null,
-      "tray": false,
-      "tooltip": "Image — 9"
+      "tooltip": "Text \u2014 T or 8"
     },
     {
       "id": "eraser",
@@ -119,7 +109,7 @@
       "glyph": "eraser",
       "glyphOn": null,
       "tray": false,
-      "tooltip": "Eraser — E or 0"
+      "tooltip": "Eraser \u2014 E or 0"
     },
     {
       "id": "sticky",
@@ -129,17 +119,7 @@
       "glyph": "note",
       "glyphOn": null,
       "tray": true,
-      "tooltip": "Sticky note — N"
-    },
-    {
-      "id": "frame",
-      "name": "Frame",
-      "key": "F",
-      "number": null,
-      "glyph": "frame",
-      "glyphOn": null,
-      "tray": true,
-      "tooltip": "Frame — F"
+      "tooltip": "Sticky note \u2014 N"
     }
   ]
 }

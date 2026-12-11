@@ -315,6 +315,10 @@ export const dockFixture = (
             onFill: (index: number | null) => {
               events.push(`fill:${String(index)}`);
             },
+            onWidth: (index: number) => {
+              events.push(`width:${index.toString()}`);
+            },
+            onDelete: note("delete"),
           },
           onUndo: note("undo"),
           onRedo: note("redo"),
