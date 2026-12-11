@@ -38,6 +38,7 @@ export interface Tips {
   text: (name: TipName, hears: boolean) => string;
   see: (name: TipName) => void;
   reset: () => void;
+  suppress: (on: boolean) => void;
   seen: () => readonly TipName[];
   subscribe: (listener: () => void) => () => void;
 }
@@ -54,13 +55,14 @@ const read = (store: TipStore): Set<TipName> => {
 
 export const createTips = (store: TipStore): Tips => {
   let seen = read(store);
+  let quiet = false;
   const listeners = new Set<() => void>();
   const changed = () => {
     for (const listener of listeners) listener();
   };
   return {
     current: ({ running, questionOpen }) => {
-      if (!running) return null;
+      if (!running || quiet) return null;
       const next = TIP_ORDER.find((name) => !seen.has(name));
       if (next === undefined) return null;
       return next === "hint" && !questionOpen ? null : next;
@@ -75,6 +77,11 @@ export const createTips = (store: TipStore): Tips => {
     reset: () => {
       seen = new Set();
       store.removeItem(TIP_KEY);
+      changed();
+    },
+    suppress: (on) => {
+      if (quiet === on) return;
+      quiet = on;
       changed();
     },
     seen: () => [...seen],

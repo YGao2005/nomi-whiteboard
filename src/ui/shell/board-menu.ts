@@ -5,6 +5,7 @@ import type { ZoomAction } from "./corner-controls";
 
 export interface BoardMenu {
   element: HTMLElement;
+  setSession: (items: readonly (readonly [string, () => void])[]) => void;
   destroy: () => void;
 }
 
@@ -35,18 +36,24 @@ export const createBoardMenu = (onZoom: (action: ZoomAction) => void): BoardMenu
     list.hidden = true;
     button.setAttribute("aria-expanded", "false");
   };
-  list.replaceChildren(
-    ...ITEMS.map(([action, label]) =>
-      el("button", {
-        class: "nomi-menu-item nomi-control",
-        text: label,
-        attrs: { type: "button", role: "menuitem" },
-        on: {
-          click: () => {
-            close();
-            onZoom(action);
-          },
+  const item = (label: string, action: () => void) =>
+    el("button", {
+      class: "nomi-menu-item nomi-control",
+      text: label,
+      attrs: { type: "button", role: "menuitem" },
+      on: {
+        click: () => {
+          close();
+          action();
         },
+      },
+    });
+  const session = el("div", { class: "nomi-menu-group", attrs: { role: "presentation" } });
+  list.replaceChildren(
+    session,
+    ...ITEMS.map(([action, label]) =>
+      item(label, () => {
+        onZoom(action);
       }),
     ),
   );
@@ -66,6 +73,9 @@ export const createBoardMenu = (onZoom: (action: ZoomAction) => void): BoardMenu
   window.addEventListener("keydown", escape);
   return {
     element,
+    setSession: (items) => {
+      session.replaceChildren(...items.map(([label, action]) => item(label, action)));
+    },
     destroy: () => {
       window.removeEventListener("pointerdown", outside);
       window.removeEventListener("keydown", escape);

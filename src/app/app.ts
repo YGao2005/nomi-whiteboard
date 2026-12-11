@@ -2,6 +2,7 @@ import "../ui/tokens.css";
 import "../ui/ui.css";
 import "../style.css";
 import "./app.css";
+import "./tour.css";
 import { Viewport } from "../canvas/viewport";
 import { BoardHost } from "../host/board-host";
 import { load } from "../lesson/brain";
@@ -44,6 +45,8 @@ import { BOARD_TOOLS } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
 import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
 import { gated, heldClock } from "./gated";
+import { startOnboarding, type Onboarding } from "./onboarding";
+import type { SessionKind } from "./tour";
 import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
@@ -74,6 +77,7 @@ export interface LessonAppOptions {
     micFirst?: boolean;
   };
   onNote?: (name: string, detail?: string) => void;
+  onboarding?: { kind: SessionKind };
 }
 
 export interface LessonApp {
@@ -143,6 +147,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let mic: MicState = "ok";
   let watch: CallWatch | null = null;
   let menu: LessonMenu | null = null;
+  let tour: Onboarding | null = null;
   let idleTool = "selection";
   let begun = false;
   let ended = false;
@@ -445,15 +450,19 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       tavusSpeaker,
       {
         talk: () => {
+          if (tour?.listening() === false) return;
           controller?.talk();
         },
         hear: (settled, pending) => {
+          if (tour?.listening() === false) return;
           controller?.hear(settled, pending);
         },
         composing: () => {
+          if (tour?.listening() === false) return;
           controller?.composing();
         },
         stuck: () => {
+          if (tour?.listening() === false) return;
           controller?.run("stuck");
         },
       },
@@ -603,6 +612,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     if (!controller) return;
     refitOnInsets();
     const ui = controller.state;
+    tour?.follow(ui);
     shell.corner.setFollowing(ui.following);
     const lines = ui.visibleTranscript.map(lineOf);
     const current = ui.caption !== null && ui.caption !== "";
@@ -621,6 +631,14 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     root.dataset["lane"] = ui.lane;
     root.dataset["lines"] = String(lines.length);
     root.dataset["frames"] = String(ui.frames.length);
+  };
+
+  const replayTour = async (wired: LessonController) => {
+    if (!tour || tour.touring()) return;
+    const paused = wired.state.lane === "paused";
+    if (!paused) wired.run("pause");
+    await tour.replay();
+    if (!paused) wired.lane("continue");
   };
 
   const run = async (): Promise<void> => {
@@ -642,17 +660,40 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       });
       const joined = speakerFor(chosen);
       await (options.tavus?.route === "a" ? joined : Promise.race([picked, joined]));
+      tour = options.onboarding
+        ? startOnboarding({
+            joined,
+            calling: options.voice === "tavus",
+            kind: options.onboarding.kind,
+            intro: shell.dock.slots.intro,
+            note: shell.dock.slots.note,
+            shell: shell.element,
+            say: (text) => {
+              if (tavusSpeaker && call?.phase === "live") speaker?.say(text, { done: () => undefined });
+              else if (call?.phase === "live") call.echo(text);
+              else speaker?.say(text, { done: () => undefined });
+            },
+            voiceOnly: () => {
+              void call?.end("stop");
+            },
+            quietTips: (on) => {
+              shell.tips.suppress(on);
+            },
+            onNote: mark,
+          })
+        : null;
+      const gate = tour?.ready ?? joined;
       const base =
         options.transport ??
         (options.replay
           ? new ReplayTransport({ fixtures: options.replay, clock: realClock })
           : (talker ?? new GatewayTransport({ url: gateway, code })));
-      const transport = tapFailures(gated(base, joined), (failure) => {
+      const transport = tapFailures(gated(base, gate), (failure) => {
         mark("model-failed", failure.detail.slice(0, 80));
         stopped = failure;
         tell(failure.text);
       });
-      const clock = heldClock(realClock, joined);
+      const clock = heldClock(realClock, gate);
       const wired = new LessonController({
         clock,
         transport,
@@ -719,6 +760,22 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       mark("lesson:start", input.value.trim() || topic);
       canvas.showTitle(input.value.trim() || topic);
       shell.setTitle(input.value.trim() || topic);
+      shell.boardMenu?.setSession(
+        tour
+          ? [
+              [
+                "How it works",
+                () => {
+                  void replayTour(wired);
+                },
+              ],
+            ]
+          : [],
+      );
+      if (options.tavus?.route === "a" && tour) {
+        shell.setDock({ running: true });
+        await tour.ready;
+      }
       wired.start({
         kind: "lesson",
         concept: input.value.trim() || topic,
@@ -727,7 +784,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       });
       if (!speaker) wired.choose("quiet");
       syncPanel();
-      await joined;
+      await gate;
       if ((call && mic === "ok") || ears) wired.alwaysListen(true);
     } catch (error) {
       begun = false;
