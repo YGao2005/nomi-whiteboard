@@ -231,21 +231,75 @@ test("route A free board: the talker gets mode free, the person draws a box, and
       ]),
     },
     { kind: "say", text: "say: Popular links stay in fast memory." },
-    { kind: "done", text: '<done grade="null" finished="false"/>' },
+    { kind: "walk", text: "<walk/>" },
   ]);
   await expect.poll(() => calls.filter((c) => c.path === "/ai/chat").length, { timeout: 15_000 }).toBe(1);
   const drawer = JSON.parse(calls.find((c) => c.path === "/ai/chat")?.body ?? "{}") as {
     messages: { content: string }[];
   };
-  expect(drawer.messages[0]?.content).toContain("# The person's drawing");
+  expect(drawer.messages[0]?.content).toContain("Annotate, never modify");
+  expect(drawer.messages[0]?.content).toContain("Never move, redraw, cover or erase the person's strokes");
   const user = drawer.messages[1]?.content ?? "";
   expect(user).toContain("on: L1");
   expect(user).toMatch(/PREVIOUS SLIDE: page1 "URL shortener" \(can go on: yes\)/);
   expect(user).toMatch(/<ink>\n[\s\S]*L1[\s\S]*<\/ink>/);
   expect(await context(page)).toMatch(/person ink:\n.*L1/);
+  await expect
+    .poll(async () => (await sent(page, "conversation.respond")).map((p) => String(p["text"])).at(-1) ?? "")
+    .toContain("[board] Ready to draw, in order:");
+  const board = (await sent(page, "conversation.respond")).map((p) => String(p["text"])).at(-1) ?? "";
+  await emit(page, "conversation.replica.started_speaking");
+  await turn(page, "w2", board, [
+    { kind: "say", text: "say[cache]: Your box is now the cache." },
+    { kind: "done", text: '<done grade="null" finished="false"/>' },
+  ]);
   await expect.poll(async () => (await state(page)).lane, { timeout: 30_000 }).toBe("ready");
   expect((await state(page)).frames).toBe(1);
   expect((await state(page)).questionOpen).toBe(false);
+  const before = (await sent(page, "conversation.overwrite_llm_context")).length;
+  await turn(page, "s3", "and where do clicks go", [
+    { kind: "say", text: "say: Clicks check the cache first." },
+    { kind: "done", text: '<done grade="null" finished="false"/>' },
+  ]);
+  await expect
+    .poll(async () => (await sent(page, "conversation.overwrite_llm_context")).length, { timeout: 15_000 })
+    .toBeGreaterThan(before);
+  expect(await context(page)).toMatch(/person ink:\n.*L1/);
+});
+
+test("route A free board waits: while the person's pen is down, the drawer does not start; it starts when the pen rests", async ({
+  page,
+}) => {
+  const calls = await prepare(page, "&mode=sketch&topic=URL%20shortener");
+  await live(page);
+  await turn(page, "s1", '[lesson] The person typed: "URL shortener". Answer it.', [
+    { kind: "say", text: "say: Sure, I'll sketch it out, and you can draw on it too." },
+    { kind: "done", text: '<done grade="null" finished="false"/>' },
+  ]);
+  await expect.poll(async () => (await state(page)).lane).toBe("ready");
+  if ((await page.locator(".viewport").getAttribute("data-drag")) !== "pen") await page.keyboard.press("p");
+  const box = await page.locator(".slot-frame").first().boundingBox();
+  if (!box) throw new Error("no page");
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4, { steps: 6 });
+  await turn(page, "s2", "add a database", [
+    { kind: "say", text: "say: Sure, a database." },
+    {
+      kind: "brief",
+      text: brief("open", "URL shortener", [
+        "show: a database.",
+        "- db | database | a box",
+        "end: a database.",
+      ]),
+    },
+    { kind: "walk", text: "<walk/>" },
+  ]);
+  await page.waitForTimeout(3000);
+  expect(calls.filter((c) => c.path === "/ai/chat")).toHaveLength(0);
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.55, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => calls.filter((c) => c.path === "/ai/chat").length, { timeout: 15_000 }).toBe(1);
 });
 
 test("route A tangent: let me draw opens a side frame, the talker is told the held question, and Back brings the question back", async ({
