@@ -63,6 +63,7 @@ interface Turn {
   next: number;
   skip: number;
   carried: number;
+  orphan: boolean;
 }
 
 interface Binding {
@@ -91,7 +92,7 @@ export interface Ready {
 
 const EVENTS = ["turn", "seg", "end", "cut"] as const;
 const CONTEXT_MOST = 3500;
-const WINDOW_MS = 17_000;
+const WINDOW_MS = 30_000;
 export const BEGIN_CUE = "[lesson] Begin the lesson. Greet the person in one short line first.";
 const ANCHOR_MS = 5_000;
 const NOTICE_SYNC_MS = 2_000;
@@ -316,6 +317,13 @@ const askFixed = (text: string): string =>
     return `<ask${before}format="${text.includes("<option") ? "choice" : "talk"}"`;
   });
 
+const coreLine = (seg: { kind: string; text: string }): string =>
+  seg.kind === "ask"
+    ? askFixed(seg.text)
+    : seg.kind === "say"
+      ? seg.text.replace(/^say\[[^\]]*\]:/i, "say:")
+      : seg.text;
+
 const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
 export class TalkerTransport implements ModelTransport {
@@ -405,7 +413,7 @@ export class TalkerTransport implements ModelTransport {
     };
     this.binding = binding;
     const waiting = this.turns.find(
-      (t) => !t.ended || t.next < t.segs.length || t.skip < t.blocks.length || t.carried > 0,
+      (t) => !t.orphan && (!t.ended || t.next < t.segs.length || t.skip < t.blocks.length || t.carried > 0),
     );
     if (waiting) this.bind(waiting);
     else this.cue(call);
@@ -436,10 +444,31 @@ export class TalkerTransport implements ModelTransport {
   }
 
   private forget(turn: Turn): void {
+    for (const [seq, t] of this.walks) if (t === turn) this.walks.delete(seq);
+    if (turn.drawer && !turn.drawn && this.turns.includes(turn)) {
+      turn.orphan = true;
+      turn.segs.splice(turn.next);
+      turn.walk = false;
+      this.note("drawer:orphan", String(turn.blocks.length));
+      return;
+    }
     turn.drawer?.abort();
     const at = this.turns.indexOf(turn);
     if (at >= 0) this.turns.splice(at, 1);
-    for (const [seq, t] of this.walks) if (t === turn) this.walks.delete(seq);
+  }
+
+  private flushOrphans(): void {
+    const b = this.binding;
+    for (const turn of [...this.turns]) {
+      if (!turn.orphan) continue;
+      if (b && !b.done && b.turn) {
+        while (turn.skip < turn.blocks.length) {
+          this.note("drawer:carried", String(turn.skip));
+          this.push(b, `\`\`\`js\n${turn.blocks[turn.skip++] ?? ""}\`\`\`\n`);
+        }
+      }
+      if (turn.drawn && turn.skip >= turn.blocks.length) this.turns.splice(this.turns.indexOf(turn), 1);
+    }
   }
 
   private walkReply(event: TalkerEvent): boolean {
@@ -483,8 +512,9 @@ export class TalkerTransport implements ModelTransport {
         next: 0,
         skip: 0,
         carried: 0,
+        orphan: false,
       };
-      for (const old of this.turns.filter((t) => t !== this.binding?.turn)) this.forget(old);
+      for (const old of this.turns.filter((t) => t !== this.binding?.turn && !t.orphan)) this.forget(old);
       this.turns.push(turn);
       this.note("talker:turn", turn.cue ? "cue" : turn.user.slice(0, 60));
       if (this.binding && !this.binding.turn) this.bind(turn);
@@ -493,7 +523,7 @@ export class TalkerTransport implements ModelTransport {
       return;
     }
     const turn = this.turns.find((t) => t.seq === event.seq);
-    if (!turn) return;
+    if (!turn || turn.orphan) return;
     if (event.event === "seg") {
       turn.segs.push({ kind: event.kind ?? "say", text: event.text ?? "" });
       if (event.kind === "brief") {
@@ -532,7 +562,8 @@ export class TalkerTransport implements ModelTransport {
         if (blocks.length > turn.blocks.length) {
           if (turn.blocks.length === 0) this.note("drawer:first-block");
           turn.blocks = blocks;
-          this.pump();
+          if (turn.orphan) this.flushOrphans();
+          else this.pump();
         }
       })
       .catch((error: unknown) => {
@@ -542,7 +573,8 @@ export class TalkerTransport implements ModelTransport {
         stop();
         turn.drawn = true;
         this.note("drawer:done", String(turn.blocks.length));
-        this.pump();
+        if (turn.orphan) this.flushOrphans();
+        else this.pump();
       });
   }
 
@@ -597,6 +629,7 @@ export class TalkerTransport implements ModelTransport {
     if (!binding) return;
     binding.turn = turn;
     this.note("talker:bound", turn.seq);
+    this.flushOrphans();
     this.pump();
   }
 
@@ -692,7 +725,7 @@ export class TalkerTransport implements ModelTransport {
         if (turn.walkFrom !== Infinity) turn.walkFrom -= 1;
         continue;
       }
-      this.push(b, `${seg.kind === "ask" ? askFixed(seg.text) : seg.text}\n`);
+      this.push(b, `${coreLine(seg)}\n`);
       turn.next++;
       if (seg.kind === "say")
         b.paceUntil = this.now() + words(seg.text) * (1000 / (this.options.wordsPerSecond ?? 2.5));
