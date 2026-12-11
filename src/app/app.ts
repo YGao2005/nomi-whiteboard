@@ -112,14 +112,14 @@ export interface LessonApp {
 }
 
 const STEP_TITLES: Record<string, string> = {
-  warmup: "Warmup",
+  warmup: "Warm-up",
   learn: "Learn",
   check: "Check",
-  wrap: "Wrap",
+  wrap: "Wrap-up",
   teach: "Teach",
-  prime: "Prime",
-  guess: "Guess",
-  worked: "Worked example",
+  prime: "Warm-up",
+  guess: "Your guess",
+  worked: "Example",
   practice: "Practice",
   review: "Review",
   summary: "Summary",
