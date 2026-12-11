@@ -70,7 +70,12 @@ const prepare = async (page: Page, start: { status: number; body: object } = { s
         onMessage: (fn: (d: unknown) => void) => {
           room.emit = fn;
         },
-        onTrack: () => undefined,
+        onTrack: (fn: (kind: "audio", track: MediaStreamTrack) => void) => {
+          setTimeout(() => {
+            const track = new AudioContext().createMediaStreamDestination().stream.getAudioTracks()[0];
+            if (track) fn("audio", track);
+          }, 50);
+        },
         onError: () => undefined,
         onLeft: (fn: () => void) => {
           room.drop = fn;

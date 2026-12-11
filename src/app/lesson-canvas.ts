@@ -70,6 +70,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   onPen: ((down: boolean) => void) | null = null;
   onStroke: ((slide: string, stroke: Stroke) => void) | null = null;
   onRedraw: ((slide: string, person: Pick<Slide, "ink" | "arranged">) => void) | null = null;
+  onDrawing: ((what: "started" | "inked") => void) | null = null;
 
   constructor(
     private readonly viewport: Viewport,
@@ -574,6 +575,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   async load(slide: Slide, options: { motion?: boolean; id?: string } = {}): Promise<Report> {
+    this.onDrawing?.("started");
     const id = options.id ?? `slide-${(this.slots.size + 1).toString()}`;
     if (!this.slots.has(id)) this.placeSlide(id, this.slots.size + 1, "");
     await this.keepPicture();
@@ -618,12 +620,14 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   }
 
   add(parts: string[]): void {
+    this.onDrawing?.("started");
     this.host.add(parts);
   }
 
   async play(step: number, options: { speed?: number; within?: number } = {}): Promise<Played> {
     if (!this.holding) this.reveal();
     const placed = () => {
+      this.onDrawing?.("inked");
       requestAnimationFrame(() => {
         this.reveal();
       });
@@ -639,6 +643,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   async show(step: number): Promise<Report> {
     this.orbit.forget();
     const report = this.noted(await this.host.show(step));
+    this.onDrawing?.("inked");
     this.lastStep = step;
     this.reveal();
     return report;

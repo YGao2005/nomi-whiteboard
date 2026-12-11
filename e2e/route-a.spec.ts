@@ -586,17 +586,25 @@ test("voice off silences the face: it interrupts, mutes the face's audio, keeps 
   await expect.poll(muted).toBe(false);
 });
 
-test("the first turn waits until the face is joined and its audio plays, and the cover says so until the face speaks", async ({
+test("the first turn waits until the face is joined and its audio plays, and the start line says so until the face speaks", async ({
   page,
 }) => {
   await prepare(page);
   await page.getByRole("button", { name: "Start lesson" }).click();
-  await expect(page.getByText("Your tutor is joining...")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".nomi-start-line")).toHaveText("Your tutor is joining", { timeout: 20_000 });
   await expect.poll(() => page.evaluate(() => window.__app.call?.phase)).toBe("live");
   await page.waitForTimeout(1500);
   expect((await sent(page, "conversation.respond")).length).toBe(0);
   await emit(page, "system.pal_present");
-  await expect(page.getByText("Almost ready...")).toBeVisible({ timeout: 10_000 });
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window.__app.marks() as { name: string; detail?: string }[]).some(
+          (m) => m.name === "start:join" && m.detail === "done",
+        ),
+      ),
+    )
+    .toBe(true);
   await expect
     .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
     .toEqual([BEGIN]);
@@ -609,9 +617,9 @@ test("the first turn waits until the face is joined and its audio plays, and the
   expect(marks.indexOf("face:audible playing")).toBeLessThan(
     marks.findIndex((m) => m.startsWith("talker:cue")),
   );
-  await expect(page.locator(".nomi-app-cover")).toBeVisible();
+  await expect(page.locator(".nomi-start-line")).toBeVisible();
   await emit(page, "conversation.replica.started_speaking");
-  await expect(page.locator(".nomi-app-cover")).toBeHidden();
+  await expect(page.locator(".nomi-start-line")).toBeHidden();
 });
 
 test("captions follow the face: a line is captioned and kept only as the face speaks its words", async ({

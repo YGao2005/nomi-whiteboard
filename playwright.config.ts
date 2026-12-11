@@ -49,6 +49,7 @@ export default defineConfig({
         "--enable-unsafe-swiftshader",
         "--use-angle=swiftshader",
         "--hide-scrollbars",
+        "--mute-audio",
         "--disable-background-timer-throttling",
         "--disable-renderer-backgrounding",
         "--disable-backgrounding-occluded-windows",
