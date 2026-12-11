@@ -24,6 +24,7 @@ import { describeStartError } from "../tavus/errors";
 import { createFace } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
+import { createNotices, type Notices } from "../tavus/notices-ui";
 import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import {
@@ -71,6 +72,7 @@ export interface LessonAppOptions {
     hiddenMs?: number;
     idleMs?: number;
     micFirst?: boolean;
+    onBoard?: (on: boolean) => void;
   };
   onNote?: (name: string, detail?: string) => void;
 }
@@ -82,6 +84,7 @@ export interface LessonApp {
   start: () => Promise<void>;
   end: () => Promise<void>;
   call: TavusCall | null;
+  notices: Notices | null;
   marks: () => { name: string; at: number; detail?: string }[];
   note: (name: string, detail?: string) => void;
 }
@@ -476,6 +479,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     void call?.end("stop");
   });
 
+  let notices: Notices | null = null;
+
   const routeA = async (
     browser: BrowserSpeaker,
     media: { audioSource: MediaStreamTrack | boolean; video: boolean },
@@ -493,8 +498,13 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       onTrack: (kind, track) => {
         face.attach(kind, track);
       },
+      onLocalVideo: (track) => {
+        notices?.setLocalVideo(track);
+      },
       onEnd: (reason) => {
         mark("call-ended", reason);
+        notices?.element.remove();
+        notices = null;
         stopFace.hidden = true;
         face.clear();
         face.element.remove();
@@ -516,6 +526,17 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       return;
     }
     const live = call;
+    if (live.phase === "live") {
+      const shown = createNotices();
+      shown.set({ voice: true, board: true, face: media.video });
+      shown.onToggle((what, on) => {
+        if (what === "face") live.setCamera(on);
+        else tavus.onBoard?.(on);
+      });
+      notices = shown;
+      shell.slots.top.append(shown.element);
+      face.element.append(shown.selfView);
+    }
     stopFace.hidden = false;
     faceSeconds.hidden = false;
     watch = new CallWatch(live, tavusGateway, {
@@ -752,6 +773,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     end: endLesson,
     get call() {
       return call;
+    },
+    get notices() {
+      return notices;
     },
     note: mark,
     marks: () =>

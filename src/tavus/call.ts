@@ -11,6 +11,7 @@ export interface CallOptions {
   video?: boolean;
   capSeconds?: number;
   onEnd?: (reason: EndReason) => void;
+  onLocalVideo?: (track: MediaStreamTrack | null) => void;
   onTrack?: (kind: "video" | "audio", track: MediaStreamTrack) => void;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -95,6 +96,9 @@ export class TavusCall {
         this.mark(`track:${kind}`);
         this.options.onTrack?.(kind, track);
       });
+      port.onLocalVideo?.((track) => {
+        this.options.onLocalVideo?.(track);
+      });
       port.onLeft(() => {
         void this.end("gone");
       });
@@ -151,6 +155,11 @@ export class TavusCall {
   setMic(on: boolean): void {
     this.port?.setLocalAudio?.(on);
     this.mark(on ? "mic-on" : "mic-off");
+  }
+
+  setCamera(on: boolean): void {
+    this.port?.setLocalVideo?.(on);
+    this.mark(on ? "camera-on" : "camera-off");
   }
 
   interrupt(): boolean {
