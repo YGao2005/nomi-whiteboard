@@ -43,6 +43,7 @@ import { createShell, type Shell } from "../ui/shell/shell";
 import { BOARD_TOOLS } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
 import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
+import { gated } from "./gated";
 import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
@@ -64,7 +65,7 @@ export interface LessonAppOptions {
     capSeconds?: number;
     video?: boolean;
     daily?: DailyFactory;
-    audioSource?: MediaStreamTrack | boolean;
+    audioSource?: MediaStreamTrack | boolean | Promise<MediaStreamTrack | boolean>;
     gateway?: TavusGateway;
     route?: "a" | "b";
     feed?: (channel: string) => TalkerFeed;
@@ -361,7 +362,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     return finish(null);
   };
 
-  const speakerFor = async (): Promise<void> => {
+  const speakerFor = async (chosen: () => void): Promise<void> => {
     if (options.voice === "none") return;
     const browser = new BrowserSpeaker();
     speaker = browser;
@@ -416,6 +417,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const switcher = new FallbackSpeaker(tavusSpeaker, browser);
     fallback = switcher;
     speaker = switcher;
+    chosen();
     try {
       await call.start();
       await new Promise<void>((resolve) => {
@@ -478,7 +480,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
 
   const routeA = async (
     browser: BrowserSpeaker,
-    media: { audioSource: MediaStreamTrack | boolean; video: boolean },
+    media: { audioSource: MediaStreamTrack | boolean | Promise<MediaStreamTrack | boolean>; video: boolean },
   ): Promise<void> => {
     const tavus = options.tavus ?? {};
     const tavusGateway =
@@ -631,13 +633,18 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       const clock = options.clock ?? new RealClock();
       const pictures = options.pictures ? await openPictures(options.pictures) : undefined;
       say(options.voice === "tavus" ? GETTING_READY_TEXT : "Starting the lesson...");
-      await speakerFor();
+      let chosen: () => void = () => undefined;
+      const picked = new Promise<void>((resolve) => {
+        chosen = resolve;
+      });
+      const joined = speakerFor(chosen);
+      await (options.tavus?.route === "a" ? joined : Promise.race([picked, joined]));
       const base =
         options.transport ??
         (options.replay
           ? new ReplayTransport({ fixtures: options.replay, clock })
           : (talker ?? new GatewayTransport({ url: gateway, code })));
-      const transport = tapFailures(base, (failure) => {
+      const transport = tapFailures(gated(base, joined), (failure) => {
         mark("model-failed", failure.detail.slice(0, 80));
         stopped = failure;
         tell(failure.text);
@@ -715,8 +722,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         learner: { background: [input.value.trim() || topic] },
       });
       if (!speaker) wired.choose("quiet");
-      if ((call && mic === "ok") || ears) wired.alwaysListen(true);
       syncPanel();
+      await joined;
+      if ((call && mic === "ok") || ears) wired.alwaysListen(true);
     } catch (error) {
       begun = false;
       begin.disabled = false;

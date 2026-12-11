@@ -7,7 +7,7 @@ export type EndReason = "leave" | "pagehide" | "cap" | "error" | "gone" | "stop"
 export interface CallOptions {
   gateway: TavusGateway;
   daily: DailyFactory;
-  audioSource?: MediaStreamTrack | boolean;
+  audioSource?: MediaStreamTrack | boolean | Promise<MediaStreamTrack | boolean>;
   video?: boolean;
   capSeconds?: number;
   onEnd?: (reason: EndReason) => void;
@@ -68,6 +68,9 @@ export class TavusCall {
     page.addEventListener("beforeunload", this.unload);
     this.mark("start");
     try {
+      const audioSource = await (this.options.audioSource ?? true);
+      if (this.over()) return;
+      this.mark("mic");
       const started = await this.options.gateway.start();
       this.conversationId = started.conversationId;
       this.channel = started.channel ?? null;
@@ -84,7 +87,7 @@ export class TavusCall {
         return;
       }
       const port = await this.options.daily({
-        audioSource: this.options.audioSource ?? true,
+        audioSource,
         video: this.options.video ?? true,
       });
       this.port = port;
