@@ -72,7 +72,7 @@ test("a click or a key press takes the tooltip away", async ({ page }) => {
 
 test("a first-run tip leaves by itself after 6 seconds", async ({ page }) => {
   await page.clock.install();
-  await open(page, "dock=talking&tip=listening");
+  await open(page, "dock=talking&tip=chat");
   const tip = page.locator(".nomi-coach-tip");
   await expect(tip).toBeVisible();
   await page.clock.runFor(6100);

@@ -207,6 +207,9 @@ export const createShell = ({
     onFocusBoard: () => {
       canvas.focus();
     },
+    onCatchUp: () => {
+      onFollow(true);
+    },
     ...dockEvents,
   });
   dockSlot.append(dock.element);

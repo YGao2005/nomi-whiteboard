@@ -52,7 +52,7 @@ test("a live lesson on the gateway: answers by chip and text, pan, zoom, transcr
       if (document.querySelector(".slot-title")) note("card");
       if (document.querySelector(".nomi-dock-caption")?.textContent) note("caption");
       if (document.querySelector(".slot-label")) note("slide");
-      if (document.querySelector(".nomi-coach-tip[data-tip=listening]")) note("tipShown");
+      if (document.querySelector(".nomi-coach-tip[data-tip=chat]")) note("tipShown");
       else if (times["tipShown"] !== undefined) note("tipGone");
     }).observe(document, { childList: true, subtree: true, characterData: true });
     const tape: { at: number; sent: string; text: string; done: boolean }[] = [];
