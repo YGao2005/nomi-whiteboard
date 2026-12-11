@@ -32,6 +32,7 @@ export interface Onboarding {
   follow: (ui: { caption: string | null; questionOpen: boolean }) => void;
   replay: () => Promise<void>;
   touring: () => boolean;
+  listening: () => boolean;
 }
 
 const sleep = (ms: number) =>
@@ -58,6 +59,7 @@ export const startOnboarding = (options: OnboardingOptions): Onboarding => {
     wait,
   };
   let touring = false;
+  let settled = false;
   let choice = "returning";
   let talked = false;
   let asked: "no" | "open" | "done" = "no";
@@ -95,6 +97,7 @@ export const startOnboarding = (options: OnboardingOptions): Onboarding => {
     choice = await onboard(ports, options.kind);
     touring = false;
     note("onboarding", choice);
+    settled = true;
     if (choice !== "skip") show(null);
   })();
 
@@ -123,5 +126,6 @@ export const startOnboarding = (options: OnboardingOptions): Onboarding => {
       touring = false;
     },
     touring: () => touring,
+    listening: () => settled && !touring,
   };
 };
