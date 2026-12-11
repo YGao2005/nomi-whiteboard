@@ -58,11 +58,12 @@ export const realDaily: DailyFactory = async ({ audioSource, video }) => {
     },
     onLocalVideo(fn) {
       const own = (event: unknown): boolean => {
-        const { participant, track } = event as {
+        const { participant, track, type } = event as {
           participant?: { local?: boolean };
           track: MediaStreamTrack;
+          type?: string;
         };
-        return participant?.local === true && track.kind === "video";
+        return participant?.local === true && track.kind === "video" && type !== "screenVideo";
       };
       call.on("track-started", (event) => {
         if (own(event)) fn((event as { track: MediaStreamTrack }).track);
