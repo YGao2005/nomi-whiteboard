@@ -282,11 +282,21 @@ export const lessonContext = (topic: string, call: ModelCall | null, asked = "")
   const line = (name: string) => new RegExp(`^${name}: (.*)$`, "m").exec(user)?.[1] ?? "none";
   const brief = call?.brief;
   const question = typeof brief?.["question"] === "string" ? brief["question"] : asked || "none";
+  const free = brief?.session === "free";
+  const ink = /<ink>\n([\s\S]*?)\n<\/ink>/.exec(user)?.[1];
+  const sketch = [
+    ...(free ? ["mode: free"] : []),
+    ...(line("SIDE") !== "none" ? [`side sketch: ${line("SIDE")}`] : []),
+    ...(line("HELD QUESTION") !== "none" ? [`held question: ${line("HELD QUESTION")}`] : []),
+    ...(line("RESUME POINT") !== "none" ? [`resume point: ${line("RESUME POINT")}`] : []),
+    ...(ink ? [`person ink:\n${ink}`] : []),
+  ];
   return [
     "LESSON NOW",
     `topic: ${topic}`,
     `step: ${typeof brief?.["stage"] === "string" ? brief["stage"] : "start"}, turn kind: ${brief?.kind ?? "start"}`,
     `open question: ${question}`,
+    ...sketch,
     `SLIDES SO FAR: ${line("SLIDES SO FAR")}`,
     `CAST: ${line("CAST")}`,
   ]
@@ -395,11 +405,17 @@ export class TalkerTransport implements ModelTransport {
 
   private cue(call: ModelCall): void {
     const answer = call.brief["answer"];
+    const asked = call.brief["question"];
+    const resume = call.brief["resume"];
     const step =
-      typeof answer === "string"
-        ? `The person answered in the box: "${answer.slice(0, 300)}". Give feedback on it.`
-        : (CUES[call.brief.kind] ?? `Go on with the lesson: ${call.brief.kind}.`);
-    const text = this.begun ? `[lesson] ${step}` : "[lesson] Begin the lesson.";
+      typeof resume === "string"
+        ? "The person went back from the side sketch. Follow resume point in LESSON NOW."
+        : typeof answer === "string"
+          ? `The person answered in the box: "${answer.slice(0, 300)}". Give feedback on it.`
+          : typeof asked === "string"
+            ? `The person typed: "${asked.slice(0, 300)}". Answer it.`
+            : (CUES[call.brief.kind] ?? `Go on with the lesson: ${call.brief.kind}.`);
+    const text = this.begun || typeof asked === "string" ? `[lesson] ${step}` : "[lesson] Begin the lesson.";
     this.begun = true;
     const send = () => {
       if (this.binding?.call !== call || this.binding.turn) return;
@@ -473,7 +489,9 @@ export class TalkerTransport implements ModelTransport {
       turn.segs.push({ kind: event.kind ?? "say", text: event.text ?? "" });
       if (event.kind === "brief") {
         turn.briefAt = turn.segs.length - 1;
-        this.startDrawer(turn, event.text ?? "");
+        turn.brief = event.text ?? "";
+        turn.drawn = false;
+        if (this.binding?.turn === turn) this.startDrawer(turn, turn.brief);
       }
       if (event.kind === "walk") turn.walk = true;
     }
@@ -572,6 +590,7 @@ export class TalkerTransport implements ModelTransport {
     if (!binding) return;
     binding.turn = turn;
     this.note("talker:bound", turn.seq);
+    if (turn.brief !== null && turn.drawer === null) this.startDrawer(turn, turn.brief);
     this.pump();
   }
 
