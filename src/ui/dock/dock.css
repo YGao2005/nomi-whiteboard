@@ -36,6 +36,15 @@
   padding-top: 10px;
 }
 
+.nomi-dock-intro:empty,
+.nomi-dock-note:empty {
+  display: none;
+}
+
+.nomi-dock-say:has(> .nomi-dock-intro:not(:empty)) > :not(.nomi-dock-intro) {
+  display: none;
+}
+
 .nomi-dock-keys {
   display: flex;
   flex: none;

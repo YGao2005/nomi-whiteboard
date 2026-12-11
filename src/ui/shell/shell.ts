@@ -47,6 +47,7 @@ export interface Shell {
   corner: CornerControls;
   dock: LessonDock;
   tips: Tips;
+  boardMenu: BoardMenu | null;
   setDock: (state: Partial<DockState>) => void;
   setChrome: (state: Partial<ChromeState>) => void;
   setTitle: (text: string) => void;
@@ -224,6 +225,7 @@ export const createShell = ({
     corner,
     dock,
     tips,
+    boardMenu: menu,
     setDock: (state) => {
       dock.set(state);
       syncToggle();
