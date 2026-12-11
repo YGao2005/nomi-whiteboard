@@ -53,10 +53,10 @@ export const createLessonMenu = (events: LessonMenuEvents): LessonMenu => {
       attrs: {
         type: "button",
         "aria-label": "Lesson menu",
-        title: "Lesson menu",
         "aria-haspopup": "menu",
         "aria-expanded": "false",
       },
+      tip: "Lesson menu",
     },
     icon("more"),
   );

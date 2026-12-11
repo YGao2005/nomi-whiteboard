@@ -1,4 +1,5 @@
 import { el } from "../dom";
+import { installTooltips } from "../tooltip";
 import { icon } from "../icons";
 import { createToolbar, type Toolbar, type ToolbarState } from "../toolbar/toolbar";
 import {
@@ -117,7 +118,8 @@ export const createShell = ({
     "button",
     {
       class: "nomi-icon-button nomi-shell-toggle",
-      attrs: { type: "button", "aria-label": "Open the transcript", title: "Open the transcript" },
+      attrs: { type: "button", "aria-label": "Open the transcript" },
+      tip: "Open the transcript",
       data: { style: "square" },
       on: {
         click: () => {
@@ -152,6 +154,7 @@ export const createShell = ({
   );
   const stage = el("div", { class: "nomi-shell-stage" }, canvas, controls, titlebar);
 
+  installTooltips();
   const root = el("div", { class: "nomi-shell" });
   if (chrome) root.dataset["chrome"] = "true";
   const dockBottom = () => {

@@ -1,6 +1,7 @@
 import "./timeline.css";
 import { el } from "../dom";
 import { icon } from "../icons";
+import { setTip } from "../tooltip";
 
 export interface TapeAt {
   clip: number;
@@ -103,7 +104,8 @@ export const createTimeline = (events: TimelineEvents): Timeline => {
     "button",
     {
       class: "nomi-icon-button",
-      attrs: { type: "button", "aria-label": "Back one sentence", title: "Back one sentence" },
+      attrs: { type: "button", "aria-label": "Back one sentence" },
+      tip: "Back one sentence",
       on: {
         click: () => {
           events.onBack();
@@ -125,9 +127,9 @@ export const createTimeline = (events: TimelineEvents): Timeline => {
       attrs: {
         type: "button",
         "aria-label": "Speed",
-        title: "Speed of Nomi's voice, reading and pen",
         "aria-haspopup": "menu",
       },
+      tip: "Speed of Nomi's voice, reading and pen",
     },
     speedLabel,
     icon("chevronDown", { size: "s" }),
@@ -138,7 +140,8 @@ export const createTimeline = (events: TimelineEvents): Timeline => {
     "button",
     {
       class: "nomi-secondary-button nomi-control",
-      attrs: { type: "button", title: "Back to live (B)" },
+      attrs: { type: "button" },
+      tip: "Back to live (B)",
       on: {
         click: () => {
           events.onGoLive();
@@ -285,7 +288,7 @@ export const createTimeline = (events: TimelineEvents): Timeline => {
     track.setAttribute("aria-valuetext", slide);
     track.dataset["behind"] = String(state.behind);
     play.setAttribute("aria-label", state.playing ? "Pause" : "Play");
-    play.title = state.playing ? "Pause" : "Play";
+    setTip(play, state.playing ? "Pause" : "Play");
     play.replaceChildren(icon(state.playing ? "pause" : "play", { size: "s" }));
     speedLabel.textContent = speedName(state.speed);
     live.hidden = !state.behind;

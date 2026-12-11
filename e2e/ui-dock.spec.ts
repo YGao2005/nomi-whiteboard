@@ -82,7 +82,7 @@ test("answer rows answer, each row is full width and wraps, the hint asks", asyn
   await page.getByRole("button", { name: "In the browser" }).click();
   await page.getByRole("button", { name: "Get a hint" }).click();
   expect(await events(page)).toEqual(["answer:At a CDN", "hint"]);
-  await expect(page.getByRole("button", { name: "Get a hint" })).toHaveAttribute("title", "Get a hint");
+  await expect(page.getByRole("button", { name: "Get a hint" })).toHaveAttribute("data-tip", "Get a hint");
   await expect(page.getByRole("button", { name: "Draw your answer" })).toBeHidden();
 });
 
@@ -138,7 +138,7 @@ test("M mutes and unmutes, the mic is the same control, a click does the same", 
   await page.keyboard.press("M");
   await page.getByRole("button", { name: "Unmute" }).click();
   expect(await events(page)).toEqual(["mute:true", "mute:false", "mute:false"]);
-  await expect(page.getByRole("button", { name: "Unmute" })).toHaveAttribute("title", "Unmute — M");
+  await expect(page.getByRole("button", { name: "Unmute" })).toHaveAttribute("data-tip", "Unmute — M");
 });
 
 test("the slash key jumps to the chat box, typing holds the floor, Enter sends, Escape returns to the board", async ({
@@ -235,7 +235,7 @@ test("the Transcript button opens the side panel and the toggle is gone", async 
   await open(page, "dock=listening&tip=none");
   await expect(page.locator(".nomi-shell-toggle")).toBeHidden();
   await expect(page.getByRole("button", { name: "Transcript" })).toHaveAttribute(
-    "title",
+    "data-tip",
     "Open the transcript",
   );
   await page.getByRole("button", { name: "Transcript" }).click();

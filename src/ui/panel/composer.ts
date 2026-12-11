@@ -38,7 +38,7 @@ export const createComposer = ({
   });
   const send = el(
     "button",
-    { class: "nomi-send-button", attrs: { type: "button", "aria-label": "Send", title: "Send" } },
+    { class: "nomi-send-button", attrs: { type: "button", "aria-label": "Send" }, tip: "Send" },
     icon("send"),
   );
   const field = variant === "dock" ? el("div", { class: "nomi-composer-field" }, input, send) : null;

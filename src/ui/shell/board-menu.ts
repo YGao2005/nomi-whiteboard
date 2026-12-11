@@ -23,10 +23,10 @@ export const createBoardMenu = (onZoom: (action: ZoomAction) => void): BoardMenu
       attrs: {
         type: "button",
         "aria-label": "Board menu",
-        title: "Board menu",
         "aria-haspopup": "menu",
         "aria-expanded": "false",
       },
+      tip: "Menu",
     },
     icon("menu", { size: "l" }),
   );
