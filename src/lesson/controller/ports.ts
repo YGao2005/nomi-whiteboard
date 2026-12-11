@@ -73,6 +73,6 @@ export interface PicturePort {
 export interface SlideStage {
   load(slide: Slide, options?: { motion?: boolean; id?: string }): Promise<Report>;
   add(parts: string[]): void;
-  play(step: number, options?: { speed?: number; within?: number }): Promise<Played>;
+  play(step: number, options?: { speed?: number; within?: number; onPlaced?: () => void }): Promise<Played>;
   show(step: number): Promise<Report>;
 }

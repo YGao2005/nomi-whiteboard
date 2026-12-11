@@ -51,10 +51,13 @@ import { chatLines, lineId, type LessonLine, type PersonVia } from "./lines";
 import { LessonSlides, playOf, slideOf, type PlayOp } from "./slides";
 import { LessonTimers } from "./timers";
 import { wordIndex, words as wordCount } from "./text";
+import { WAIT_MS as PICTURE_WAIT_MS } from "../../pictures/web-pictures";
 
 export const CHIP_FADE_MS = 3000;
 export const NOTE_FADE_MS = 5000;
 export const PEN_WAIT_MS = 2000;
+export const BOARD_WAIT_MS = 5000;
+export const PLACE_WAIT_MS = PICTURE_WAIT_MS + BOARD_WAIT_MS;
 
 export type { LessonLine } from "./lines";
 
@@ -919,6 +922,11 @@ export class LessonController {
           this.letGo();
         });
       },
+      onPlaced: () => {
+        this.batch(() => {
+          this.holdFor();
+        });
+      },
     });
   }
 
@@ -947,6 +955,7 @@ export class LessonController {
     if (!known || frame.title !== known.title) this.options.board.placeSlide(frame.id, frame.n, frame.title);
     this.canvasMarks.set(key(turn, mark), { slide: op.slide, step: op.step });
     this.slides?.play(op, this.pictureWaits.get(key(turn, mark)));
+    this.holdFor();
     if (!known && this.camera.follow(op.slide)) this.setFollowing(true);
   }
 
@@ -1048,8 +1057,15 @@ export class LessonController {
       return;
     }
     this.holding = { unit, total };
-    this.timers.start("pen", PEN_WAIT_MS, () => {
+    this.holdFor();
+  }
+
+  private holdFor(): void {
+    if (!this.holding || !this.slides) return;
+    const unplaced = this.slides.unplaced;
+    this.timers.start("pen", unplaced ? PLACE_WAIT_MS : PEN_WAIT_MS, () => {
       this.batch(() => {
+        if (unplaced) this.notes = [...this.notes, "the board did not place the drawing in time"];
         this.letGo();
       });
     });

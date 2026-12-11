@@ -13,6 +13,12 @@ export interface PlayOp {
 interface Pen {
   slide: string;
   step: number;
+  placed: boolean;
+}
+
+interface Held {
+  slide: string;
+  content: Slide;
 }
 
 export interface SlidesHooks {
@@ -21,9 +27,21 @@ export interface SlidesHooks {
   onFault(message: string): void;
   onReport(slide: string, json: string): void;
   onPenEnded(): void;
+  onPlaced(): void;
 }
 
-const penKey = (pen: Pen): string => `${pen.slide}#${String(pen.step)}`;
+const penKey = (pen: Pick<Pen, "slide" | "step">): string => `${pen.slide}#${String(pen.step)}`;
+
+const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+const tailOf = (held: Slide, next: Slide): string[] | null => {
+  if (next.parts.length <= held.parts.length) return null;
+  if (!held.parts.every((part, at) => part === next.parts[at])) return null;
+  if (held.seed !== next.seed || !sameJson(held.packs, next.packs) || !sameJson(held.before, next.before)) {
+    return null;
+  }
+  return next.parts.slice(held.parts.length);
+};
 
 export const slideOf = (value: unknown): Slide | null => {
   if (typeof value !== "object" || value === null) return null;
@@ -68,6 +86,7 @@ export class LessonSlides {
   private tail: Promise<void> = Promise.resolve();
   private epoch = 0;
   private shown: string | null = null;
+  private held: Held | null = null;
   private picked: string | null = null;
   private latest: string | null = null;
   private atStep: number | null = null;
@@ -79,6 +98,10 @@ export class LessonSlides {
 
   get penOpen(): boolean {
     return this.pens.size > 0;
+  }
+
+  get unplaced(): boolean {
+    return [...this.pens.values()].some((pen) => !pen.placed);
   }
 
   get report(): string | null {
@@ -107,19 +130,29 @@ export class LessonSlides {
     this.latest = op.slide;
     if (this.picked !== null && this.picked !== op.slide) return;
     this.intended = op.slide;
-    const pen: Pen = { slide: op.slide, step: op.step };
+    const pen: Pen = { slide: op.slide, step: op.step, placed: false };
     this.pens.set(penKey(pen), pen);
     this.enqueue(async (alive) => {
       try {
         await before;
         if (!alive()) return;
-        if (op.load || this.shown !== op.slide) {
+        const tail = op.load ? this.tailOnStage(op.slide, op.load) : null;
+        if (tail) {
+          this.stage.add(tail);
+          this.held = { slide: op.slide, content };
+        } else if (op.load || this.shown !== op.slide) {
           await this.open(op.slide, content, null, pen, alive);
         } else if (op.add) {
           this.stage.add(op.add);
+          this.held = { slide: op.slide, content };
         }
         if (!alive()) return;
-        const played = await this.stage.play(op.step, { speed: this.hooks.speed() });
+        const played = await this.stage.play(op.step, {
+          speed: this.hooks.speed(),
+          onPlaced: () => {
+            this.placed(pen);
+          },
+        });
         if (!alive()) return;
         this.noteReport(op.slide, played.report);
         this.atStep = op.step;
@@ -203,6 +236,7 @@ export class LessonSlides {
     this.reports = new Map();
     this.pens = new Map();
     this.shown = null;
+    this.held = null;
     this.intended = null;
     this.picked = null;
     this.latest = null;
@@ -219,9 +253,11 @@ export class LessonSlides {
     const before = this.pens.size;
     this.pens = new Map(keeping && this.pens.has(penKey(keeping)) ? [[penKey(keeping), keeping]] : []);
     this.shown = slide;
+    this.held = null;
     this.atStep = null;
     const loaded = await this.stage.load(content, { motion: !this.hooks.reduceMotion(), id: slide });
     if (!alive()) return;
+    this.held = { slide, content };
     this.noteReport(slide, loaded);
     if (keeping === null && upTo !== null) {
       const report = await this.stage.show(upTo);
@@ -230,6 +266,17 @@ export class LessonSlides {
     }
     this.atStep = keeping?.step ?? upTo;
     if (before > 0 && this.pens.size === 0) this.hooks.onPenEnded();
+  }
+
+  private tailOnStage(slide: string, next: Slide): string[] | null {
+    if (this.shown !== slide || this.held?.slide !== slide) return null;
+    return tailOf(this.held.content, next);
+  }
+
+  private placed(pen: Pen): void {
+    if (pen.placed || this.pens.get(penKey(pen)) !== pen) return;
+    pen.placed = true;
+    if (!this.unplaced) this.hooks.onPlaced();
   }
 
   private noteReport(slide: string, report: Report): void {
@@ -246,7 +293,7 @@ export class LessonSlides {
     });
   }
 
-  private ended(pen: Pen): void {
+  private ended(pen: Pick<Pen, "slide" | "step">): void {
     if (!this.pens.delete(penKey(pen)) || this.pens.size > 0) return;
     this.hooks.onPenEnded();
   }

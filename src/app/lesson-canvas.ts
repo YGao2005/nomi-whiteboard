@@ -630,16 +630,21 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.host.add(parts);
   }
 
-  async play(step: number, options: { speed?: number; within?: number } = {}): Promise<Played> {
+  async play(
+    step: number,
+    options: { speed?: number; within?: number; onPlaced?: () => void } = {},
+  ): Promise<Played> {
     if (!this.holding) this.reveal();
+    const { onPlaced, ...pen } = options;
     const placed = () => {
       this.onDrawing?.("inked");
       requestAnimationFrame(() => {
         this.reveal();
+        onPlaced?.();
       });
     };
     this.orbit.forget();
-    const played = await this.host.play(step, { ...options, onPlaced: placed });
+    const played = await this.host.play(step, { ...pen, onPlaced: placed });
     this.noted(played.report);
     this.reveal();
     this.lastStep = step;

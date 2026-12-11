@@ -23,6 +23,7 @@ import type {
   EarsHandlers,
   LessonBoard,
   LessonSession,
+  PicturePort,
   SlideStage,
   Speaker,
   SpeechHandlers,
@@ -140,10 +141,12 @@ export class FakeStage implements SlideStage {
   motions: boolean[] = [];
   holdLoad = false;
   holdPlay = false;
+  holdPlaced = false;
   failLoad = false;
   things: unknown[] = [];
   private gates: (() => void)[] = [];
   private plays: (() => void)[] = [];
+  private placements: (() => void)[] = [];
 
   constructor(private readonly log: CallLog) {}
 
@@ -161,9 +164,15 @@ export class FakeStage implements SlideStage {
     this.note(`add ${String(parts.length)}`);
   }
 
-  async play(step: number, options: { speed?: number } = {}): Promise<Played> {
+  async play(step: number, options: { speed?: number; onPlaced?: () => void } = {}): Promise<Played> {
     this.note(`play ${String(step)}`);
     this.speeds.push(options.speed ?? 1);
+    const place = () => {
+      this.log.add(`stage.placed ${String(step)}`);
+      options.onPlaced?.();
+    };
+    if (this.holdPlaced) this.placements.push(place);
+    else place();
     if (this.holdPlay) await new Promise<void>((resolve) => this.plays.push(resolve));
     return { report: fakeReport(step, this.things), step };
   }
@@ -181,9 +190,27 @@ export class FakeStage implements SlideStage {
     for (const open of this.plays.splice(0)) open();
   }
 
+  placed(): void {
+    for (const place of this.placements.splice(0)) place();
+  }
+
   private note(call: string): void {
     this.calls.push(call);
     this.log.add(`stage.${call}`);
+  }
+}
+
+export class FakePictures implements PicturePort {
+  wanted: string[] = [];
+  private gates: (() => void)[] = [];
+
+  want(action: string): Promise<void> {
+    this.wanted.push(action);
+    return new Promise<void>((resolve) => this.gates.push(resolve));
+  }
+
+  arrive(): void {
+    for (const open of this.gates.splice(0)) open();
   }
 }
 
@@ -390,6 +417,7 @@ export interface SceneOptions {
   store?: KeyValue;
   begin?: boolean;
   webgl?: boolean;
+  pictures?: PicturePort;
 }
 
 export const scene = (options: SceneOptions = {}): Scene => {
@@ -412,6 +440,7 @@ export const scene = (options: SceneOptions = {}): Scene => {
     stage,
     reduceMotion: () => reduce.on,
     ...(options.webgl === undefined ? {} : { webgl: options.webgl }),
+    ...(options.pictures ? { pictures: options.pictures } : {}),
     ...(speaker ? { speaker } : {}),
     ...(ears ? { ears } : {}),
     store,

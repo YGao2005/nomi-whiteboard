@@ -234,6 +234,122 @@ test.describe("the lesson controller plays slides on the stage in order, and kee
     expect(got.count).toBe(1);
   });
 
+  test("a sentence that names the drawing waits for the drawing to be on the board, even when its picture takes ten seconds", async ({
+    page,
+  }) => {
+    const got = await page.evaluate(async () => {
+      const { scene, op, settle, playLoad, FakePictures } = window.kit.testkit;
+      const pictures = new FakePictures();
+      const s = scene({ asked: "voice", speaker: "system", pictures });
+      s.stage.holdPlaced = true;
+      s.stage.holdPlay = true;
+      s.session.emit({ type: "narrate", turn: 1, unit: 1, text: "Copy near the reader" });
+      op(s, "m1", playLoad(0));
+      await settle();
+      s.speaker?.finish();
+      const pacers = () => s.session.events.filter((event) => event.type === "pacer_reached").length;
+      const release = () => {
+        if (pacers() > 0)
+          s.session.emit({ type: "narrate", turn: 1, unit: 2, text: "These are the two strands" });
+      };
+      const steps: Record<string, number> = {};
+      s.clock.advance(10_000);
+      release();
+      steps["pictureLate"] = pacers();
+      pictures.arrive();
+      await settle();
+      s.clock.advance(5000);
+      release();
+      steps["drawnNotPlaced"] = pacers();
+      s.stage.placed();
+      await settle();
+      release();
+      steps["justPlaced"] = pacers();
+      s.clock.advance(2000);
+      release();
+      steps["afterGrace"] = pacers();
+      return {
+        steps,
+        calls: s.stage.calls,
+        order: s.log.lines.filter(
+          (line) => line === "stage.placed 0" || line === "speaker.say These are the two strands",
+        ),
+      };
+    });
+    expect(got.steps).toEqual({ pictureLate: 0, drawnNotPlaced: 0, justPlaced: 0, afterGrace: 1 });
+    expect(got.calls).toEqual(["load 1", "play 0"]);
+    expect(got.order).toEqual(["stage.placed 0", "speaker.say These are the two strands"]);
+  });
+
+  test("a drawing the board never places holds the next sentence for the picture wait and the board wait, and then notes it", async ({
+    page,
+  }) => {
+    const got = await page.evaluate(async () => {
+      const { scene, op, settle, playLoad } = window.kit.testkit;
+      const s = scene({ asked: "voice", speaker: "system" });
+      s.stage.holdPlaced = true;
+      s.stage.holdPlay = true;
+      s.session.emit({ type: "narrate", turn: 1, unit: 1, text: "Copy near the reader" });
+      op(s, "m1", playLoad(0));
+      await settle();
+      s.speaker?.finish();
+      const pacers = () => s.session.events.filter((event) => event.type === "pacer_reached").length;
+      const pending = s.controller.debugState()["timers"];
+      s.clock.advance(19_999);
+      const early = pacers();
+      s.clock.advance(1);
+      return { pending, early, late: pacers(), notes: s.controller.debugState()["notes"] };
+    });
+    expect(got.pending).toEqual({ pen: 20_000 });
+    expect(got.early).toBe(0);
+    expect(got.late).toBe(1);
+    expect(JSON.stringify(got.notes)).toContain("did not place the drawing in time");
+  });
+
+  test("a later turn that loads the slide already on the stage adds only the new part", async ({ page }) => {
+    const got = await page.evaluate(async () => {
+      const { scene, op, settle, playLoad } = window.kit.testkit;
+      const s = scene();
+      op(s, "m1", playLoad(0));
+      await settle();
+      op(s, "m2", playLoad(1, { parts: 2, isNew: false }), 0, 2);
+      await settle();
+      op(s, "m3", playLoad(2, { parts: 3, isNew: false }), 0, 3);
+      await settle();
+      return { calls: s.stage.calls, holds: s.stage.befores.length };
+    });
+    expect(got.calls).toEqual(["load 1", "play 0", "add 1", "play 1", "add 1", "play 2"]);
+    expect(got.holds).toBe(1);
+  });
+
+  test("a load that is not an extension of what the stage holds reloads the slide", async ({ page }) => {
+    const got = await page.evaluate(async () => {
+      const { scene, op, settle, playLoad } = window.kit.testkit;
+      const s = scene();
+      op(s, "m1", playLoad(0, { parts: 2 }));
+      await settle();
+      op(s, "m2", playLoad(1, { parts: 1, isNew: false }), 0, 2);
+      await settle();
+      op(
+        s,
+        "m3",
+        JSON.stringify({
+          op: "play",
+          slide: "t1s1",
+          step: 2,
+          new: false,
+          title: "Caching",
+          load: { v: 1, parts: ["part0"], packs: ["anatomy@2"], seed: 8 },
+        }),
+        0,
+        3,
+      );
+      await settle();
+      return s.stage.calls;
+    });
+    expect(got).toEqual(["load 2", "play 0", "load 1", "play 1", "load 1", "play 2"]);
+  });
+
   test("a hush drops the held sentence", async ({ page }) => {
     const got = await page.evaluate(async () => {
       const { scene, op, settle, playLoad } = window.kit.testkit;
