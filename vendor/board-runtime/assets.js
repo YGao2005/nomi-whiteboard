@@ -1,6 +1,7 @@
 Board.assets = (() => {
-  const state = { base: "", packs: new Map(), files: new Map(), pool: { icon: [], image: [] }, byName: { icon: new Map(), image: new Map() }, listed: [], web: new Map(), fresh: new Set(), gone: new Set() };
+  const state = { base: "", packs: new Map(), files: new Map(), pool: { icon: [], image: [] }, byName: { icon: new Map(), image: new Map() }, resolved: new Map(), listed: [], web: new Map(), fresh: new Set(), gone: new Set() };
   const WEB_SLUG_CHARS = 40;
+  const NEAR_MIN = 4;
 
   class AssetError extends Error {}
 
@@ -19,6 +20,7 @@ Board.assets = (() => {
       credit: item.credit ?? pack.credit ?? null,
       words: item.name.split("-"),
       labels: (item.tags || []).map((tag) => tag.toLowerCase()),
+      tagWords: [...new Set((item.tags || []).flatMap(tokens))],
     }));
     return { key, items };
   };
@@ -36,6 +38,7 @@ Board.assets = (() => {
   const index = () => {
     state.pool = { icon: [], image: [] };
     state.byName = { icon: new Map(), image: new Map() };
+    state.resolved = new Map();
     for (const pack of [...state.listed, ...state.web.values()]) {
       for (const item of pack.items) {
         state.pool[item.kind].push(item);
@@ -109,22 +112,53 @@ Board.assets = (() => {
 
   const knows = (item, part) => (item.parts || []).some((p) => p.name === part) || (item.absent || []).includes(part);
 
+  const nearWord = (a, b) => a.length >= NEAR_MIN && b.length >= NEAR_MIN && distance(a, b) <= 1;
+
+  const wordFit = (word, item) => {
+    if (item.words.includes(word)) return 4;
+    if (item.tagWords.includes(word)) return 3;
+    if (item.words.some((w) => nearWord(word, w))) return 2;
+    if (item.tagWords.some((w) => nearWord(word, w))) return 1;
+    return 0;
+  };
+
+  const closestIcon = (words) => {
+    let best = null, top = 0;
+    for (const item of state.pool.icon) {
+      let total = 0;
+      for (const word of words) {
+        const fit = wordFit(word, item);
+        if (!fit) { total = 0; break; }
+        total += fit;
+      }
+      const value = total - item.words.length * 0.1;
+      if (total && value > top) { top = value; best = item; }
+    }
+    return best;
+  };
+
+  const resolveIcon = (query, words, joined) => {
+    const key = String(query);
+    if (state.resolved.has(key)) return state.resolved.get(key);
+    let best = null, top = 0;
+    for (const item of state.pool.icon) {
+      const value = score(words, item);
+      if (value > top) { top = value; best = item; }
+    }
+    if (!best || top < words.length * 2 - 0.5) best = words.length ? closestIcon(words) : null;
+    const found = best ? { item: best, from: key } : { miss: { message: `no icon for "${query}"`, near: nearest("icon", words, joined) } };
+    state.resolved.set(key, found);
+    return found;
+  };
+
   const find = (kind, query, need) => {
     const words = tokens(query), joined = words.join("-");
     const exact = state.byName[kind].get(joined) || state.byName[kind].get(String(query));
     if (need && exact && !state.fresh.has(query) && need.some((part) => !knows(exact, part))) return { miss: { message: `no parts yet for picture "${query}"`, near: [], web: query } };
     if (exact) return { item: exact };
     if (need) return { miss: { message: `no picture "${query}"`, near: [], web: query } };
-    if (kind === "icon") {
-      let best = null, top = 0;
-      for (const item of state.pool.icon) {
-        const value = score(words, item);
-        if (value > top) { top = value; best = item; }
-      }
-      if (best && top >= words.length * 2 - 0.5) return { item: best };
-    }
-    const message = kind === "icon" ? `no icon for "${query}"` : `no image "${query}"`;
-    return { miss: { message, near: nearest(kind, words, joined) } };
+    if (kind === "icon") return resolveIcon(query, words, joined);
+    return { miss: { message: `no image "${query}"`, near: nearest(kind, words, joined) } };
   };
 
   const fetchFiles = async (items) => {

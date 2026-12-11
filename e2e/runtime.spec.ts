@@ -136,3 +136,31 @@ test("the board picture with the learner's ring is at most 1024 px and 200 KB", 
   expect(kilobytes).toBeLessThanOrEqual(200);
   expect(got.url.startsWith("data:image/jpeg;base64,")).toBe(true);
 });
+
+test("an icon that is not in the packs draws the closest icon or a box with the word, and the report says so", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const got = await page.evaluate(async () => {
+    const path = "/src/host/board-host.ts";
+    const { BoardHost: Host } = (await import(path)) as { BoardHost: new () => BoardHost };
+    const host = new Host();
+    document.body.append(host.element);
+    await host.ready();
+    const part = (name: string): string =>
+      `part(1, (g, t) => { const b = K.icon(g, "${name}", 600, 300, "l"); K.tag(g, "Cache", b); });`;
+    const run = async (name: string): Promise<Report> => {
+      await host.load({ v: 1, packs: ["tabler@2"], seed: 1, parts: ['slide("Icons", 1);', part(name)] });
+      return (await host.play(1, { speed: 8 })).report;
+    };
+    return { bolt: await run("bolt"), db: await run("db"), exact: await run("database") };
+  });
+  const check = (report: Report) => report.checks.find((c) => c.id === "icon-unknown");
+  expect(got.bolt.errors).toEqual([]);
+  expect(got.bolt.things.map((t) => t.name)).toEqual(["part-1"]);
+  expect(check(got.bolt)?.ok).toBe(false);
+  expect(check(got.bolt)?.detail).toContain('no icon "bolt" → a plain box with the word');
+  expect(got.db.errors).toEqual([]);
+  expect(check(got.db)?.detail).toContain('no icon "db" → "database"');
+  expect(check(got.exact)?.ok).toBe(true);
+});
