@@ -10,6 +10,11 @@ export interface GatewayOptions {
 
 const MOST_BODY = 500;
 
+const withImage = (text: string, url: string) => [
+  { type: "image_url", image_url: { url } },
+  { type: "text", text },
+];
+
 interface Refusal {
   message: string;
   limit: boolean;
@@ -91,7 +96,7 @@ export class GatewayTransport implements ModelTransport {
         role: chat.role,
         messages: [
           { role: "system", content: chat.system },
-          { role: "user", content: chat.user },
+          { role: "user", content: chat.image ? withImage(chat.user, chat.image) : chat.user },
         ],
       }),
       signal,

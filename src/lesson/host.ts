@@ -26,12 +26,14 @@ import type {
 } from "./types";
 
 const REPAIR_WAIT_MS = 12_000;
+const LOOK_WAIT_MS = 2_500;
 
 export interface LessonHostDeps {
   clock: Clock;
   transport: ModelTransport;
   prompt?: PromptAssets;
   view(): LessonView;
+  look?: () => Promise<string | null>;
   onEffect(effect: Effect): void;
   onAction(action: Action): void;
   onStep?(step: Step): void;
@@ -243,11 +245,39 @@ export class LessonHost {
         });
       },
     };
-    const abort = this.deps.transport.open({ turn, ...rest }, sink);
+    let abort: () => void = () => undefined;
     this.aborts.set(turn, () => {
       live = false;
       abort();
     });
+    const open = (chat: Chat | null) => {
+      if (live) abort = this.deps.transport.open({ turn, ...rest, chat }, sink);
+    };
+    if (!rest.request.look || !rest.chat || !this.deps.look) {
+      open(rest.chat);
+      return;
+    }
+    const chat = rest.chat;
+    this.picture().then(
+      (image) => {
+        open(image === null ? chat : { ...chat, image });
+      },
+      () => {
+        open(chat);
+      },
+    );
+  }
+
+  private picture(): Promise<string | null> {
+    const { look } = this.deps;
+    if (!look) return Promise.resolve(null);
+    let cancel: () => void = () => undefined;
+    const none = new Promise<null>((resolve) => {
+      cancel = this.deps.clock.after(LOOK_WAIT_MS, () => {
+        resolve(null);
+      });
+    });
+    return Promise.race([look().catch(() => null), none]).finally(cancel);
   }
 
   private effect(effect: Effect): void {

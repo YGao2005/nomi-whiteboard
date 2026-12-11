@@ -39,6 +39,7 @@ export interface LessonBoard {
   removeSlides(ids: string[]): void;
   undoPerson(): void;
   drawnArea(): Area | null;
+  look?(): Promise<string | null>;
   submitInk(): void;
 }
 

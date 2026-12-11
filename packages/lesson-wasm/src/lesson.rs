@@ -571,6 +571,7 @@ impl Lesson {
                 .map(Canvas::pack_ids)
                 .unwrap_or_default(),
             open: self.state.memory.open_slide(&self.state.touched),
+            copy: self.state.memory.copy_slide(&self.state.touched),
             last: self.state.memory.last_slide(),
         };
         let chat = match self.chat(&request) {

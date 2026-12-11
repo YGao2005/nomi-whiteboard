@@ -129,6 +129,7 @@ export interface ModelRequest {
   minutes: string;
   memory: string;
   ink: boolean;
+  look?: boolean;
 }
 
 export interface SlideDrawn {
@@ -176,6 +177,7 @@ export interface Chat {
   role: string;
   system: string;
   user: string;
+  image?: string;
 }
 
 export interface ModelCall {
