@@ -29,7 +29,7 @@ import { TavusCall } from "../tavus/call";
 import { realDaily, type DailyFactory } from "../tavus/daily";
 import { watchEmotion } from "../tavus/emotion";
 import { describeStartError } from "../tavus/errors";
-import { createFace } from "../tavus/face";
+import { createFace, type Face } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
 import { NoticeLane, observed, PAUSED_PHRASE } from "../tavus/notice";
@@ -103,6 +103,7 @@ export interface LessonApp {
   shell: Shell;
   controller: LessonController;
   canvas: LessonCanvas;
+  face: Face;
   start: () => Promise<void>;
   end: () => Promise<void>;
   call: TavusCall | null;
@@ -125,7 +126,6 @@ const STEP_TITLES: Record<string, string> = {
   summary: "Summary",
 };
 
-const FACE_ROOM = 20;
 const LEARNER_HOLD_MS = 600;
 
 const chatLineOf =
@@ -401,14 +401,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   canvas.onZoom = (zoom) => {
     shell.corner.setPercent(zoom * 100);
   };
-  canvas.insets = () => {
-    return {
-      top: 72,
-      right: face.covers() ? shell.slots.face.offsetWidth + FACE_ROOM : 0,
-      bottom: shell.dockRoom(),
-      left: 0,
-    };
-  };
+  canvas.room = () => shell.boardRoom();
   root.append(shell.element);
   if (options.voice === "tavus") shell.slots.face.append(face.element);
 
@@ -869,14 +862,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
 
   const refitOnInsets = () => {
     requestAnimationFrame(() => {
-      const now = canvas.insets();
-      const used = canvas.fittedWith;
-      if (Math.abs(now.right - used.right) < 8 && Math.abs(now.bottom - used.bottom) < 24) return;
-      controller?.refit();
+      if (canvas.roomMoved()) controller?.refit();
     });
   };
-  const insetWatch = new MutationObserver(refitOnInsets);
-  insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state", "data-size"] });
+  new ResizeObserver(refitOnInsets).observe(shell.slots.face);
   new ResizeObserver(refitOnInsets).observe(viewport.element);
   let faceVoice = true;
   const setFaceVoice = (on: boolean) => {
@@ -1077,6 +1066,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       return controller;
     },
     canvas,
+    face,
     start: run,
     end: endLesson,
     get call() {

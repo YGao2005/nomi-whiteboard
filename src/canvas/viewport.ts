@@ -4,6 +4,12 @@ export interface Camera {
   zoom: number;
 }
 
+export interface Room {
+  top: number;
+  bottom: number;
+  avoid: { x: number; y: number; w: number; h: number }[];
+}
+
 export const ZOOM_MIN = 0.05;
 export const ZOOM_MAX = 4;
 const ZOOM_SPEED = 0.01;
