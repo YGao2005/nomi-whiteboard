@@ -4,3 +4,4 @@ vendor/board-runtime/  from apps/board-runtime/ (without test/)
 vendor/packs/          from packs/ (anatomy@2, health-icons@3, tabler@2), not changed by this sync
 vendor/schemas/        from schemas/board-canvas/ (the contract files)
 vendor/prompts/board-lesson/v17.md  from prompts/board-lesson/v17.md. The web lesson uses v17 (v16 plus a new slide for every KIND when PREVIOUS SLIDE cannot go on; K.picture; the gateway serves pictures at /demo/ai/picture).
+Local patch, not yet in Nomi apps/board-runtime (board-tools, web PR #104): engine.js has arrange(s, p) after plan(s, i) in applyStep (drops the person's gone things) and a shift in drawThing (slide.arranged.moved translates a thing), and kit.js tag adds the same shift to a label. e2e/sketch-tools.spec.ts ("Nomi's drawn thing ...") reads the runtime's pixels and fails if a sync drops this patch.
