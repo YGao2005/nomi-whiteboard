@@ -6,6 +6,7 @@ Board.run = {
   measure: null,
   cam: { cx: 640, cy: 366, z: 1 },
   home: true,
+  homeZ: 1,
   panning: false,
   quiet: false,
   persist: false,

@@ -38,7 +38,15 @@ interface Camera {
   top: number;
 }
 
-const open = async (page: Page): Promise<string[]> => {
+const framed = reply
+  .replace(
+    "const A = { x: 200, y: 260, w: 260, h: 160 }, B = { x: 820, y: 260, w: 260, h: 160 };",
+    "const A = { x: 300, y: 390, w: 390, h: 240 }, B = { x: 1230, y: 390, w: 390, h: 240 };",
+  )
+  .replace('slide("Two boxes", 3);', 'slide("Two boxes", 3, { w: 1920, h: 1080 });')
+  .replaceAll("g.lineWidth = 4;", "g.lineWidth = 6;");
+
+const open = async (page: Page, text = reply): Promise<string[]> => {
   const bodies: string[] = [];
   await page.addInitScript(() => {
     sessionStorage.setItem("nomi.invite", "mock-invite");
@@ -50,7 +58,7 @@ const open = async (page: Page): Promise<string[]> => {
     return route.fulfill({
       status: 200,
       headers: { "content-type": "text/event-stream" },
-      body: frame(reply),
+      body: frame(text),
     });
   });
   const learner = new Learner(page);
@@ -164,6 +172,12 @@ test("a loop around a box at 150% zoom rings that box, names it, and reaches the
   const bodies = await open(page);
   await zoomTo(page, 1.5);
   await bringToCentre(page, LEFT);
+  await loopAround(page, LEFT, 20);
+  await askedAbout(page, bodies, LEFT, 0);
+});
+
+test("a loop on a 1920 x 1080 slide rings the box where it shows and names it", async ({ page }) => {
+  const bodies = await open(page, framed);
   await loopAround(page, LEFT, 20);
   await askedAbout(page, bodies, LEFT, 0);
 });

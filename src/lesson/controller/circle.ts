@@ -38,3 +38,21 @@ export const inWorld = (slide: Area, area: Area): Area => {
   const scale = slide.w / SLIDE_W;
   return { x: slide.x + area.x * scale, y: slide.y + area.y * scale, w: area.w * scale, h: area.h * scale };
 };
+
+export const toFrame = (view: Area, pts: [number, number][]): [number, number][] => {
+  const scale = view.w / SLIDE_W;
+  return pts.map(([x, y]) => [
+    Math.round((view.x + x * scale) * 10) / 10,
+    Math.round((view.y + y * scale) * 10) / 10,
+  ]);
+};
+
+export const toSlot = (view: Area, area: Area): Area => {
+  const scale = SLIDE_W / view.w;
+  return { x: (area.x - view.x) * scale, y: (area.y - view.y) * scale, w: area.w * scale, h: area.h * scale };
+};
+
+export const viewOf = (report: string | null): Area => {
+  const view = report === null ? undefined : (JSON.parse(report) as { view?: Area }).view;
+  return view && view.w > 0 ? view : { x: 0, y: 0, w: SLIDE_W, h: (SLIDE_W * 9) / 16 };
+};

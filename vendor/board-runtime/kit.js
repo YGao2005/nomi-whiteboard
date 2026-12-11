@@ -36,7 +36,7 @@ Board.kit = (() => {
     const { cam } = run, z = cam.z;
     const x = (a.x - cam.cx) * z + 640, y = (a.y - cam.cy) * z + 366, w = a.w * z, h = a.h * z;
     if (x + w / 2 < 0 || x + w / 2 > 1280 || y + h / 2 < 90 || y + h / 2 > 656) return;
-    tags.tag(g, text, { x, y, w, h }, { ...flagged, size: (opts && opts.size || 20) * Math.min(1, z) });
+    tags.tag(g, text, { x, y, w, h }, { ...flagged, size: (opts && opts.size || tags.TAG_PX) * Math.min(1, z / run.homeZ) });
   };
 
   const poly = (g, pts) => {

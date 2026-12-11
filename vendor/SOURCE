@@ -4,3 +4,5 @@ vendor/board-runtime/  from apps/board-runtime/ (without test/)
 vendor/packs/          from packs/ (anatomy@2, health-icons@3, tabler@2), not changed by this sync
 vendor/schemas/        from schemas/board-canvas/ (the contract files)
 vendor/prompts/board-lesson/v17.md  from prompts/board-lesson/v17.md. The web lesson uses v17 (v16 plus a new slide for every KIND when PREVIOUS SLIDE cannot go on; K.picture; the gateway serves pictures at /demo/ai/picture).
+
+vendor/board-runtime/ and vendor/schemas/api.d.ts then copied (the runtime step of scripts/sync-core.sh only) from the Nomi branch nomi-2770-board-frames (b67d86112): 28 px labels, an 18 px text floor, label placement, and slide frames up to 1920 x 1080. The wasm and the prompt were not synced again.

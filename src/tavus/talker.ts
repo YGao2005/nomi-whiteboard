@@ -1,4 +1,5 @@
 import drawerTemplate from "./drawer.md?raw";
+import { boardText, namesOf } from "./frame";
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 import { MessagesSse } from "../lesson/sse";
 import type { Chat, ModelCall } from "../lesson/types";
@@ -245,7 +246,7 @@ export const readyOf = (blocks: string[]): Ready[] => {
 };
 
 export const boardMessage = (ready: Ready[], brief: string): string => {
-  const named = [...brief.matchAll(/^- ([a-z0-9_-]+) \|/gm)].map((m) => m[1] ?? "");
+  const named = namesOf(brief);
   const missing = named.filter((n) => !ready.some((t) => t.name === n));
   return [
     "[board] Ready to draw, in order:",
@@ -272,7 +273,10 @@ export const drawerChat = (core: Chat, brief: string): Chat => {
   );
   return {
     role: "drawer",
-    system: drawerTemplate.replace("{{api}}", api).replace("{{packs}}", packs),
+    system: drawerTemplate
+      .replace("{{board}}", boardText(brief))
+      .replace("{{api}}", api)
+      .replace("{{packs}}", packs),
     user: `BRIEF:\n${brief}\n\n${core.user}`,
   };
 };

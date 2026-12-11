@@ -3,7 +3,10 @@ type Box = { x: number; y: number; w: number; h: number };
 type Draw = (g: CanvasRenderingContext2D, t: number) => void;
 type Side = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
 
-declare function slide(title: string, T: number, draw?: Draw): void;
+type Frame = { w: number; h: number };
+
+declare function slide(title: string, T: number, draw?: Draw, frame?: Frame): void;
+declare function slide(title: string, T: number, frame: Frame): void;
 declare function part(T: number, draw: Draw): void;
 declare function thing(name: string, T: number, draw: Draw): void;
 declare function remove(...names: string[]): void;
