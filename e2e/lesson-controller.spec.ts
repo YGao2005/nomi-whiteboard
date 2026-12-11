@@ -845,4 +845,34 @@ test.describe("the lesson controller turns engine effects into UI state and UI a
     expect(got.second.xp).toBe(5);
     expect(got.unhandled).toEqual({});
   });
+
+  test("a person's shapes go into the core board and the diff names them; a removed shape leaves the board", async ({
+    page,
+  }) => {
+    const got = await page.evaluate(() => {
+      const s = window.kit.testkit.scene({ asked: "quiet" });
+      const box = {
+        id: "P1",
+        kind: "rect" as const,
+        x: 10,
+        y: 20,
+        w: 120,
+        h: 60,
+        color: 0,
+        width: 3,
+        dashed: false,
+      };
+      s.controller.sketch([box], { added: ["P1"], changed: [], removed: [] });
+      s.controller.sketch([], { added: [], changed: [], removed: ["P1"] });
+      return { put: s.session.sketches, removed: s.session.unsketched, diffs: s.session.diffs };
+    });
+    expect(got.put).toEqual([
+      { id: "P1", kind: "rect", x: 10, y: 20, w: 120, h: 60, color: 0, width: 3, dashed: false },
+    ]);
+    expect(got.removed).toEqual(["P1"]);
+    expect(got.diffs).toEqual([
+      { added: ["P1"], changed: [], removed: [] },
+      { added: [], changed: [], removed: ["P1"] },
+    ]);
+  });
 });

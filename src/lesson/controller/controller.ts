@@ -11,6 +11,7 @@ import type {
   PersonDiff,
   Plan,
   PromptAssets,
+  Sketch,
 } from "../types";
 import type { Slide, Stroke } from "../../host/messages";
 import type { Ears, LessonBoard, LessonSession, PicturePort, SlideStage, Speaker } from "./ports";
@@ -381,6 +382,15 @@ export class LessonController {
     });
   }
 
+  sketch(put: Sketch[], diff: PersonDiff): void {
+    if (!this.running) return;
+    this.batch(() => {
+      if (put.length > 0) this.session?.boardPut(put);
+      if (diff.removed.length > 0) this.session?.boardRemove(diff.removed);
+      this.personEdit(diff);
+    });
+  }
+
   redraw(slide: string, person: Pick<Slide, "ink" | "arranged">): void {
     if (!this.running) return;
     this.slides?.redraw(slide, person);
@@ -390,14 +400,6 @@ export class LessonController {
   stroke(slide: string, stroke: Stroke): void {
     if (!this.running) return;
     this.batch(() => {
-      const origin = this.options.board.slideArea([slide]);
-      if (origin) {
-        this.session?.boardInk(
-          stroke.id,
-          stroke.pts.map(([x, y]) => [origin.x + x, origin.y + y]),
-        );
-      }
-      this.personEdit({ added: [stroke.id], changed: [], removed: [] });
       const drawing = this.f.drawQuestion;
       if (!drawing && this.circled(slide, stroke)) {
         this.options.board.submitInk();

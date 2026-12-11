@@ -10,6 +10,7 @@ import type {
   Move,
   PersonDiff,
   Plan,
+  Sketch,
   SlideDrawn,
   Snapshot,
 } from "../types";
@@ -268,7 +269,8 @@ export class FakeSession implements LessonSession {
   drawn: SlideDrawn[] = [];
   reports: [string, string][] = [];
   diffs: PersonDiff[] = [];
-  inks: [string, [number, number][]][] = [];
+  sketches: Sketch[] = [];
+  unsketched: string[] = [];
   drawings: string[] = [];
 
   constructor(private readonly log: CallLog) {}
@@ -316,8 +318,12 @@ export class FakeSession implements LessonSession {
     };
   }
 
-  boardInk(id: string, pts: [number, number][]): void {
-    this.inks.push([id, pts]);
+  boardPut(sketches: Sketch[]): void {
+    this.sketches.push(...sketches);
+  }
+
+  boardRemove(ids: string[]): void {
+    this.unsketched.push(...ids);
   }
 
   personDid(diff: PersonDiff): void {

@@ -34,6 +34,7 @@ import { createShell, type Shell } from "../ui/shell/shell";
 import { toolForKey } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
 import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
+import { coreChange } from "../sketch/core";
 import { LessonCanvas } from "./lesson-canvas";
 
 export type VoiceMode = "tavus" | "browser" | "none";
@@ -262,7 +263,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   canvas.sketch.onSelect = (ids) => {
     shell.setChrome({ selected: ids.length, ...(canvas.sketch.selectedLook() ?? canvas.sketch.look) });
   };
-  canvas.sketches.subscribe(() => {
+  canvas.sketches.subscribe((change) => {
+    const { put, diff } = coreChange(change.before, change.after);
+    if (put.length > 0 || diff.removed.length > 0) controller?.sketch(put, diff);
     shell.setChrome({ canUndo: canvas.sketches.canUndo, canRedo: canvas.sketches.canRedo });
   });
   canvas.onRedraw = (slide, person) => {

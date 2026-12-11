@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use nomi_board::{
-    agent_view, Board, Edit, Id, Kind, Owner, Point, Record, Rect, Shape, State as InkState, Style,
+    agent_view, Binding, Board, Edit, End, Id, Kind, Mode, Owner, Point, Record, Rect, Shape,
+    State as InkState, Style, Target,
 };
 use nomi_lesson::{
     build, step, At, Brief, Effect, Event, FakeLearner, Mark, Millis, ModelRequest, PersonDiff,
@@ -79,6 +80,128 @@ impl Stream {
                 ReaderKind::Sniff => ReplyReader::of_text(first, turn, targets),
             }
         })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SketchKind {
+    Pen,
+    Rect,
+    Ellipse,
+    Diamond,
+    Arrow,
+    Line,
+    Text,
+    Note,
+}
+
+#[derive(Deserialize)]
+struct Sketch {
+    id: String,
+    kind: SketchKind,
+    #[serde(default)]
+    x: f64,
+    #[serde(default)]
+    y: f64,
+    #[serde(default)]
+    w: f64,
+    #[serde(default)]
+    h: f64,
+    #[serde(default)]
+    points: Vec<[f64; 2]>,
+    #[serde(default)]
+    text: String,
+    #[serde(default = "text_size")]
+    size: f64,
+    #[serde(default)]
+    color: u32,
+    #[serde(default = "stroke_width")]
+    width: f64,
+    #[serde(default)]
+    dashed: bool,
+    #[serde(default)]
+    fill: Option<u32>,
+    #[serde(default)]
+    from: Option<String>,
+    #[serde(default)]
+    to: Option<String>,
+}
+
+fn text_size() -> f64 {
+    20.0
+}
+
+fn stroke_width() -> f64 {
+    3.0
+}
+
+impl Sketch {
+    fn edits(self, board: &Board) -> Vec<Edit> {
+        let points: Vec<Point> = self.points.iter().map(|p| Point::new(p[0], p[1])).collect();
+        let kind = match self.kind {
+            SketchKind::Pen => Kind::Pen { points: Vec::new() },
+            SketchKind::Rect => Kind::Rect,
+            SketchKind::Ellipse => Kind::Ellipse,
+            SketchKind::Diamond => Kind::Diamond,
+            SketchKind::Arrow => Kind::Arrow {
+                points: Vec::new(),
+                start_head: false,
+                end_head: true,
+            },
+            SketchKind::Line => Kind::Line { points: Vec::new() },
+            SketchKind::Text => Kind::Text {
+                text: self.text.clone(),
+                size: self.size,
+            },
+            SketchKind::Note => Kind::Sticky {
+                text: self.text.clone(),
+                size: self.size,
+            },
+        };
+        let id = Id(self.id.clone());
+        let mut shape = Shape {
+            id: id.clone(),
+            kind,
+            x: self.x,
+            y: self.y,
+            w: self.w,
+            h: self.h,
+            rotation: 0.0,
+            style: Style {
+                color: self.color,
+                fill: self.fill,
+                dashed: self.dashed,
+                width: self.width,
+                ..Style::default()
+            },
+            owner: Owner::Person,
+            state: InkState::Shown,
+            locked: false,
+            touched: false,
+            index: board.shape(&id).map(|s| s.index.clone()).unwrap_or_default(),
+            frame: None,
+            groups: Vec::new(),
+        };
+        shape.set_points(&points);
+        let mut edits = vec![Edit::Put(Record::Shape(shape))];
+        for (end, target) in [(End::Start, self.from), (End::End, self.to)] {
+            let binding = Binding::id_for(&id, end);
+            match target.filter(|t| board.shape(&Id(t.clone())).is_some()) {
+                Some(t) => edits.push(Edit::Put(Record::Binding(Binding::new(
+                    &id,
+                    end,
+                    Target::Shape {
+                        id: Id(t),
+                        mode: Mode::Orbit,
+                        fixed: [0.5, 0.5],
+                    },
+                )))),
+                None if board.get(&binding).is_some() => edits.push(Edit::Remove(binding)),
+                None => {}
+            }
+        }
+        edits
     }
 }
 
@@ -235,28 +358,21 @@ impl Lesson {
         write(&out)
     }
 
-    pub fn board_ink(&mut self, id: &str, pts: &str) -> Result<(), JsError> {
-        let points: Vec<[f64; 2]> = parse(pts)?;
-        let mut shape = Shape {
-            id: Id(id.to_string()),
-            kind: Kind::Pen { points: Vec::new() },
-            x: 0.0,
-            y: 0.0,
-            w: 0.0,
-            h: 0.0,
-            rotation: 0.0,
-            style: Style::default(),
-            owner: Owner::Person,
-            state: InkState::Shown,
-            locked: false,
-            touched: false,
-            index: String::new(),
-            frame: None,
-            groups: Vec::new(),
-        };
-        shape.set_points(&points.iter().map(|p| Point::new(p[0], p[1])).collect::<Vec<_>>());
+    pub fn board_put(&mut self, sketches: &str) -> Result<(), JsError> {
+        let sketches: Vec<Sketch> = parse(sketches)?;
+        for sketch in sketches {
+            let edits = sketch.edits(&self.board);
+            self.board
+                .apply(edits, false)
+                .map_err(|e| JsError::new(&e.to_string()))?;
+        }
+        Ok(())
+    }
+
+    pub fn board_remove(&mut self, ids: &str) -> Result<(), JsError> {
+        let ids: Vec<String> = parse(ids)?;
         self.board
-            .apply([Edit::Put(Record::Shape(shape))], false)
+            .apply(ids.into_iter().map(|id| Edit::Remove(Id(id))), false)
             .map_err(|e| JsError::new(&e.to_string()))?;
         Ok(())
     }
