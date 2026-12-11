@@ -20,10 +20,12 @@ import { WebPictures } from "../pictures/web-pictures";
 import { BrowserSpeaker } from "../tavus/browser-speaker";
 import { TavusCall } from "../tavus/call";
 import { realDaily, type DailyFactory } from "../tavus/daily";
+import { watchEmotion } from "../tavus/emotion";
 import { describeStartError } from "../tavus/errors";
 import { createFace } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
+import { NoticeLane } from "../tavus/notice";
 import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import {
@@ -139,6 +141,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let tavusSpeaker: TavusSpeaker | null = null;
   let ears: BrowserEars | undefined;
   let talker: TalkerTransport | null = null;
+  let lane: NoticeLane | null = null;
+  let offEmotion: (() => void) | null = null;
   let mic: MicState = "ok";
   let watch: CallWatch | null = null;
   let menu: LessonMenu | null = null;
@@ -256,9 +260,11 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   );
   canvas.onPen = (down) => {
     relay?.floor("pen", down);
+    lane?.penStroke();
     controller?.pen(down);
   };
   canvas.onStroke = (slide, stroke) => {
+    lane?.penStroke();
     controller?.stroke(slide, stroke);
   };
   canvas.onZoom = (zoom) => {
@@ -332,6 +338,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     await call?.end("leave");
     face.clear();
     relay?.dispose();
+    lane?.dispose();
+    offEmotion?.();
     talker?.dispose();
     watch?.stop();
     menu?.destroy();
@@ -541,13 +549,31 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       palSpoke = true;
       if (!palSpeaking) for (const fn of quiet.splice(0)) fn();
     });
+    const feed = tavus.feed
+      ? tavus.feed(channel)
+      : live.realtime
+        ? realtimeFeed(live.realtime, channel)
+        : sseFeed(gateway, channel);
+    offEmotion = watchEmotion(feed, live);
+    lane = new NoticeLane(live, {
+      interrupt: () => {
+        live.interrupt();
+      },
+      stuck: () => {
+        controller?.run("stuck");
+      },
+      markSeen: (text) => {
+        mark("notice:seen", text);
+      },
+      question: () => talker?.openQuestion() ?? "",
+    });
+    lane.onNotice(() => {
+      talker?.noticeChanged();
+    });
     talker = new TalkerTransport({
       call: live,
-      feed: tavus.feed
-        ? tavus.feed(channel)
-        : live.realtime
-          ? realtimeFeed(live.realtime, channel)
-          : sseFeed(gateway, channel),
+      feed,
+      noticed: () => lane?.lines() ?? [],
       draw: gatewayDraw(gateway, code),
       topic: input.value.trim() || topic,
       live: () => live.phase === "live",
