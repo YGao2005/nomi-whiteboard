@@ -234,3 +234,122 @@ test.describe("the gateway transport reads a stream", () => {
     expect(log).toEqual(["delta:one", "aborted:true"]);
   });
 });
+
+test.describe("a turn that looks at the board carries one picture", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+  });
+
+  const calls = (page: import("@playwright/test").Page, events: object[], look: boolean) =>
+    page.evaluate(
+      async ([sent, withLook]) => {
+        const get = async (path: string) => (await import(path)) as unknown;
+        const { load } = (await get("/src/lesson/brain.ts")) as typeof import("../src/lesson/brain");
+        const { LessonHost } = (await get("/src/lesson/host.ts")) as typeof import("../src/lesson/host");
+        const { RealClock } = (await get("/src/lesson/clock.ts")) as typeof import("../src/lesson/clock");
+        const { loadPromptAssets } = (await get(
+          "/src/lesson/prompt.ts",
+        )) as typeof import("../src/lesson/prompt");
+        await load();
+        const seen: { kind: string; look: boolean | undefined; image: string | undefined }[] = [];
+        const host = new LessonHost({
+          clock: new RealClock(),
+          transport: {
+            open: (call) => {
+              seen.push({ kind: call.request.kind, look: call.request.look, image: call.chat?.image });
+              return () => undefined;
+            },
+          },
+          prompt: await loadPromptAssets(),
+          view: () => ({ view: [0, 0, 1280, 720], focus: null }),
+          ...(withLook ? { look: () => Promise.resolve("data:image/jpeg;base64,/9j/AAAA") } : {}),
+          onEffect: () => undefined,
+          onAction: () => undefined,
+        });
+        host.start({ kind: "lesson", concept: "caching", conceptual: true, pace: "now" });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        for (const event of sent) {
+          host.send(event as never);
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+        host.dispose();
+        return seen.filter((call) => call.kind === "answer");
+      },
+      [events, look] as const,
+    );
+
+  test("a circle attaches the board picture to its answer turn only", async ({ page }) => {
+    const answers = await calls(
+      page,
+      [{ type: "circled", text: 'I circled the label "cache" of the table. What does it mean?', near: null }],
+      true,
+    );
+    expect(answers).toEqual([{ kind: "answer", look: true, image: "data:image/jpeg;base64,/9j/AAAA" }]);
+  });
+
+  test("a typed question that points at the board attaches it, and one that does not sends text only", async ({
+    page,
+  }) => {
+    const pointing = await calls(page, [{ type: "ask", text: "what does this part do?" }], true);
+    expect(pointing.map((call) => call.image)).toEqual(["data:image/jpeg;base64,/9j/AAAA"]);
+    const plain = await calls(page, [{ type: "ask", text: "what is a cache?" }], true);
+    expect(plain).toEqual([{ kind: "answer", look: undefined, image: undefined }]);
+  });
+
+  test("without a board picture the turn still goes out as text", async ({ page }) => {
+    const answers = await calls(page, [{ type: "ask", text: "what does this part do?" }], false);
+    expect(answers).toEqual([{ kind: "answer", look: true, image: undefined }]);
+  });
+
+  test("the gateway sends the picture as an image part before the text, and not in the system prompt", async ({
+    page,
+  }) => {
+    const body = await page.evaluate(async () => {
+      const path = "/src/lesson/gateway.ts";
+      const { GatewayTransport } = (await import(path)) as typeof import("../src/lesson/gateway");
+      let sent = "";
+      const fetcher: typeof fetch = (_input, init) => {
+        sent = init?.body as string;
+        return Promise.resolve(
+          new Response(
+            new ReadableStream({
+              start: (c) => {
+                c.close();
+              },
+            }),
+            { status: 200 },
+          ),
+        );
+      };
+      const transport = new GatewayTransport({ url: "https://x.test/demo", code: "c", fetch: fetcher });
+      transport.open(
+        {
+          turn: 1,
+          brief: { kind: "answer" },
+          request: {} as never,
+          chat: { role: "tutor", system: "s", user: "u", image: "data:image/jpeg;base64,/9j/AAAA" },
+        },
+        { budget: () => undefined, delta: () => undefined, end: () => undefined, fail: () => undefined },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return JSON.parse(sent) as { messages: { role: string; content: unknown }[] };
+    });
+    expect(body.messages[0]).toEqual({ role: "system", content: "s" });
+    expect(body.messages[1]?.content).toEqual([
+      { type: "image_url", image_url: { url: "data:image/jpeg;base64,/9j/AAAA" } },
+      { type: "text", text: "u" },
+    ]);
+  });
+  test("the drawer chat keeps the picture of the turn", async ({ page }) => {
+    const image = await page.evaluate(async () => {
+      const path = "/src/tavus/talker.ts";
+      const { drawerChat } = (await import(path)) as typeof import("../src/tavus/talker");
+      const core = { role: "tutor", system: "# Drawing\nx\n# Memory of the slides", user: "u" };
+      return [
+        drawerChat({ ...core, image: "data:image/jpeg;base64,/9j/AAAA" }, "b").image,
+        drawerChat(core, "b").image,
+      ];
+    });
+    expect(image).toEqual(["data:image/jpeg;base64,/9j/AAAA", undefined]);
+  });
+});

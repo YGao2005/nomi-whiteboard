@@ -217,6 +217,8 @@ const FAILED_NOTES: Partial<Record<LessonLane, string>> = {
 
 const key = (turn: number, part: number | string): string => `${String(turn)}/${String(part)}`;
 
+const GLANCE_MS = 5_000;
+
 export class LessonController {
   state: LessonUi;
 
@@ -240,6 +242,7 @@ export class LessonController {
   private personCount = 0;
   private noteCount = 0;
   private hintAsked = false;
+  private glance: { at: number; picture: Promise<string | null> } | null = null;
   private answerInk: [number, number][][] = [];
   private readonly asked = new Set<number>();
   private readonly hinted = new Set<number>();
@@ -725,6 +728,7 @@ export class LessonController {
         const { x, y, w, h } = board.view();
         return { view: [x, y, w, h], focus: null };
       },
+      ...(board.look ? { look: () => this.looked() } : {}),
       onEffect: (effect) => {
         this.batch(() => {
           this.handle(effect);
@@ -876,8 +880,28 @@ export class LessonController {
     const area = origin ? inWorld(origin, toSlot(viewOf(report), found.area)) : null;
     if (area) board.ring(area, RING_MS, found.hit === null);
     this.personSaid(found.question, "circle", area ? { area } : {});
+    this.glanceAtBoard();
     this.send({ type: "circled", text: found.question, near: found.near });
     return true;
+  }
+
+  private glanceAtBoard(): void {
+    const { board, clock } = this.options;
+    if (!board.look) return;
+    this.glance = {
+      at: clock.now(),
+      picture: Promise.resolve()
+        .then(() => board.look?.() ?? null)
+        .catch(() => null),
+    };
+  }
+
+  private looked(): Promise<string | null> {
+    const { board, clock } = this.options;
+    const glance = this.glance;
+    this.glance = null;
+    if (glance && clock.now() - glance.at <= GLANCE_MS) return glance.picture;
+    return board.look?.() ?? Promise.resolve(null);
   }
 
   private openSlides(): LessonSlides {

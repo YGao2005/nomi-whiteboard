@@ -1,6 +1,7 @@
 import { SceneOrbit, type Scene } from "../canvas/orbit";
 import type { Camera, Room, Viewport } from "../canvas/viewport";
 import { BOARD_SIZE, SLOT_W } from "../canvas/slots";
+import { shrink } from "../lesson/controller/look";
 import type { BoardHost, Played } from "../host/board-host";
 import type { Arranged, Report, ReportThing, Slide, Stroke } from "../host/messages";
 import { toFrame } from "../lesson/controller/circle";
@@ -345,6 +346,11 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   liveInk(): [number, number][][] {
     return this.ink ? [this.ink.points] : [];
+  }
+
+  async look(): Promise<string | null> {
+    if (this.shown === null) return null;
+    return shrink(await this.host.snapshot());
   }
 
   submitInk(): void {
