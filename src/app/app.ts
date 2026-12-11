@@ -609,8 +609,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     }
     const tavus = options.tavus ?? {};
     if (tavus.micFirst) say(MIC_FIRST_TEXT);
-    const video = tavus.micFirst ? false : await Promise.resolve(tavus.video ?? true);
-    mic = typeof tavus.audioSource === "object" ? "ok" : await probeMic(video);
+    const video = tavus.micFirst ? false : (tavus.video ?? true);
+    mic = typeof tavus.audioSource === "object" ? "ok" : await probeMic(await Promise.resolve(video));
     mark("mic", mic);
     if (mic !== "ok") {
       banner.textContent = NO_MIC_TEXT;
@@ -622,7 +622,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       video,
     };
     if (tavus.route === "a") {
-      await routeA(browser, media);
+      await routeA(browser, { ...media, video: await Promise.resolve(video) });
       return;
     }
     const tavusGateway = tavus.gateway ?? httpGateway({ url: gateway, code });
@@ -1159,7 +1159,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       });
       wired.subscribe(syncPanel);
       cover.hidden = true;
-      if (talker && call) holdCover(call);
+      if (talker && call && !tour) holdCover(call);
       root.dataset["app"] = "running";
       mark("lesson:start", input.value.trim() || topic);
       canvas.showTitle(input.value.trim() || topic);
