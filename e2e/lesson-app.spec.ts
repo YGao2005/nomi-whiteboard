@@ -187,7 +187,7 @@ test("model failures are told in plain words", async () => {
   expect(describeModelFailure("Failed to fetch", false)).toContain("lost its connection");
 });
 
-test("a gateway failure shows a plain-words toast and the page does not break", async ({ page }) => {
+test("a gateway failure before the first line shows plain words on the start line, and the page does not break", async ({ page }) => {
   await page.route("https://gw.test/demo/**", async (route) => {
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
@@ -201,7 +201,7 @@ test("a gateway failure shows a plain-words toast and the page does not break", 
   await page.goto(
     "/lesson.html?gw=https%3A%2F%2Fgw.test%2Fdemo&voice=none&autostart=1#code=test-code-0000000000",
   );
-  await expect(page.locator(".nomi-app-toast")).toContainText("not available right now", { timeout: 60_000 });
+  await expect(page.locator(".nomi-start-line .nomi-start-text")).toContainText("not available right now", { timeout: 60_000 });
 });
 
 test("a pen answer: Draw turns the pen on, a mouse stroke lands on the slide, Done sends it as the answer", async ({
@@ -275,7 +275,7 @@ test("a demo invite at its daily limit is told plainly, with no Upgrade button",
   await expect(notice).toContainText("Your invite has used today's lessons. You can start again at", {
     timeout: 60_000,
   });
-  await expect(page.locator(".nomi-app-toast")).toContainText("ask the person who sent your invite");
+  await expect(page.locator(".nomi-start-line .nomi-start-text")).toContainText("ask the person who sent your invite");
   await expect(notice.getByRole("button")).toBeHidden();
   await expect(page.getByRole("button", { name: "Upgrade" })).toHaveCount(0);
   await page.screenshot({ path: "test-results/b25-after.png" });

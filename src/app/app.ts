@@ -571,7 +571,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   };
 
   const warnLastMinute = (capSeconds: number) => {
-    if (!tour) return;
+    if (!options.onboarding) return;
     minuteTimer = setTimeout(
       () => {
         if (ended) return;
