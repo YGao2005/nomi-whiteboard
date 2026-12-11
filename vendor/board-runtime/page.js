@@ -13,6 +13,7 @@
   const packBase = location.protocol === "nomi-run:" ? "nomi-run://pack/" : new URL("../pack/", location.href).href;
 
   const run = { worker: null, armed: false, webgl: false, refs: 0, pending: new Map(), at: null, sentAt: 0, load: null, slideId: null, loaded: false, parts: 0, strokes: 0, skips: [], stopAfter: null, loadReply: null, report: null, turnable: false, shown: null, busy: 0, gap: 0, heard: 0, began: 0, lag: 0, workerGap: 0 };
+  const PIXELS_TIMEOUT_MS = 20000;
   const stats = { starts: 0, stops: [], prepMs: 0, reportMs: 0, gaps: [] };
   let queue = Promise.resolve();
 
@@ -193,7 +194,14 @@
     run.heard = performance.now();
     run.began = run.heard;
     if (command.cmd === "snapshot") {
-      const png = await exec(command, async () => encode(await ask({ cmd: "pixels" })));
+      const png = await exec(command, async () => {
+        watchdog.postMessage("stop");
+        try {
+          return encode(await ask({ cmd: "pixels" }, { timeoutMs: PIXELS_TIMEOUT_MS }));
+        } finally {
+          if (run.worker) { run.heard = performance.now(); watchdog.postMessage("go"); }
+        }
+      });
       if (png) emit({ cmd: "snapshot", id: command.id, png }); else emitReport(command.id, stopped(command));
       return;
     }
