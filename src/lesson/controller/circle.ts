@@ -1,4 +1,4 @@
-import type { Area, Hit } from "../types";
+import type { Area } from "../types";
 
 export const RING_MS = 1600;
 export const SLIDE_W = 1280;
@@ -23,15 +23,6 @@ export const loopOf = (points: [number, number][]): [number, number][] | null =>
   const size = Math.max(box.w, box.h);
   if (size < LOOP_MIN_PT) return null;
   return Math.hypot(last[0] - first[0], last[1] - first[1]) <= size * LOOP_GAP ? points : null;
-};
-
-export const circleQuestion = (hit: Hit): string => {
-  if (hit.label !== null) {
-    return `I circled the label "${hit.label}" of the ${hit.thing}. What does it mean?`;
-  }
-  return hit.part === null
-    ? `I circled the ${hit.thing}. What is it?`
-    : `I circled the ${hit.part} of the ${hit.thing}. What is it?`;
 };
 
 export const inWorld = (slide: Area, area: Area): Area => {
