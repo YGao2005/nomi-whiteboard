@@ -251,7 +251,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 5;
+  z-index: 12;
 }
 
 .nomi-board-panel[data-placement="beside"] .nomi-board-panel-slot {
@@ -494,6 +494,7 @@
   top: var(--nomi-space-s);
   left: calc((100% - var(--nomi-covered)) / 2);
   transform: translateX(-50%);
+  z-index: 11;
 }
 
 .nomi-shell-properties {
@@ -625,7 +626,7 @@
   top: 0;
   right: 0;
   left: 0;
-  z-index: 2;
+  z-index: 11;
   display: flex;
   align-items: center;
   justify-content: space-between;
