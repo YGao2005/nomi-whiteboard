@@ -547,7 +547,10 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     }
     for (const id of touched)
       this.onRedraw?.(id, {
-        ink: (this.slots.get(id)?.strokes ?? []).map((stroke) => ({ ...stroke, pts: toFrame(this.slideView, stroke.pts) })),
+        ink: (this.slots.get(id)?.strokes ?? []).map((stroke) => ({
+          ...stroke,
+          pts: toFrame(this.slideView, stroke.pts),
+        })),
       });
   }
 

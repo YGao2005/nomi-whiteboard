@@ -60,7 +60,7 @@ Then open one of these pages on the address that `pnpm dev` prints (usually http
 
 - `?replay=<deck>` plays a saved lesson with no model call: `caching-draw` (drawn slides, `src/lesson/page/decks/`) or `caching` (the core's test deck, `packages/lesson-wasm/test/fixtures/decks/`). `?autostart=1` or `?topic=` skips the entry screen.
 - `#code=<invite>` sets the invite (kept in sessionStorage). `?topic=` sets the topic. `?gw=<url>` sets the demo gateway.
-- `?voice=tavus` (the default), `browser`, or `none`. A replay uses `none` unless you set it. `?cap=<seconds>` sets the Tavus call cap. `?video=0` leaves your camera off.
+- `?voice=tavus` (the default), `browser`, or `none`. A replay uses `none` unless you set it. `?cap=<seconds>` sets the Tavus call cap. `?video=0` leaves your camera off. From the entry screen the page asks for the camera and the microphone; with no camera it goes on with the microphone.
 - `?fakemic=1` feeds `public/voices/*.wav` to the Tavus call as the learner (`window.__voice.play("voices/answer.wav")`).
 - `?route=a` (route A, needs a gateway with the talker route): Tavus runs the call and its LLM is our talker on the gateway; the talker's brief goes to the drawer role, and the lesson core gets the lines, the parts and the question. `?cap=` (default 120 s), `?idle=` (default 45 s with no voice), `?hidden=` (default 15 s hidden tab) end the call. Stop face, End lesson and closing the tab end it too. `?micfirst=1` turns the camera off and says why the mic is asked first. Local gateway: `supabase/functions/demo/test/local_serve.ts` in the Nomi repo; specs `e2e/route-a*.spec.ts`.
 - A live run from a port that the gateway does not allow: `GATEWAY_URL=<gateway> node scripts/gateway-proxy.ts`, then `?gw=http://127.0.0.1:4298/demo`.

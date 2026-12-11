@@ -6,6 +6,8 @@ import { DirectTavus, OWN_KEYS_MAX_SECONDS } from "../direct/tavus";
 import { GATEWAY_URL } from "../keys/providers";
 import { CODE_KEY, recall, remember, type Chosen } from "../start/handoff";
 import "../start/start.css";
+import "../start/mic.css";
+import { takeMic, type Media } from "../start/mic-card";
 import { mountStart } from "../start/screen";
 import { installPictureServer } from "../pictures/shelf";
 import { GatewayPictures } from "../pictures/source";
@@ -55,7 +57,12 @@ const gateway = params.get("gw") ?? GATEWAY_URL;
 const replayName = params.get("replay");
 const routeA = params.get("route") === "a";
 
-const launch = async (choice: Chosen | null, inviteCode: string, startNow: boolean): Promise<void> => {
+const launch = async (
+  choice: Chosen | null,
+  inviteCode: string,
+  startNow: boolean,
+  media?: Promise<Media>,
+): Promise<void> => {
   let noteMark: (name: string, detail?: string) => void = () => undefined;
   const fakeMic =
     params.get("fakemic") === "1"
@@ -88,9 +95,13 @@ const launch = async (choice: Chosen | null, inviteCode: string, startNow: boole
         ? { feed: () => (window as unknown as { __talkerFeed: TalkerFeed }).__talkerFeed }
         : {}),
       ...(own ? { gateway: new DirectTavus(own.tavus) } : {}),
-      video: params.get("video") !== "0",
+      video: media && !fakeMic ? media.then((picked) => picked.camera) : params.get("video") !== "0",
       shareBoard: params.get("board") !== "0",
-      ...(fakeMic ? { audioSource: fakeMic.track } : {}),
+      ...(fakeMic
+        ? { audioSource: fakeMic.track }
+        : media
+          ? { audioSource: media.then((picked) => picked.track) }
+          : {}),
       ...((window as { __tavusDaily?: DailyFactory }).__tavusDaily
         ? { daily: (window as unknown as { __tavusDaily: DailyFactory }).__tavusDaily }
         : {}),
@@ -111,10 +122,14 @@ if (direct) {
     code: hashCode ?? undefined,
     probes: { gateway },
     onReady: (choice) => {
+      const media =
+        voiceOf(params.get("voice")) === "tavus" && params.get("fakemic") !== "1"
+          ? takeMic({ host: document.body })
+          : undefined;
       remember(choice);
       document.body.classList.remove("start-page");
       root.replaceChildren();
-      void launch(choice, choice.mode === "invite" ? choice.code : "", true);
+      void launch(choice, choice.mode === "invite" ? choice.code : "", true, media);
     },
   });
 }
