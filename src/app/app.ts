@@ -14,8 +14,8 @@ import {
   type LessonOutcome,
   type LessonUi,
 } from "../lesson/controller/controller";
-import type { Speaker } from "../lesson/controller/ports";
-import { GatewayTransport } from "../lesson/gateway";
+import type { Ears, Speaker } from "../lesson/controller/ports";
+import { GatewayTransport, type Refusal } from "../lesson/gateway";
 import type { Admission, LessonStarts } from "../lesson/start";
 import { facade } from "../lesson/brain";
 import { loadPromptAssets } from "../lesson/prompt";
@@ -44,7 +44,7 @@ import { gatewayDraw, realtimeFeed, sseFeed, TalkerTransport, type TalkerFeed } 
 import { createSkeleton } from "../tavus/skeleton";
 import { TalkerV2GatewayTransport } from "../tavus/talker2";
 import { CallWatch } from "../tavus/watch";
-import { NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
+import { micStateOf, NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
 import { el } from "../ui/dom";
 import { icon } from "../ui/icons";
 import type { Stroke } from "../host/messages";
@@ -55,6 +55,8 @@ import { createLessonSteps } from "../ui/shell/lesson-steps";
 import { createShell, type Shell } from "../ui/shell/shell";
 import { toolForKey } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
+import { SpeechError, speechLink } from "../voice/session";
+import { DeepgramVoice } from "../voice/voice";
 import { describeModelFailure, type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
 import { coreChange } from "../sketch/core";
 import { gated, heldClock } from "./gated";
@@ -64,7 +66,7 @@ import type { SessionKind } from "./tour";
 import { LessonCanvas } from "./lesson-canvas";
 import { createStartProgress, tapModel } from "./start-progress";
 
-export type VoiceMode = "tavus" | "browser" | "none";
+export type VoiceMode = "tavus" | "deepgram" | "browser" | "none";
 
 const SPEECH_START_MS = 1500;
 const AUDIBLE_MS = 6000;
@@ -131,6 +133,7 @@ const STEP_TITLES: Record<string, string> = {
 
 const LEARNER_HOLD_MS = 600;
 const RAISED_HAND_TURN = "The person raised their hand.";
+const VOICE_DOWN = "Nomi's voice service is not available. The lesson goes on with the browser's voice.";
 
 const chatLineOf =
   (frames: readonly LessonFrame[]) =>
@@ -187,7 +190,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let relay: TavusRelay | null = null;
   let speaker: Speaker | undefined;
   let tavusSpeaker: TavusSpeaker | null = null;
-  let ears: BrowserEars | undefined;
+  let ears: (Ears & { muted: boolean }) | undefined;
+  let deepgram: DeepgramVoice | null = null;
+  let voices: FallbackSpeaker | null = null;
   let talker: TalkerTransport | null = null;
   let talkV2: TalkerV2GatewayTransport | null = null;
   let lane: NoticeLane | null = null;
@@ -544,6 +549,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     watch?.stop();
     bar?.destroy();
     ears?.stop();
+    deepgram?.close();
+    deepgram = null;
     shell.setDock({ running: false });
     bar?.element.remove();
     steps.element.remove();
@@ -596,10 +603,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     );
   };
 
-  const useBrowserEars = (): void => {
-    if (ears || mic !== "ok" || !hasBrowserEars()) return;
+  const useBrowserEars = (): boolean => {
+    if (ears) return mic === "ok";
+    if (mic !== "ok" || !hasBrowserEars()) return false;
     ears = new BrowserEars();
     controller?.useEars(ears);
+    return true;
   };
 
   const bindDock = (wired: LessonController, hears: boolean): void => {
@@ -614,7 +623,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         );
       },
       speaking: () =>
-        tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),
+        tavusSpeaker?.speaking === true ||
+        deepgram?.speaking === true ||
+        (speaker?.kind === "system" && window.speechSynthesis.speaking),
       karaoke: options.voice !== "tavus" || talker !== null,
       listening: () => mic === "ok" && call?.phase === "live" && tavusSpeaker?.speaking !== true,
       onMute: () => undefined,
@@ -644,12 +655,90 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       ? "The video time is up. The lesson goes on with voice only."
       : "The video call ended. The lesson goes on with voice only.";
 
+  const budgetOut = (refusal: Refusal): void => {
+    if (ended || stopped) return;
+    mark("speech-budget-out", refusal.message.slice(0, 80));
+    stopped = {
+      text: describeModelFailure(refusal.message, refusal.limit, refusal.resetAt),
+      detail: refusal.message,
+      limit: true,
+      ...(refusal.resetAt === undefined ? {} : { resetAt: refusal.resetAt }),
+    };
+    void endLesson();
+  };
+
+  const voiceDown = (reason: string): void => {
+    const gone = deepgram;
+    if (!gone || ended) return;
+    mark("voice-down", reason.slice(0, 80));
+    deepgram = null;
+    voices?.fallBack();
+    gone.close();
+    ears = undefined;
+    const hears = useBrowserEars();
+    if (controller) {
+      bindDock(controller, hears);
+      controller.alwaysListen(false);
+      controller.alwaysListen(hears);
+    }
+    tell(VOICE_DOWN);
+  };
+
+  const openDeepgram = async (browser: BrowserSpeaker): Promise<void> => {
+    progress.begin("mic");
+    const voice = new DeepgramVoice({
+      link: speechLink({ url: gateway, code }),
+      onBarge: () => {
+        mark("barge-in");
+        controller?.talk();
+      },
+      onDown: voiceDown,
+      onRefused: (refusal) => {
+        if (refusal.limit) budgetOut(refusal);
+        else voiceDown(refusal.message);
+      },
+      onNote: mark,
+    });
+    try {
+      await voice.open();
+    } catch (error) {
+      voice.close();
+      if (error instanceof SpeechError && error.refused?.limit === true) {
+        progress.done("mic");
+        budgetOut(error.refused);
+        return;
+      }
+      mic = error instanceof DOMException ? micStateOf(error) : mic;
+      mark("voice-failed", error instanceof Error ? error.message.slice(0, 80) : "");
+      progress.done("mic");
+      if (mic !== "ok") {
+        banner.textContent = NO_MIC_TEXT;
+        banner.hidden = false;
+      } else {
+        tell(VOICE_DOWN);
+      }
+      useBrowserEars();
+      return;
+    }
+    mic = "ok";
+    deepgram = voice;
+    ears = voice.ears;
+    voices = new FallbackSpeaker(voice.speaker, browser);
+    speaker = voices;
+    mark("mic", "ok");
+    progress.done("mic");
+  };
+
   const speakerFor = async (chosen: () => void): Promise<void> => {
     if (options.voice === "none") return;
     const browser = new BrowserSpeaker();
     speaker = browser;
     if (options.voice === "browser") {
       useBrowserEars();
+      return;
+    }
+    if (options.voice === "deepgram") {
+      await openDeepgram(browser);
       return;
     }
     const tavus = options.tavus ?? {};

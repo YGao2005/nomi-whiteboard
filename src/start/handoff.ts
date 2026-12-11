@@ -1,11 +1,12 @@
 import { loadKeys, type Keys } from "../keys/store";
+import type { ServedVoice } from "./probe";
 
 export const CODE_KEY = "nomi.invite";
 export const MODE_KEY = "nomi.start.mode";
 const CHOICE_KEY = "nomi.start";
 
 export type Chosen =
-  | { mode: "invite"; code: string; topic: string; face?: boolean }
+  | { mode: "invite"; code: string; topic: string; face?: boolean; voice?: ServedVoice; speech?: boolean }
   | { mode: "keys"; keys: Keys; topic: string };
 
 export const remember = (choice: Chosen, session: Storage = sessionStorage): void => {

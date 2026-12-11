@@ -29,6 +29,7 @@ const moduleSpecs = [
   "tavus-v2",
   "tavus-words",
   "ui-bind",
+  "voice-barge",
 ].map((name) => `${name}.spec.ts`);
 
 export default defineConfig({

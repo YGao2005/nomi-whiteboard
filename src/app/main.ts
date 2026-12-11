@@ -32,8 +32,25 @@ const code =
       ? ""
       : (sessionStorage.getItem(CODE_KEY) ?? ""));
 
-const voiceOf = (value: string | null): VoiceMode =>
-  value === "browser" || value === "none" || value === "tavus" ? value : "tavus";
+const askedVoice = (value: string | null): VoiceMode | null =>
+  value === "browser" || value === "none" || value === "tavus" || value === "deepgram" ? value : null;
+
+const voiceOf = (value: string | null): VoiceMode => askedVoice(value) ?? "tavus";
+
+interface VoicePlan {
+  voice: VoiceMode;
+  notice: boolean;
+}
+
+const planVoice = (choice: Chosen): VoicePlan => {
+  const asked = askedVoice(params.get("voice"));
+  if (choice.mode !== "invite") return { voice: asked ?? "tavus", notice: false };
+  const wanted = asked ?? choice.voice ?? "tavus";
+  if (wanted === "tavus" && choice.face === false) {
+    return { voice: choice.speech === true ? "deepgram" : "browser", notice: true };
+  }
+  return { voice: wanted, notice: false };
+};
 
 const decks = {
   ...import.meta.glob<string>("../../packages/lesson-wasm/test/fixtures/decks/*/*.jsonl", {
@@ -64,9 +81,9 @@ const launch = async (
   inviteCode: string,
   startNow: boolean,
   media?: Promise<Media>,
-  faceOff = false,
+  plan?: VoicePlan,
 ): Promise<void> => {
-  const voice = faceOff ? "browser" : voiceOf(params.get("voice"));
+  const voice = plan?.voice ?? voiceOf(params.get("voice"));
   let noteMark: (name: string, detail?: string) => void = () => undefined;
   const fakeMic =
     params.get("fakemic") === "1"
@@ -92,8 +109,8 @@ const launch = async (
       : {}),
     voice: replayName ? voiceOf(params.get("voice") ?? "none") : voice,
     ...(replay ? { replay } : {}),
-    ...(media || faceOff ? { onboarding: { kind: "lesson" as const } } : {}),
-    ...(faceOff ? { notice: `${NO_FACE} The lesson goes on with voice only.` } : {}),
+    ...(plan ? { onboarding: { kind: "lesson" as const } } : {}),
+    ...(plan?.notice ? { notice: `${NO_FACE} The lesson goes on with voice only.` } : {}),
     tavus: {
       capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : "600")),
       ...(routeA ? { route: "a" as const } : {}),
@@ -139,16 +156,15 @@ if (direct) {
     code: hashCode ?? undefined,
     probes: { gateway },
     onReady: (choice) => {
-      const faceOff =
-        choice.mode === "invite" && choice.face === false && voiceOf(params.get("voice")) === "tavus";
+      const plan = planVoice(choice);
       const media =
-        !faceOff && voiceOf(params.get("voice")) === "tavus" && params.get("fakemic") !== "1"
+        plan.voice === "tavus" && params.get("fakemic") !== "1"
           ? takeMic({ host: document.body })
           : undefined;
       remember(choice);
       document.body.classList.remove("start-page");
       root.replaceChildren();
-      void launch(choice, choice.mode === "invite" ? choice.code : "", true, media, faceOff);
+      void launch(choice, choice.mode === "invite" ? choice.code : "", true, media, plan);
     },
   });
 }

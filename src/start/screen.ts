@@ -4,7 +4,7 @@ import { forgetKeys, hasKeys, loadKeys, saveKeys, type Keys } from "../keys/stor
 import { explainError, type Explained } from "./errors";
 import { CODE_KEY, MODE_KEY, type Chosen } from "./handoff";
 import { codeFrom } from "./link";
-import { checkInvite, checkKeys, type Probes } from "./probe";
+import { checkInvite, checkKeys, type Probes, type ServedVoice } from "./probe";
 import { resetClock } from "./reset";
 
 export interface StartOptions {
@@ -19,7 +19,9 @@ export interface StartOptions {
 export const PRIVACY =
   "Your voice and camera go to our video partner, Tavus. Please don't share private details.";
 
-type Way = { mode: "invite"; code: string; face?: boolean } | { mode: "keys"; keys: Keys };
+type Way =
+  | { mode: "invite"; code: string; face?: boolean; voice?: ServedVoice; speech?: boolean }
+  | { mode: "keys"; keys: Keys };
 
 type LinkCase = "bad" | "missing" | "usedup" | "off" | "trouble";
 
@@ -151,7 +153,14 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
       for (const control of page.querySelectorAll("button, textarea")) control.setAttribute("disabled", "");
       options.onReady(
         way.mode === "invite"
-          ? { mode: "invite", code: way.code, topic: text, ...(way.face === false ? { face: false } : {}) }
+          ? {
+              mode: "invite",
+              code: way.code,
+              topic: text,
+              ...(way.face === false ? { face: false } : {}),
+              ...(way.voice === undefined ? {} : { voice: way.voice }),
+              ...(way.speech === true ? { speech: true } : {}),
+            }
           : { mode: "keys", keys: way.keys, topic: text },
       );
     };
@@ -220,7 +229,16 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
   const tryInvite = async (code: string, onFail: (found: Explained) => void) => {
     try {
       const status = await checkInvite(code, options.probes);
-      entry({ mode: "invite", code, face: status.face }, status.lessonsLeft);
+      entry(
+        {
+          mode: "invite",
+          code,
+          face: status.face,
+          ...(status.voice === undefined ? {} : { voice: status.voice }),
+          speech: status.speech,
+        },
+        status.lessonsLeft,
+      );
     } catch (error) {
       onFail(explainError(error, "gateway"));
     }
