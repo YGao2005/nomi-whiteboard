@@ -381,7 +381,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   private scenes(): Scene[] {
     const slot = this.shown === null ? undefined : this.slots.get(this.shown);
-    if (!slot?.report) return [];
+    if (!slot?.report || this.frame.style.visibility === "hidden") return [];
     const left = slot.index * SLOT_W;
     return slot.report.things
       .filter((thing) => thing.kind === "3d" && thing.turnable === true && !thing.name.startsWith("#"))
