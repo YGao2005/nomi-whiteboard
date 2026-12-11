@@ -161,7 +161,12 @@ export const rig = async (
           onMessage: (fn: (data: unknown) => void) => {
             deliver = fn;
           },
-          onTrack: () => undefined,
+          onTrack: (fn: (kind: "audio", track: MediaStreamTrack) => void) => {
+            setTimeout(() => {
+              const track = new AudioContext().createMediaStreamDestination().stream.getAudioTracks()[0];
+              if (track) fn("audio", track);
+            }, 50);
+          },
           onError: () => undefined,
           onLeft: () => undefined,
         });
