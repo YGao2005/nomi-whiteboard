@@ -15,9 +15,9 @@ Our gateway answers only the origins in its `DEMO_ORIGINS` list (the hosted site
 
 ## Own keys: what the keys need
 
-- Anthropic: a key with access to the tutor model in `vendor/tutor-role.json`. The browser sends the header `anthropic-dangerous-direct-browser-access`, so the key is visible to that browser only. Use a key with a low spend limit.
+- Anthropic: a key with access to the tutor model in `vendor/tutor-role.json`. The key is kept in this browser's localStorage until you press Forget keys, and the browser sends it straight to api.anthropic.com. Any script on the page can read it, so use a key with a low spend limit.
 - Tavus: a key on a plan with conversation minutes. The first lesson creates two tools and one persona in your Tavus account (`src/tavus/persona.ts`). Later lessons use them again. `TAVUS_API_KEY=<key> node scripts/tavus-persona.ts --print` shows the requests and sends nothing.
-- Each face call stops after 15 minutes. Forget keys removes both keys from the browser.
+- Each face call stops after 15 minutes.
 
 With own keys, the face is "route B": Tavus says the tutor's lines. Route A (Tavus talks through our talker model) needs a gateway.
 
