@@ -6,7 +6,13 @@ import { Viewport } from "../canvas/viewport";
 import { BoardHost } from "../host/board-host";
 import { load } from "../lesson/brain";
 import { RealClock, type Clock } from "../lesson/clock";
-import { LessonController, type LessonLine, type LessonOutcome } from "../lesson/controller/controller";
+import {
+  LessonController,
+  type LessonFrame,
+  type LessonLine,
+  type LessonOutcome,
+  type LessonUi,
+} from "../lesson/controller/controller";
 import type { Speaker } from "../lesson/controller/ports";
 import { GatewayTransport } from "../lesson/gateway";
 import { facade } from "../lesson/brain";
@@ -37,6 +43,7 @@ import {
 import { CallWatch } from "../tavus/watch";
 import { GETTING_READY_TEXT, MIC_FIRST_TEXT, NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
 import { el } from "../ui/dom";
+import type { TranscriptLine } from "../ui/panel/transcript";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
 import { createLessonBar, type LessonBar } from "../ui/shell/lesson-bar";
 import { createLessonSteps } from "../ui/shell/lesson-steps";
@@ -104,12 +111,30 @@ const STEP_TITLES: Record<string, string> = {
 
 const FACE_ROOM = 20;
 
-const lineOf = (line: LessonLine) => ({
-  id: line.id,
-  who: line.who,
-  text: line.text,
-  ...(line.cut ? { cut: true } : {}),
-});
+const chatLineOf =
+  (frames: readonly LessonFrame[]) =>
+  (line: LessonLine): TranscriptLine => {
+    const slide = frames.find((frame) => frame.id === line.slide);
+    return {
+      id: line.id,
+      who: line.who,
+      text: line.text,
+      at: performance.timeOrigin + line.at,
+      ...(slide ? { slide: { id: slide.id, n: slide.n, title: slide.title } } : {}),
+      ...(slide ? { target: { slide: slide.id, ...(line.area ? { area: line.area } : {}) } } : {}),
+      ...(line.cut ? { cut: true } : {}),
+      ...(line.via ? { via: line.via } : {}),
+      ...(line.tag ? { tag: line.tag } : {}),
+      ...(line.thing ? { thing: line.thing } : {}),
+      ...(line.ask ? { ask: line.ask } : {}),
+      ...(line.ink ? { ink: line.ink } : {}),
+    };
+  };
+
+const saidSoFar = (ui: LessonUi): string => {
+  const full = ui.caption ?? "";
+  return ui.words === "voice" ? full.slice(0, Math.min(Math.max(ui.said, 0), full.length)) : full;
+};
 
 const openPictures = async (source: PictureSource): Promise<WebPictures | undefined> => {
   try {
@@ -270,6 +295,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         if (on) controller?.composing();
       },
     },
+  });
+  shell.panel.transcript.onGo((target) => {
+    controller?.show(target.slide, target.area);
   });
   shell.setChrome({
     tool: "selection",
@@ -687,10 +715,13 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     refitOnInsets();
     const ui = controller.state;
     shell.corner.setFollowing(ui.following);
-    const lines = ui.visibleTranscript.map(lineOf);
-    const current = ui.caption !== null && ui.caption !== "";
-    const all = current ? [...lines, { id: "now", who: "nomi" as const, text: ui.caption ?? "" }] : lines;
-    shell.panel.transcript.set(all, current ? "now" : null);
+    const chatLine = chatLineOf(ui.frames);
+    const lines = ui.visibleTranscript.map(chatLine);
+    const live =
+      ui.liveLine && saidSoFar(ui) !== ""
+        ? { ...chatLine(ui.liveLine), text: saidSoFar(ui), live: true }
+        : null;
+    shell.panel.transcript.set(live ? [...lines, live] : lines, live?.id ?? null);
     bar?.set({
       paused: ui.lane === "paused" || ui.lane === "stopped",
       voice: ui.words === "voice",

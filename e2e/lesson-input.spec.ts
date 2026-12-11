@@ -115,7 +115,14 @@ test.describe("what the learner does on the board reaches the engine: pen, edits
     });
     expect(got.events).toEqual([{ type: "circled", text: "I circled the heart. What is it?", near: null }]);
     expect(got.rings).toEqual([{ area: { x: SLOT_W + 100, y: 140, w: 200, h: 200 }, muted: false }]);
-    expect(got.last).toMatchObject({ who: "person", text: "I circled the heart. What is it?" });
+    expect(got.last).toMatchObject({
+      who: "person",
+      text: "I circled the heart. What is it?",
+      via: "circle",
+      thing: "the heart",
+      ask: "What is it?",
+      area: { x: SLOT_W + 100, y: 140, w: 200, h: 200 },
+    });
     expect(got.notice).toBeNull();
     expect(got.sent).toBe(1);
   });
