@@ -7,6 +7,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const GW = "https://gw.test/demo";
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+const TOPIC = "Draw how a Tavus video avatar sees, hears and answers you on a call";
 const SHOTS = process.env["LOADING_SHOTS"] ?? "";
 
 interface StartRoom {
@@ -182,7 +183,7 @@ test("route B: each start step moves on its own event, the tutor plans while the
   const calls = await rig(page);
   await open(page);
   await shot(page, "01-start-page");
-  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await page.getByRole("button", { name: TOPIC }).click();
   await expect(page.getByRole("dialog", { name: "Camera and microphone" })).toBeVisible();
   await expect.poll(() => state(page, "mic")).toBe("now");
   await expect.poll(() => calls.includes("/ai/chat"), { timeout: 30_000 }).toBe(true);
@@ -197,7 +198,7 @@ test("route B: each start step moves on its own event, the tutor plans while the
   await expect.poll(() => state(page, "join"), { timeout: 30_000 }).toBe("now");
   await expect.poll(() => state(page, "connect")).toBe("done");
   await expect.poll(() => state(page, "plan"), { timeout: 30_000 }).toBe("done");
-  await expect(page.locator(".slot-title")).toHaveText("How do vaccines train your immune system?");
+  await expect(page.locator(".slot-title")).toHaveText(TOPIC);
   await expect(page.locator(`${LINE} .nomi-start-text`)).toHaveText("Your tutor is joining");
   await shot(page, "03-joining");
   await emit(page, "system.pal_present");
@@ -240,7 +241,7 @@ test("the tutor fails before the first line: the start line says so in plain wor
 }) => {
   const calls = await rig(page, { status: 503, body: '{"error":"provider_error"}' });
   await open(page);
-  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await page.getByRole("button", { name: TOPIC }).click();
   await page.evaluate(() => {
     window.__startRoom.allow();
   });
@@ -261,21 +262,20 @@ test("the tutor fails before the first line: the start line says so in plain wor
 const PATHS = [
   {
     name: "chip",
-    go: (page: Page) =>
-      page.getByRole("button", { name: "How do vaccines train your immune system?" }).click(),
+    go: (page: Page) => page.getByRole("button", { name: TOPIC }).click(),
   },
   {
     name: "enter",
     go: async (page: Page) => {
       const box = page.getByLabel("What do you want to learn?");
-      await box.fill("How do vaccines train your immune system?");
+      await box.fill(TOPIC);
       await box.press("Enter");
     },
   },
   {
     name: "start-button",
     go: async (page: Page) => {
-      await page.getByLabel("What do you want to learn?").fill("How do vaccines train your immune system?");
+      await page.getByLabel("What do you want to learn?").fill(TOPIC);
       await page.getByRole("button", { name: "Start", exact: true }).click();
     },
   },
