@@ -63,7 +63,7 @@ export interface LessonAppOptions {
   clock?: Clock;
   tavus?: {
     capSeconds?: number;
-    video?: boolean;
+    video?: boolean | Promise<boolean>;
     daily?: DailyFactory;
     audioSource?: MediaStreamTrack | boolean | Promise<MediaStreamTrack | boolean>;
     gateway?: TavusGateway;
@@ -373,7 +373,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const tavus = options.tavus ?? {};
     if (tavus.micFirst) say(MIC_FIRST_TEXT);
     const video = tavus.micFirst ? false : (tavus.video ?? true);
-    mic = typeof tavus.audioSource === "object" ? "ok" : await probeMic(video);
+    mic = typeof tavus.audioSource === "object" ? "ok" : await probeMic(video === true);
     mark("mic", mic);
     if (mic !== "ok") {
       banner.textContent = NO_MIC_TEXT;
@@ -480,7 +480,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
 
   const routeA = async (
     browser: BrowserSpeaker,
-    media: { audioSource: MediaStreamTrack | boolean | Promise<MediaStreamTrack | boolean>; video: boolean },
+    media: {
+      audioSource: MediaStreamTrack | boolean | Promise<MediaStreamTrack | boolean>;
+      video: boolean | Promise<boolean>;
+    },
   ): Promise<void> => {
     const tavus = options.tavus ?? {};
     const tavusGateway =

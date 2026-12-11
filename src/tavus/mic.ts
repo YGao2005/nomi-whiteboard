@@ -12,15 +12,24 @@ export const micStateOf = (error: unknown): Exclude<MicState, "ok"> => {
   return name === "NotAllowedError" || name === "SecurityError" ? "blocked" : "missing";
 };
 
-export type MicResult = { state: "ok"; track: MediaStreamTrack } | { state: Exclude<MicState, "ok"> };
+export type MicResult =
+  { state: "ok"; track: MediaStreamTrack; camera: boolean } | { state: Exclude<MicState, "ok"> };
+
+const audioOf = (stream: MediaStream): MediaStreamTrack | undefined => {
+  for (const track of stream.getVideoTracks()) track.stop();
+  return stream.getAudioTracks()[0];
+};
 
 export const askMic = async (
   devices: Devices = (navigator as { mediaDevices?: MediaDevices }).mediaDevices,
 ): Promise<MicResult> => {
   if (devices === undefined) return { state: "missing" };
+  const both = await devices.getUserMedia({ audio: true, video: true }).catch(() => null);
+  const withCamera = both ? audioOf(both) : undefined;
+  if (withCamera) return { state: "ok", track: withCamera, camera: true };
   try {
-    const track = (await devices.getUserMedia({ audio: true })).getAudioTracks()[0];
-    return track ? { state: "ok", track } : { state: "missing" };
+    const track = audioOf(await devices.getUserMedia({ audio: true }));
+    return track ? { state: "ok", track, camera: false } : { state: "missing" };
   } catch (error) {
     return { state: micStateOf(error) };
   }

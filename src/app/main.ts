@@ -7,7 +7,7 @@ import { GATEWAY_URL } from "../keys/providers";
 import { CODE_KEY, recall, remember, type Chosen } from "../start/handoff";
 import "../start/start.css";
 import "../start/mic.css";
-import { takeMic } from "../start/mic-card";
+import { takeMic, type Media } from "../start/mic-card";
 import { mountStart } from "../start/screen";
 import { installPictureServer } from "../pictures/shelf";
 import { GatewayPictures } from "../pictures/source";
@@ -61,7 +61,7 @@ const launch = async (
   choice: Chosen | null,
   inviteCode: string,
   startNow: boolean,
-  mic?: Promise<MediaStreamTrack>,
+  media?: Promise<Media>,
 ): Promise<void> => {
   let noteMark: (name: string, detail?: string) => void = () => undefined;
   const fakeMic =
@@ -95,8 +95,12 @@ const launch = async (
         ? { feed: () => (window as unknown as { __talkerFeed: TalkerFeed }).__talkerFeed }
         : {}),
       ...(own ? { gateway: new DirectTavus(own.tavus) } : {}),
-      video: params.get("video") === "1",
-      ...(fakeMic ? { audioSource: fakeMic.track } : mic ? { audioSource: mic } : {}),
+      video: media && !fakeMic ? media.then((picked) => picked.camera) : params.get("video") !== "0",
+      ...(fakeMic
+        ? { audioSource: fakeMic.track }
+        : media
+          ? { audioSource: media.then((picked) => picked.track) }
+          : {}),
       ...((window as { __tavusDaily?: DailyFactory }).__tavusDaily
         ? { daily: (window as unknown as { __tavusDaily: DailyFactory }).__tavusDaily }
         : {}),
@@ -117,14 +121,14 @@ if (direct) {
     code: hashCode ?? undefined,
     probes: { gateway },
     onReady: (choice) => {
-      const mic =
+      const media =
         voiceOf(params.get("voice")) === "tavus" && params.get("fakemic") !== "1"
           ? takeMic({ host: document.body })
           : undefined;
       remember(choice);
       document.body.classList.remove("start-page");
       root.replaceChildren();
-      void launch(choice, choice.mode === "invite" ? choice.code : "", true, mic);
+      void launch(choice, choice.mode === "invite" ? choice.code : "", true, media);
     },
   });
 }

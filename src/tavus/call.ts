@@ -8,7 +8,7 @@ export interface CallOptions {
   gateway: TavusGateway;
   daily: DailyFactory;
   audioSource?: MediaStreamTrack | boolean | Promise<MediaStreamTrack | boolean>;
-  video?: boolean;
+  video?: boolean | Promise<boolean>;
   capSeconds?: number;
   onEnd?: (reason: EndReason) => void;
   onTrack?: (kind: "video" | "audio", track: MediaStreamTrack) => void;
@@ -70,6 +70,8 @@ export class TavusCall {
     try {
       const source = this.options.audioSource ?? true;
       const audioSource = source instanceof Promise ? await source : source;
+      const camera = this.options.video ?? true;
+      const video = camera instanceof Promise ? await camera : camera;
       if (this.over()) return;
       const started = await this.options.gateway.start();
       this.conversationId = started.conversationId;
@@ -88,7 +90,7 @@ export class TavusCall {
       }
       const port = await this.options.daily({
         audioSource,
-        video: this.options.video ?? true,
+        video,
       });
       this.port = port;
       port.onMessage((data) => {

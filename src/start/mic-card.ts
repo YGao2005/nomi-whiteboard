@@ -56,15 +56,15 @@ const sheetFor = (face: Face, retry: () => void): HTMLElement => {
       "section",
       {
         class: "start-sheet mic-sheet",
-        attrs: { role: "dialog", "aria-label": "Microphone", "data-mic": face },
+        attrs: { role: "dialog", "aria-label": "Camera and microphone", "data-mic": face },
       },
       el("div", { class: "mic-glyph mic-glyph-ask" }, arrowUpLeft()),
       el("h2", { class: "start-h2", text: "Click Allow at the top of the window" }),
       el("p", {
         class: "start-text",
-        text: "Nomi talks with you out loud, so it needs your microphone. Turn your sound on.",
+        text: "Nomi uses your microphone to talk with you, and your camera so it can see what you draw and how it's going. Turn your sound on.",
       }),
-      small(icon("look", { size: "s" }), "Your camera stays off. Words also show on screen."),
+      small(icon("look", { size: "s" }), "No camera? That's fine. Nomi works with the microphone alone."),
       small(icon("info", { size: "s" }), PRIVACY),
     );
   if (face === "blocked")
@@ -72,7 +72,7 @@ const sheetFor = (face: Face, retry: () => void): HTMLElement => {
       "section",
       {
         class: "start-sheet mic-sheet",
-        attrs: { role: "dialog", "aria-label": "Microphone", "data-mic": face },
+        attrs: { role: "dialog", "aria-label": "Camera and microphone", "data-mic": face },
       },
       el("div", { class: "mic-glyph mic-glyph-warn" }, icon("microphoneOff", { size: "l" })),
       el("h2", { class: "start-h2", text: "Nomi can't hear you yet" }),
@@ -96,7 +96,15 @@ const sheetFor = (face: Face, retry: () => void): HTMLElement => {
           "li",
           {},
           el("i", { text: "2" }),
-          el("span", {}, "Turn on ", el("b", { text: "Microphone" }), "."),
+          el(
+            "span",
+            {},
+            "Turn on ",
+            el("b", { text: "Microphone" }),
+            " and ",
+            el("b", { text: "Camera" }),
+            ".",
+          ),
         ),
         el("li", {}, el("i", { text: "3" }), el("span", { text: "Click Try again." })),
       ),
@@ -106,7 +114,7 @@ const sheetFor = (face: Face, retry: () => void): HTMLElement => {
     "section",
     {
       class: "start-sheet mic-sheet",
-      attrs: { role: "dialog", "aria-label": "Microphone", "data-mic": face },
+      attrs: { role: "dialog", "aria-label": "Camera and microphone", "data-mic": face },
     },
     el("div", { class: "mic-glyph mic-glyph-warn" }, icon("microphoneOff", { size: "l" })),
     el("h2", { class: "start-h2", text: "No microphone found" }),
@@ -125,7 +133,12 @@ export interface MicOptions {
   onState?: (state: string) => void;
 }
 
-export const takeMic = (options: MicOptions): Promise<MediaStreamTrack> => {
+export interface Media {
+  track: MediaStreamTrack;
+  camera: boolean;
+}
+
+export const takeMic = (options: MicOptions): Promise<Media> => {
   const ask = options.ask ?? (() => askMic());
   const first = ask();
   const layer = el(
@@ -145,8 +158,8 @@ export const takeMic = (options: MicOptions): Promise<MediaStreamTrack> => {
     if (!layer.isConnected) options.host.append(layer);
     sheet.querySelector<HTMLButtonElement>("button")?.focus();
   };
-  let resolve: (track: MediaStreamTrack) => void = () => undefined;
-  const result = new Promise<MediaStreamTrack>((ok) => {
+  let resolve: (media: Media) => void = () => undefined;
+  const result = new Promise<Media>((ok) => {
     resolve = ok;
   });
   const settle = async (pending: Promise<MicResult>) => {
@@ -156,7 +169,7 @@ export const takeMic = (options: MicOptions): Promise<MediaStreamTrack> => {
       done = true;
       layer.remove();
       options.onState?.("ok");
-      resolve(found.track);
+      resolve({ track: found.track, camera: found.camera });
       return;
     }
     show(found.state);
