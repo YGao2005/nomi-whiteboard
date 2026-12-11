@@ -1,7 +1,7 @@
 import type { Camera, Viewport } from "../canvas/viewport";
 import { BOARD_SIZE, SLOT_W } from "../canvas/slots";
 import type { BoardHost, Played } from "../host/board-host";
-import type { Arranged, Report, Slide, Stroke } from "../host/messages";
+import type { Arranged, Report, ReportThing, Slide, Stroke } from "../host/messages";
 import { toFrame } from "../lesson/controller/circle";
 import type { Cue, LessonBoard, SlideStage } from "../lesson/controller/ports";
 import type { Area, Move } from "../lesson/types";
@@ -622,6 +622,37 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.lastStep = step;
     this.reveal();
     return report;
+  }
+
+  get shownThings(): readonly ReportThing[] {
+    const slot = this.shown === null ? undefined : this.slots.get(this.shown);
+    return slot?.report?.things ?? [];
+  }
+
+  async picture(): Promise<Blob | null> {
+    await this.keepPicture();
+    const kept = [...this.slots.values()]
+      .sort((a, b) => a.index - b.index)
+      .flatMap((slot) => (slot.picture ? [{ slot, picture: slot.picture }] : []));
+    if (kept.length === 0) return null;
+    const pad = 48;
+    const canvas = document.createElement("canvas");
+    canvas.width = pad * 2 + kept.length * BOARD_SIZE.w + (kept.length - 1) * (SLOT_W - BOARD_SIZE.w);
+    canvas.height = pad * 2 + LABEL_H + BOARD_SIZE.h;
+    const g = canvas.getContext("2d");
+    if (!g) return null;
+    g.fillStyle = "#ffffff";
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.font = "500 24px Inter, sans-serif";
+    for (const [k, { slot, picture }] of kept.entries()) {
+      const x = pad + k * SLOT_W;
+      g.fillStyle = "#65645e";
+      g.fillText(slot.label.textContent, x, pad + 28);
+      g.drawImage(picture, x, pad + LABEL_H, BOARD_SIZE.w, BOARD_SIZE.h);
+    }
+    return new Promise((resolve) => {
+      canvas.toBlob(resolve, "image/png");
+    });
   }
 
   zoomBy(move: ZoomMove): void {
