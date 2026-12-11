@@ -222,13 +222,49 @@ test.describe("notices: interrupt policy", () => {
     expect(r.log).toEqual([]);
   });
 
-  test("an answer, speech or a pen stroke restarts the 6 s", () => {
+  test("speaking does not restart the 6 s: hesitation cues over 7 s of speech with no answer call stuck once", () => {
     const r = lane({ question: () => "Why?" });
-    r.advance(10_000);
-    r.emit({ kind: "user_speaking", on: false });
-    r.advance(5_000);
-    r.cue("nomi_voice_cue", '{"cue":"hesitation"}');
+    r.speak(true);
+    r.advance(2_000);
+    r.speak(false);
+    r.emit({ kind: "user_speaking", on: true });
+    for (let i = 0; i < 14; i++) {
+      r.advance(500);
+      r.cue("nomi_voice_cue", '{"cue":"hesitation"}');
+    }
+    expect(r.log).toEqual(["stuck"]);
+  });
+
+  test("a real answer at 3 s means no stuck", () => {
+    const r = lane({ question: () => "Why?" });
+    r.speak(true);
+    r.speak(false);
+    r.emit({ kind: "user_speaking", on: true });
+    r.advance(3_000);
+    r.emit({ kind: "utterance", role: "user", text: "The big gear turns slower.", inference: null });
+    for (let i = 0; i < 10; i++) {
+      r.advance(500);
+      r.cue("nomi_voice_cue", '{"cue":"hesitation"}');
+    }
     expect(r.log).toEqual([]);
+  });
+
+  test("fillers and an I think alone do not count as an answer", () => {
+    const r = lane({ question: () => "Why?" });
+    r.speak(true);
+    r.speak(false);
+    r.advance(3_000);
+    for (const text of ["Um...", "uh, hmm", "I think", "Hmm, I think..."])
+      r.emit({ kind: "utterance", role: "user", text, inference: null });
+    r.advance(3_500);
+    r.cue("nomi_voice_cue", '{"cue":"hesitation"}');
+    expect(r.log).toEqual(["stuck"]);
+  });
+
+  test("an utterance from the face and a pen stroke: only the stroke restarts the 6 s", () => {
+    const r = lane({ question: () => "Why?" });
+    r.advance(5_000);
+    r.emit({ kind: "utterance", role: "pal", text: "Think about the teeth.", inference: null });
     r.advance(1_500);
     r.lane.penStroke();
     r.advance(5_500);

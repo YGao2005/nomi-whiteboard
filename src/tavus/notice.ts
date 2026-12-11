@@ -41,6 +41,15 @@ const TEXT_MOST = 140;
 const RAISED_HAND = /\bhand\b.*\b(raise|up)|\braises?\b.*\bhand/i;
 const HESITATION = /hesitat|trail|pause|unsure|uncertain/i;
 
+const FILLERS = /\b(?:u+m+|u+h+|h+m+|e+r+m*|a+h+|i think)\b/g;
+
+const answered = (text: string): boolean =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(FILLERS, " ")
+    .trim() !== "";
+
 const parsed = (args: string): unknown => {
   let value: unknown = args;
   for (let depth = 0; depth < 2 && typeof value === "string"; depth++) {
@@ -122,8 +131,8 @@ export class NoticeLane {
       if (!event.on) this.lastActivity = this.now();
       return;
     }
-    if (event.kind === "user_speaking" || (event.kind === "utterance" && event.role === "user")) {
-      this.lastActivity = this.now();
+    if (event.kind === "utterance" && event.role === "user") {
+      if (answered(event.text)) this.lastActivity = this.now();
       return;
     }
     if (event.kind !== "perception") return;
