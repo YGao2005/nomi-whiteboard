@@ -289,7 +289,8 @@ export class SketchLayer {
   }
 
   private text(shape: Shape): HTMLElement | null {
-    if (shape.text === "" || shape.kind === "thing" || this.editing?.id === shape.id || isLine(shape)) return null;
+    if (shape.text === "" || shape.kind === "thing" || this.editing?.id === shape.id || isLine(shape))
+      return null;
     const node = document.createElement("div");
     node.className = shape.kind === "text" ? "nomi-sketch-text" : "nomi-sketch-label";
     node.dataset["id"] = shape.id;
