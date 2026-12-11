@@ -138,9 +138,6 @@ test("route B: a raised hand becomes a turn for the tutor", async ({ page }) => 
       });
     });
   await raise();
-  await page.waitForTimeout(500);
-  expect(chats.length).toBe(before);
-  await raise();
   await expect(page.locator(".nomi-notices-chip")).toContainText("You raised your hand");
   await expect.poll(() => chats.length).toBeGreaterThan(before);
   const last = JSON.parse(chats.at(-1) ?? "{}") as { messages: { role: string; content: string }[] };

@@ -41,11 +41,9 @@ const KEPT = 5;
 const SHOWN = 3;
 const TEXT_MOST = 140;
 const HAND_RAISED =
-  /\brais(?:e|es|ed|ing)\b[^.]{0,40}\b(?:hands?|arms?)\b|\b(?:hands?|arms?)\b[^.]{0,20}\b(?:rais(?:e|es|ed|ing)|in the air)\b|\bhands?\s+up\b/i;
+  /\brais(?:e|es|ed|ing)\s+(?:(?:both|their|his|her|a|an|one|the|two|right|left|single|of)\s+)*(?:hands?|arms?)\b|\b(?:hands?|arms?)\s+(?:(?:are|is|being|held|kept|both|all)\s+)*(?:rais(?:ed|ing)|in the air)\b|\bhands?\s+up\b/i;
 const HAND_NOT =
   /\b(?:lower\w*|drop\w*|down)\b|\bfrom\s+(?:being\s+)?(?:raised|up)\b|\b(?:to|near|on|at|against|covering|touching)\s+(?:their|his|her|the)?\s*(?:face|chin|mouth|head|cheek|forehead|nose|eyes?|ears?|temples?)\b|\bwav\w*|\bstretch\w*/i;
-const HAND_CUES = 2;
-const HAND_WITHIN_MS = 8_000;
 const HAND_COOLDOWN_MS = 30_000;
 export const RAISED_PHRASE = "You raised your hand";
 
@@ -98,7 +96,6 @@ export class NoticeLane {
   private readonly off: () => void;
   private faceSpeaking = false;
   private learnerSpeaking = false;
-  private handCues: number[] = [];
   private lastRaise = Number.NEGATIVE_INFINITY;
   private lastPen = Number.NEGATIVE_INFINITY;
   private lastActivity: number;
@@ -154,7 +151,6 @@ export class NoticeLane {
     }
     if (event.kind === "user_speaking") {
       this.learnerSpeaking = event.on;
-      if (event.on) this.handCues = [];
       return;
     }
     if (event.kind === "utterance" && event.role === "user") {
@@ -175,9 +171,6 @@ export class NoticeLane {
   private handCue(): void {
     const at = this.now();
     if (this.learnerSpeaking || at - this.lastRaise < HAND_COOLDOWN_MS) return;
-    this.handCues = [...this.handCues.filter((t) => at - t <= HAND_WITHIN_MS), at];
-    if (this.handCues.length < HAND_CUES) return;
-    this.handCues = [];
     this.lastRaise = at;
     if (this.options.raised) this.options.raised(this.faceSpeaking);
     else if (this.faceSpeaking) this.options.interrupt();

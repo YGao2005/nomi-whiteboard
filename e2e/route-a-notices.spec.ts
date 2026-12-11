@@ -123,9 +123,6 @@ test("the board switch stops the screen share and starts it again", async ({ pag
 test("a raised hand shows the fixed chip and a Just now line, never Raven's words", async ({ page }) => {
   await open(page);
   await perceive(page, "nomi_learner_cue", "learner has a hand up and looks puzzled");
-  await page.waitForTimeout(300);
-  await expect(chip(page)).toBeEmpty();
-  await perceive(page, "nomi_learner_cue", "learner has a hand up and looks puzzled");
   await expect(chip(page)).toContainText("You raised your hand");
   await expect(chip(page)).not.toContainText("puzzled");
   await page.locator(".nomi-notices-pill").click();
@@ -153,7 +150,6 @@ test("a camera notice while the face switch is off is ignored", async ({ page })
   await page.waitForTimeout(500);
   await expect(chip(page)).toBeEmpty();
   await toggle(page, "Your face");
-  await perceive(page, "nomi_learner_cue", "learner raises a hand");
   await perceive(page, "nomi_learner_cue", "learner raises a hand");
   await expect(chip(page)).toContainText("You raised your hand");
 });
