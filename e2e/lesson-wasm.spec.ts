@@ -48,7 +48,7 @@ test.describe("the lesson brain in wasm gives the effects of the Rust tests", ()
     for (const stage of ["warmup", "prime", "try_first", "teach", "practice", "check", "wrap", "done"]) {
       expect(stages).toContain(stage);
     }
-    expect(has(log, "emit_attempt")).toBe(8);
+    expect(has(log, "emit_attempt")).toBe(6);
     expect(has(log, "streak_day")).toBe(1);
     expect(has(log, "save_version")).toBe(has(log, "request"));
   });

@@ -435,19 +435,19 @@ export function camera_tune() {
 }
 
 /**
- * @param {string} session
- * @param {string} stage
+ * @param {string} circle
+ * @param {string | null} [report]
  * @returns {string}
  */
-export function default_mode(session, stage) {
+export function circle(circle, report) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const ptr0 = passStringToWasm0(session, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(circle, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(stage, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len1 = WASM_VECTOR_LEN;
-        const ret = wasm.default_mode(ptr0, len0, ptr1, len1);
+        var ptr1 = isLikeNone(report) ? 0 : passStringToWasm0(report, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        var len1 = WASM_VECTOR_LEN;
+        const ret = wasm.circle(ptr0, len0, ptr1, len1);
         var ptr3 = ret[0];
         var len3 = ret[1];
         if (ret[3]) {
@@ -463,19 +463,19 @@ export function default_mode(session, stage) {
 }
 
 /**
- * @param {string} circle
- * @param {string} report
+ * @param {string} session
+ * @param {string} stage
  * @returns {string}
  */
-export function hit(circle, report) {
+export function default_mode(session, stage) {
     let deferred4_0;
     let deferred4_1;
     try {
-        const ptr0 = passStringToWasm0(circle, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(session, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(report, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr1 = passStringToWasm0(stage, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len1 = WASM_VECTOR_LEN;
-        const ret = wasm.hit(ptr0, len0, ptr1, len1);
+        const ret = wasm.default_mode(ptr0, len0, ptr1, len1);
         var ptr3 = ret[0];
         var len3 = ret[1];
         if (ret[3]) {

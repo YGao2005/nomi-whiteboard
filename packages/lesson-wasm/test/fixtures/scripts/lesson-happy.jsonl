@@ -1,5 +1,5 @@
 {"setup": {"fixtures": "../decks/caching", "learner": {"background": ["caching"], "due": ["card-ttl"]}}}
-{"at": 0, "event": {"type": "start", "kind": "lesson", "concept": "caching", "conceptual": true}}
+{"at": 0, "event": {"type": "start", "kind": "lesson", "concept": "caching", "conceptual": true, "plan": {"stages": [{"stage": "warmup", "minutes": 5}, {"stage": "prime", "minutes": 5}, {"stage": "try_first", "minutes": 5}, {"stage": "teach", "minutes": 5}, {"stage": "practice", "minutes": 5}, {"stage": "check", "minutes": 5}, {"stage": "wrap", "minutes": 5}]}}}
 {"at": 1000, "event": {"type": "next"}}
 {"at": 5000, "event": {"type": "submit", "answer": "It expires the entry", "grade": "right"}}
 {"at": 9000, "event": {"type": "submit", "answer": "In front of the database", "grade": "partly"}}
