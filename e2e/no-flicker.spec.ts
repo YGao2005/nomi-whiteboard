@@ -96,3 +96,97 @@ test("a turn that loads the slide already on the board again never hides the boa
   );
   expect(seen).toEqual({ hidden: 0, shown: "visible" });
 });
+
+interface Window3d {
+  __app: { canvas: { scenes: () => { x: number; y: number; w: number; h: number }[] } };
+  __hidden: number;
+  __next: () => void;
+  __idle: () => Promise<void>;
+}
+
+test("turning a 3D scene, and a turn that loads its slide again during or after the drag, never hide the board", async ({
+  page,
+}) => {
+  const learner = new Learner(page);
+  await learner.start("lesson.html?replay=caching-draw&voice=none&topic=caching");
+  await learner.waitQuestion();
+  await page.evaluate(async () => {
+    const path = "/src/lesson/controller/slides.ts";
+    const { LessonSlides, playOf } = (await import(path)) as typeof import("../src/lesson/controller/slides");
+    type Canvas = import("../src/app/lesson-canvas").LessonCanvas;
+    const win = window as unknown as Window3d & { __app: { canvas: Canvas } };
+    const canvas = win.__app.canvas;
+    const frame = (canvas as unknown as { frame: HTMLElement }).frame;
+    const deck = (await (await fetch("/fixtures/lesson-replay.json")).json()) as {
+      slides: { slide: { parts: string[]; seed: number } }[];
+    };
+    const slide = deck.slides[2]?.slide;
+    if (!slide) throw new Error("no 3D slide");
+    const slides = new LessonSlides(canvas, {
+      reduceMotion: () => false,
+      speed: () => 1,
+      onFault: (note) => {
+        throw new Error(note);
+      },
+      onReport: () => undefined,
+      onPenEnded: () => undefined,
+      onPlaced: () => undefined,
+    });
+    const play = (step: number, count: number) => {
+      const op = playOf(
+        JSON.stringify({
+          op: "play",
+          slide: "turn-3d",
+          step,
+          new: step === 0,
+          title: "Turn",
+          load: { v: 1, parts: slide.parts.slice(0, count), packs: [], seed: slide.seed },
+        }),
+      );
+      if (!op) throw new Error("no op");
+      slides.play(op);
+    };
+    win.__idle = async () => {
+      for (let at = 0; at < 400 && slides.penOpen; at++)
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    };
+    play(0, 2);
+    await win.__idle();
+    win.__hidden = 0;
+    new MutationObserver(() => {
+      if (frame.style.visibility === "hidden") win.__hidden++;
+    }).observe(frame, { attributes: true, attributeFilter: ["style"] });
+    win.__next = () => {
+      play(2, 3);
+    };
+  });
+  const drag = async () => {
+    const at = await page.evaluate(() => {
+      const win = window as unknown as Window3d;
+      const scene = win.__app.canvas.scenes()[0];
+      const viewport = document.querySelector<HTMLElement>(".viewport");
+      if (!scene || !viewport) throw new Error("no scene");
+      const rect = viewport.getBoundingClientRect();
+      const zoom = Number(viewport.dataset["zoom"]);
+      return {
+        x: rect.left + Number(viewport.dataset["x"]) + (scene.x + scene.w / 2) * zoom,
+        y: rect.top + Number(viewport.dataset["y"]) + (scene.y + scene.h / 2) * zoom,
+      };
+    });
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 120, at.y + 20, { steps: 8 });
+    await page.mouse.move(at.x - 60, at.y - 30, { steps: 8 });
+    await page.mouse.up();
+  };
+  await drag();
+  await page.evaluate(() => {
+    (window as unknown as Window3d).__next();
+  });
+  await drag();
+  await page.evaluate(() => (window as unknown as Window3d).__idle());
+  await drag();
+  expect(await page.evaluate(() => (window as unknown as Window3d).__hidden)).toBe(0);
+  await expect(page.getByRole("button", { name: "Back to Nomi" })).toBeHidden();
+});
