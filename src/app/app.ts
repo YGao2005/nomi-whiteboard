@@ -574,6 +574,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       note: mark,
     });
+    void prerun.warm();
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 8000);
       const off = live.subscribe((event) => {

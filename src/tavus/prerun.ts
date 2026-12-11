@@ -22,7 +22,7 @@ export class PreRun {
   constructor(private readonly shown: () => Slide | null) {}
 
   async ready(blocks: string[]): Promise<Ready[]> {
-    await this.start();
+    await this.warm();
     const base = this.shown();
     const slide: Slide =
       base && !/\bslide\(/.test(blocks[0] ?? "")
@@ -43,7 +43,7 @@ export class PreRun {
     this.host.element.remove();
   }
 
-  private start(): Promise<void> {
+  warm(): Promise<void> {
     if (!this.started) {
       Object.assign(this.host.element.style, {
         position: "fixed",
