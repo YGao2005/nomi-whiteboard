@@ -88,7 +88,7 @@ const launch = async (
     tavus: {
       capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : routeA ? "120" : "140")),
       ...(routeA ? { route: "a" as const } : {}),
-      ...(routeA && params.get("talk") === "v2" ? { talk: "v2" as const } : {}),
+      ...(!routeA && params.get("talk") === "v2" ? { talk: "v2" as const } : {}),
       ...(params.get("micfirst") === "1" ? { micFirst: true } : {}),
       ...(params.has("hidden") ? { hiddenMs: Number(params.get("hidden")) * 1000 } : {}),
       ...(params.has("idle") ? { idleMs: Number(params.get("idle")) * 1000 } : {}),
