@@ -110,7 +110,18 @@ Board.tags = (() => {
   const centre = (a) => [a.x + a.w / 2, a.y + a.h / 2];
 
   const DIRS = { E: [1, 0], N: [0, -1], S: [0, 1], W: [-1, 0], NE: [1, -1], SE: [1, 1], NW: [-1, -1], SW: [-1, 1] };
-  const ORDER = ["E", "N", "S", "W", "NE", "SE", "NW", "SW"];
+  const ORDER = ["N", "S", "E", "W", "NE", "SE", "NW", "SW"];
+  const LINE_ASPECT = 3, RANK_CENTRED = [0.3, 0.7], RANK_BESIDE = [3.5, 3.9], RANK_CORNER = 5, RANK_INSIDE_CORNER = 4.5, CENTRE_PER = 8;
+  const thinUp = (at) => at.h > LINE_ASPECT * at.w && at.w < 40;
+  const rankOf = (d, at) => {
+    if (d === "in") return INSIDE_COST;
+    if (INSIDE[d]) return RANK_INSIDE_CORNER;
+    const across = thinUp(at) ? ["E", "W"] : ["N", "S"], along = thinUp(at) ? ["N", "S"] : ["E", "W"];
+    if (across.includes(d)) return RANK_CENTRED[across.indexOf(d)];
+    if (along.includes(d)) return RANK_BESIDE[along.indexOf(d)];
+    return RANK_CORNER + ORDER.indexOf(d) * 0.1;
+  };
+  const CORNERS = ["NE", "SE", "NW", "SW"];
   const INSIDE = { in: [0, 0], inNW: [-1, -1], inNE: [1, -1], inSW: [-1, 1], inSE: [1, 1] };
   const followBox = (cand, at, bw, bh) => {
     if (INSIDE[cand.dir]) {
@@ -250,7 +261,7 @@ Board.tags = (() => {
           if (sib.some((o) => overlap(o, { x: box.x - 4, y: box.y - 2, w: box.w + 8, h: box.h + 4 }))) c += TEXT_OVER;
           sib.push(box); mine.set(k, sib); sum += c; n++;
         }
-        const total = (sum / Math.max(1, n)) * 30 + (INSIDE[cand.dir] ? INSIDE_COST : ORDER.indexOf(cand.dir) * 0.4) + (cand.gap > 8 ? 1.5 : 0);
+        const total = (sum / Math.max(1, n)) * 30 + rankOf(cand.dir, entry(sized[0][0].id, sized[0][0].a).at) + (cand.gap > 8 ? 1.5 : 0);
         if (!best || total < best.cost) best = { ...cand, cost: total };
       }
       return { dir: best.dir, gap: best.gap };
@@ -262,7 +273,7 @@ Board.tags = (() => {
       const lastFirst = [b, ...ks.slice(0, -1)];
       let snug = false;
       const cost = (k, box, at, cand) => costAt(sp.id, k, box, at, cand, snug ? (k === b ? 2 : 1) : 0);
-      const pref = (d) => e0.side === d ? -1 : (INSIDE[d] ? INSIDE_COST + (d !== "in") * 0.3 : ORDER.indexOf(d) * 0.4);
+      const pref = (d) => e0.side === d && !CORNERS.includes(d) ? -1 : rankOf(d, a0);
       let best = null;
       const tryCand = (cand, base) => {
         if (best && base >= best.cost) return;
@@ -293,7 +304,7 @@ Board.tags = (() => {
         for (let y = y0; y <= y1; y += dy) for (let x = x0; x <= x1; x += dx) {
           const box = { x, y, w: bw, h: bh }, L = boxDist(box, mid);
           if (L < 28 || L > PARK_MOST || ks.some((k) => { const t = entry(sp.id, k).at; return (t.w || t.h) && overlap(box, t); })) continue;
-          const base = 6 + L / PARK_PER + (snug ? Math.abs(x + bw / 2 - mid.x) / 100 : 0);
+          const base = 6 + L / PARK_PER + (thinUp(a0) ? Math.abs(y + bh / 2 - mid.y) : Math.abs(x + bw / 2 - mid.x)) / CENTRE_PER;
           if (snug || L <= farOf(e0)) tryCand({ park: box, bare: true }, base);
           tryCand({ park: box }, base + (snug ? 0.5 : 0));
         }
