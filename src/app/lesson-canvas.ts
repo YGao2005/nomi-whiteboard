@@ -1,4 +1,4 @@
-import type { Camera, Viewport } from "../canvas/viewport";
+import type { Camera, Room, Viewport } from "../canvas/viewport";
 import { BOARD_SIZE, SLOT_W } from "../canvas/slots";
 import type { BoardHost, Played } from "../host/board-host";
 import type { Arranged, Report, Slide, Stroke } from "../host/messages";
@@ -12,6 +12,7 @@ import { SketchLayer } from "../sketch/layer";
 export const LABEL_H = 56;
 const CUE_MARGIN = 12;
 const FIT_SHARE = 5 / 6;
+const SETTLED_PX = 8;
 const GRID = 20;
 const GRID_SMALLEST = 12;
 
@@ -28,12 +29,7 @@ interface Slot {
   report: Report | null;
 }
 
-export interface Insets {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
+const OPEN_ROOM: Room = { top: -Infinity, bottom: Infinity, avoid: [] };
 
 export type ZoomMove = "out" | "in" | "actual" | "fit" | "selection";
 
@@ -43,12 +39,12 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   onDrift: ((pan: number, zoomRatio: number) => void) | null = null;
   onCue: (() => void) | null = null;
   onZoom: ((zoom: number) => void) | null = null;
-  insets: () => Insets = () => ({ top: 0, right: 0, bottom: 0, left: 0 });
-  fittedWith: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  room: () => Room = () => OPEN_ROOM;
   private readonly slots = new Map<string, Slot>();
   private readonly frame: HTMLIFrameElement;
   private shown: string | null = null;
   private mounted = false;
+  private fittedWith: Room = OPEN_ROOM;
   private rings = new Set<HTMLElement>();
   private cue: { button: HTMLButtonElement; target: Area } | null = null;
   private pulse: ReturnType<typeof setTimeout> | undefined;
@@ -147,14 +143,8 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   view(): Area {
     const { x, y, zoom } = this.viewport.view;
-    const rect = this.viewport.element.getBoundingClientRect();
-    const { top, right, bottom, left } = this.insets();
-    return {
-      x: (left - x) / zoom,
-      y: (top - y) / zoom,
-      w: Math.max(rect.width - left - right, 1) / zoom,
-      h: Math.max(rect.height - top - bottom, 1) / zoom,
-    };
+    const clear = this.clear(this.room());
+    return { x: (clear.x - x) / zoom, y: (clear.y - y) / zoom, w: clear.w / zoom, h: clear.h / zoom };
   }
 
   zoom(): number {
@@ -266,9 +256,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     if (!this.cue) return;
     const { button, target } = this.cue;
     const { x, y, zoom } = this.viewport.view;
-    const rect = this.viewport.element.getBoundingClientRect();
-    const { top, right, bottom, left } = this.insets();
-    const clear = { x: left, y: top, w: rect.width - left - right, h: rect.height - top - bottom };
+    const clear = this.clear(this.room());
     const centre = { x: clear.x + clear.w / 2, y: clear.y + clear.h / 2 };
     const dx = x + (target.x + target.w / 2) * zoom - centre.x;
     const dy = y + (target.y + target.h / 2) * zoom - centre.y;
@@ -675,17 +663,48 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.viewport.flyTo(this.camera(box));
   }
 
-  private camera(box: Area): Camera {
+  roomMoved(): boolean {
+    const now = this.room();
+    const used = this.fittedWith;
+    const near = (a: number, b: number) => Math.abs(a - b) < SETTLED_PX;
+    return !(
+      near(now.top, used.top) &&
+      now.avoid.length === used.avoid.length &&
+      now.avoid.every((area, i) => {
+        const was = used.avoid[i];
+        return (
+          was !== undefined &&
+          near(area.x, was.x) &&
+          near(area.y, was.y) &&
+          near(area.w, was.w) &&
+          near(area.h, was.h)
+        );
+      })
+    );
+  }
+
+  private clear(room: Room): Area {
     const rect = this.viewport.element.getBoundingClientRect();
-    const { top, right, bottom, left } = this.insets();
-    this.fittedWith = { top, right, bottom, left };
-    const width = Math.max(rect.width - left - right, 1);
-    const height = Math.max(rect.height - top - bottom, 1);
-    const zoom = Math.min((width * FIT_SHARE) / box.w, (height * FIT_SHARE) / box.h, 1);
+    const top = Math.min(Math.max(room.top - rect.top, 0), rect.height - 1);
+    const bottom = Math.max(Math.min(room.bottom - rect.top, rect.height), top + 1);
+    return { x: 0, y: top, w: Math.max(rect.width, 1), h: bottom - top };
+  }
+
+  private camera(box: Area): Camera {
+    const room = this.room();
+    this.fittedWith = room;
+    const clear = this.clear(room);
+    const rect = this.viewport.element.getBoundingClientRect();
+    const centre = { x: clear.x + clear.w / 2, y: clear.y + clear.h / 2 };
+    const avoid = room.avoid.map((area) => ({ ...area, x: area.x - rect.left, y: area.y - rect.top }));
+    const zoom = avoid.reduce(
+      (most, area) => clearOf(area, centre, box, most),
+      Math.min((clear.w * FIT_SHARE) / box.w, (clear.h * FIT_SHARE) / box.h, 1),
+    );
     return {
       zoom,
-      x: left + (width - box.w * zoom) / 2 - box.x * zoom,
-      y: top + (height - box.h * zoom) / 2 - box.y * zoom,
+      x: centre.x - (box.x + box.w / 2) * zoom,
+      y: centre.y - (box.y + box.h / 2) * zoom,
     };
   }
 
@@ -727,4 +746,22 @@ const union = (a: Area, b: Area): Area => {
   const x = Math.min(a.x, b.x);
   const y = Math.min(a.y, b.y);
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
+
+const clearOf = (area: Area, centre: { x: number; y: number }, box: Area, zoom: number): number => {
+  const halfW = (box.w * zoom) / 2;
+  const halfH = (box.h * zoom) / 2;
+  const apart =
+    centre.x + halfW <= area.x ||
+    centre.x - halfW >= area.x + area.w ||
+    centre.y + halfH <= area.y ||
+    centre.y - halfH >= area.y + area.h;
+  if (apart) return zoom;
+  const fits = [
+    (2 * (area.x - centre.x)) / box.w,
+    (2 * (centre.x - area.x - area.w)) / box.w,
+    (2 * (area.y - centre.y)) / box.h,
+    (2 * (centre.y - area.y - area.h)) / box.h,
+  ].filter((fit) => fit > 0);
+  return fits.length === 0 ? zoom : Math.min(zoom, Math.max(...fits));
 };

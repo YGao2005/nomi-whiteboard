@@ -1,7 +1,7 @@
 .nomi-notices {
   position: absolute;
   top: calc(var(--nomi-space-s) + 176px + var(--nomi-space-xs));
-  right: calc(var(--nomi-space-s) + var(--nomi-covered, 0px));
+  right: var(--nomi-space-s);
   z-index: 6;
   display: flex;
   flex-direction: column;

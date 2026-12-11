@@ -1,3 +1,4 @@
+import type { Room } from "../../canvas/viewport";
 import { el } from "../dom";
 import { installTooltips } from "../tooltip";
 import { icon } from "../icons";
@@ -52,7 +53,7 @@ export interface Shell {
   setDock: (state: Partial<DockState>) => void;
   setChrome: (state: Partial<ChromeState>) => void;
   setTitle: (text: string) => void;
-  dockRoom: () => number;
+  boardRoom: () => Room;
   toolbar: Toolbar | null;
   properties: Properties | null;
   slots: {
@@ -151,13 +152,15 @@ export const createShell = ({
       right,
     ),
   );
+  const menuSlot = menu ? el("div", { class: "nomi-shell-menu" }, menu.element) : null;
+  const toolbarSlot = toolbar ? el("div", { class: "nomi-shell-toolbar" }, toolbar.element) : null;
   const controls = el(
     "div",
     { class: "nomi-shell-controls" },
     top,
     titlebar ? null : topRight,
-    menu ? el("div", { class: "nomi-shell-menu" }, menu.element) : null,
-    toolbar ? el("div", { class: "nomi-shell-toolbar" }, toolbar.element) : null,
+    menuSlot,
+    toolbarSlot,
     lessonBar,
     faceSlot,
     properties ? el("div", { class: "nomi-shell-properties" }, properties.element) : null,
@@ -285,7 +288,25 @@ export const createShell = ({
     setTitle: (text) => {
       title.textContent = text;
     },
-    dockRoom: () => (dock.element.hidden ? 0 : dockBottom() + dock.restHeight()),
+    boardRoom: () => {
+      const frame = root.getBoundingClientRect();
+      const above = (toolbarSlot ? [menuSlot, toolbarSlot, lessonBar] : [top, topRight]).flatMap((part) =>
+        part && part.offsetHeight > 0 ? [part.getBoundingClientRect().bottom] : [],
+      );
+      const restTop = frame.bottom - dockBottom() - dock.restHeight();
+      const cardTop = dock.element.hidden
+        ? restTop
+        : Math.min(dock.element.getBoundingClientRect().top, restTop);
+      const face = faceSlot.getBoundingClientRect();
+      return {
+        top: Math.max(frame.top, ...above) + GAP,
+        bottom: cardTop - GAP,
+        avoid:
+          face.width > 0 && face.height > 0
+            ? [{ x: face.left - GAP, y: face.top - GAP, w: face.width + 2 * GAP, h: face.height + 2 * GAP }]
+            : [],
+      };
+    },
     toolbar,
     properties,
     slots: { top, topRight, lessonBar, face: faceSlot, dock: dockSlot, center, right },
