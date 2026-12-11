@@ -103,6 +103,8 @@ const isEditable = (target: EventTarget | null): boolean =>
 
 type MicLook = "rest" | "turn" | "live" | "muted" | "quiet";
 
+const MIC_WAIT_MS = 500;
+
 const micLook = (state: DockState, live: boolean): MicLook => {
   if (state.status === "none") return "quiet";
   if (state.hears && isMuted(state)) return "muted";
@@ -443,8 +445,11 @@ export const createLessonDock = ({
     return el("span", { class: "nomi-wave" }, ...bars);
   };
 
+  let micWait = 0;
   const paintMic = () => {
+    clearTimeout(micWait);
     const hearing = state.hears && level() !== null;
+    if (state.hears && !hearing) micWait = window.setTimeout(paintMic, MIC_WAIT_MS);
     const look = micLook(state, hearing);
     mic.dataset["state"] = look;
     mic.disabled = !state.hears;
@@ -572,6 +577,7 @@ export const createLessonDock = ({
       tips.see(name);
     },
     destroy: () => {
+      clearTimeout(micWait);
       window.removeEventListener("keydown", keydown);
       clearTimeout(nudgeTimer);
       stopMeter();
