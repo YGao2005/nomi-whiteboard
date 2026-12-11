@@ -594,10 +594,20 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state"] });
   insetWatch.observe(shell.element, { attributes: true, attributeFilter: ["data-covered"] });
   new ResizeObserver(refitOnInsets).observe(viewport.element);
+  let faceVoice = true;
+  const setFaceVoice = (on: boolean) => {
+    if (on === faceVoice) return;
+    faceVoice = on;
+    face.audio.muted = !on;
+    if (!on) call?.interrupt();
+    mark("face-voice", on ? "on" : "off");
+  };
+
   const syncPanel = () => {
     if (!controller) return;
     refitOnInsets();
     const ui = controller.state;
+    if (talker) setFaceVoice(ui.words === "voice");
     shell.corner.setFollowing(ui.following);
     const lines = ui.visibleTranscript.map(lineOf);
     const current = ui.caption !== null && ui.caption !== "";

@@ -527,3 +527,53 @@ test("route A walk: the talker walks the ready things, and each part's pen start
   expect(pens[0]).toBeLessThan(500);
   expect(Math.abs((pens[1] ?? 0) - (11 * 400 - 1000))).toBeLessThan(700);
 });
+
+test("voice off silences the face: it interrupts, mutes the face's audio, keeps the captions, and voice on brings it back", async ({
+  page,
+}) => {
+  await prepare(page);
+  await live(page);
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: "[lesson] Begin the lesson.", cue: true });
+  for (const seg of TURN.filter((s) => s.kind !== "brief"))
+    await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);
+  const muted = () => page.locator(".nomi-face audio").evaluate((a) => (a as HTMLAudioElement).muted);
+  expect(await muted()).toBe(false);
+  await page.getByRole("button", { name: "Lesson menu" }).click();
+  await page.getByRole("menuitem", { name: "Stop speaking" }).click();
+  await expect.poll(muted).toBe(true);
+  expect((await sent(page, "conversation.interrupt")).length).toBe(1);
+  await page.locator(".nomi-dock").getByRole("textbox").first().fill("the small one");
+  await page.keyboard.press("Enter");
+  await feed(page, { event: "turn", seq: "s2", at: 4, user: "[lesson] The person answered.", cue: true });
+  await feed(page, {
+    event: "seg",
+    seq: "s2",
+    at: 5,
+    kind: "say",
+    text: "say: Yes, the small gear spins faster.",
+  });
+  await feed(page, {
+    event: "seg",
+    seq: "s2",
+    at: 5,
+    kind: "done",
+    text: '<done grade="right" finished="false"/>',
+  });
+  await feed(page, { event: "end", seq: "s2", at: 6 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { __app: { controller: { debugState: () => Record<string, unknown> } } }
+          ).__app.controller.debugState()["transcript"],
+      ),
+    )
+    .toEqual(expect.arrayContaining(["nomi: Yes, the small gear spins faster."]));
+  expect(await muted()).toBe(true);
+  await page.getByRole("button", { name: "Lesson menu" }).click();
+  await page.getByRole("menuitem", { name: "Speak aloud" }).click();
+  await expect.poll(muted).toBe(false);
+});
