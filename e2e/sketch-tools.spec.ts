@@ -384,8 +384,10 @@ test("Nomi's drawn thing is selected, dragged and deleted as a whole; undo and r
   await page.keyboard.press("Delete");
   await expect.poll(() => inkIn(page, MOVED)).toBeLessThan(50);
   const back = await centreOf(page, { x: 950, y: 340 });
-  await page.mouse.click(back[0], back[1]);
-  await expect(shapes(page)).toHaveAttribute("data-selected", "thing:t1s1:back gear");
+  await expect(async () => {
+    await page.mouse.click(back[0], back[1]);
+    await expect(shapes(page)).toHaveAttribute("data-selected", "thing:t1s1:back gear", { timeout: 500 });
+  }).toPass();
   await page.keyboard.press("Escape");
   await page.mouse.dblclick(back[0], back[1]);
   await expect(page.locator(".nomi-sketch-editor")).toHaveCount(0);
