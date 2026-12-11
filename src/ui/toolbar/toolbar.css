@@ -1,18 +1,7 @@
-.nomi-toolbar-wrap {
-  position: relative;
-}
-
 .nomi-toolbar {
   align-items: center;
 }
 
-.nomi-toolbar-tray {
-  position: absolute;
-  top: calc(100% + var(--nomi-space-xs));
-  right: 0;
-}
-
-.nomi-toolbar-tray[hidden],
 .nomi-properties[hidden] {
   display: none;
 }
