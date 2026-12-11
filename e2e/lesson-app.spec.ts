@@ -25,7 +25,7 @@ test("the page shows a start card, then runs a replayed lesson to its first ques
   await expect(page.locator(".nomi-app-cover")).toBeHidden();
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 30_000 });
   await expect(page.locator(".nomi-dock-mic")).toBeVisible();
-  await expect(page.locator(".nomi-lesson-step")).toHaveText("Prime");
+  await expect(page.locator(".nomi-lesson-step")).toHaveText("Warm-up");
   expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);
 });
 
