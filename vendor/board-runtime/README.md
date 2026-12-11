@@ -1,7 +1,7 @@
 # Board runtime
 
 The runtime draws the parts of a canvas slide and reports what is on the board.
-The contract is in `schemas/board-canvas/`. Plan: `local/design/canvas-board`.
+The contract is in `vendor/schemas/`.
 
 ## Files
 - `index.html`, `page.js`: the page. The host calls `window.board.receive(message)`.

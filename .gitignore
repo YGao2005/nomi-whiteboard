@@ -10,3 +10,9 @@ target
 packages/lesson-wasm/nomi-core
 .target-wasm
 !.env.example
+*.local.config.ts
+*.local.ts
+*.log
+.vite
+.idea
+.vscode
