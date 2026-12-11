@@ -665,7 +665,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       controller = wired;
       binding = bindLessonUi({
         controller: wired as unknown as LessonControllerLike,
-        hears: mic === "ok" && (call !== null || ears !== undefined),
+        hears: mic === "ok" && !(options.voice === "tavus" && call === null),
         setDock: (state) => {
           shell.setDock(withoutUpgrade(state, stopped?.limit ? stopped.resetAt : undefined));
         },
