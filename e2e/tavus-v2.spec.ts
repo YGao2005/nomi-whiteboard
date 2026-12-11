@@ -10,6 +10,7 @@ import {
   TalkSse,
   termsIn,
   termsOfBlock,
+  turnsOf,
 } from "../src/tavus/lines2";
 
 const DRAW = {
@@ -98,4 +99,13 @@ test("drawer limit: 3D asks get 120 s, others 60 s", () => {
   expect(drawerLimit(DRAW)).toBe(60_000);
   expect(drawerLimit({ ...DRAW, idea: "a cube that rotates" })).toBe(120_000);
   expect(drawerLimit({ ...DRAW, terms: ["the model", "orbit"] })).toBe(120_000);
+});
+
+test("turns: Nomi lines are the tutor's turns and Person lines are the learner's, never Nomi's own words as the user", () => {
+  expect(turnsOf(["Nomi: Hi there.", "Nomi: What do you know?", "Person: not much", "Nomi: Fine."])).toEqual([
+    { role: "assistant", content: "Hi there. What do you know?" },
+    { role: "user", content: "not much" },
+    { role: "assistant", content: "Fine." },
+  ]);
+  expect(turnsOf([])).toEqual([]);
 });
