@@ -16,7 +16,7 @@ export interface NoticeCall {
 
 export interface NoticeOptions {
   interrupt: () => void;
-  raised?: () => void;
+  raised?: (speaking: boolean) => void;
   stuck: () => void;
   markSeen: (text: string) => void;
   question: () => string;
@@ -40,8 +40,16 @@ const EXPIRE_MS = 60_000;
 const KEPT = 5;
 const SHOWN = 3;
 const TEXT_MOST = 140;
-export const RAISED_HAND =
-  /\b(?:hands?|arms?)\b[^.]*\b(?:rais(?:e|es|ed|ing)|up|lifted|waving)\b|\brais(?:e|es|ed|ing)\b[^.]*\b(?:hands?|arms?)\b/i;
+const HAND_RAISED =
+  /\brais(?:e|es|ed|ing)\b[^.]{0,40}\b(?:hands?|arms?)\b|\b(?:hands?|arms?)\b[^.]{0,20}\b(?:rais(?:e|es|ed|ing)|in the air)\b|\bhands?\s+up\b/i;
+const HAND_NOT =
+  /\b(?:lower\w*|drop\w*|down)\b|\bfrom\s+(?:being\s+)?(?:raised|up)\b|\b(?:to|near|on|at|against|covering|touching)\s+(?:their|his|her|the)?\s*(?:face|chin|mouth|head|cheek|forehead|nose|eyes?|ears?|temples?)\b|\bwav\w*|\bstretch\w*/i;
+const HAND_CUES = 2;
+const HAND_WITHIN_MS = 8_000;
+const HAND_COOLDOWN_MS = 30_000;
+export const RAISED_PHRASE = "You raised your hand";
+
+export const isRaisedHand = (text: string): boolean => HAND_RAISED.test(text) && !HAND_NOT.test(text);
 const HESITATION = /hesitat|trail|pause|unsure|uncertain/i;
 
 const FILLERS = /\b(?:u+m+|u+h+|h+m+|e+r+m*|a+h+|i think)\b/g;
@@ -78,7 +86,6 @@ export const cueText = (args: string, field: string): string => {
 
 export const observed = (notice: Notice): string | null => {
   if (notice.modality === "board") return "Saw your mark on the board";
-  if (notice.modality === "camera" && RAISED_HAND.test(notice.text)) return "Saw your hand up";
   return null;
 };
 
@@ -90,6 +97,9 @@ export class NoticeLane {
   private readonly listeners = new Set<(notice: Notice) => void>();
   private readonly off: () => void;
   private faceSpeaking = false;
+  private learnerSpeaking = false;
+  private handCues: number[] = [];
+  private lastRaise = Number.NEGATIVE_INFINITY;
   private lastPen = Number.NEGATIVE_INFINITY;
   private lastActivity: number;
   private stuckFor = "";
@@ -142,6 +152,11 @@ export class NoticeLane {
       if (!event.on) this.lastActivity = this.now();
       return;
     }
+    if (event.kind === "user_speaking") {
+      this.learnerSpeaking = event.on;
+      if (event.on) this.handCues = [];
+      return;
+    }
     if (event.kind === "utterance" && event.role === "user") {
       if (answered(event.text)) this.lastActivity = this.now();
       return;
@@ -153,26 +168,33 @@ export class NoticeLane {
     if (text === "") return;
     if (tool.modality === "camera" && !(this.options.camera?.() ?? true)) return;
     if (tool.modality === "voice") this.hesitating(text);
+    if (tool.modality === "camera" && isRaisedHand(text)) this.handCue();
     this.accept(event.name, tool.modality, text);
+  }
+
+  private handCue(): void {
+    const at = this.now();
+    if (this.learnerSpeaking || at - this.lastRaise < HAND_COOLDOWN_MS) return;
+    this.handCues = [...this.handCues.filter((t) => at - t <= HAND_WITHIN_MS), at];
+    if (this.handCues.length < HAND_CUES) return;
+    this.handCues = [];
+    this.lastRaise = at;
+    if (this.options.raised) this.options.raised(this.faceSpeaking);
+    else if (this.faceSpeaking) this.options.interrupt();
   }
 
   private accept(name: string, modality: Modality, text: string): void {
     const at = this.now();
     const penned = modality === "board" && at - this.lastPen <= (this.options.penMs ?? PEN_MS);
     if (modality === "board" && !penned) return;
-    const hand = modality === "camera" && RAISED_HAND.test(text);
-    const slot = hand ? `${name}:hand` : name;
-    const before = this.lastAccepted.get(slot);
+    const before = this.lastAccepted.get(name);
     if (before !== undefined && at - before < (this.options.windowMs ?? WINDOW_MS)) return;
-    this.lastAccepted.set(slot, at);
+    this.lastAccepted.set(name, at);
     const notice: Notice = { tool: name, modality, text, at, priority: penned };
     this.kept.push(notice);
     if (this.kept.length > KEPT) this.kept.shift();
     for (const fn of [...this.listeners]) fn(notice);
     if (penned) this.options.markSeen(text);
-    if (!hand) return;
-    if (this.options.raised) this.options.raised();
-    else if (this.faceSpeaking) this.options.interrupt();
   }
 
   private hesitating(text: string): void {

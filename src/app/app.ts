@@ -32,7 +32,7 @@ import { describeStartError } from "../tavus/errors";
 import { createFace, type Face } from "../tavus/face";
 import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
-import { NoticeLane, observed, PAUSED_PHRASE } from "../tavus/notice";
+import { NoticeLane, observed, PAUSED_PHRASE, RAISED_PHRASE } from "../tavus/notice";
 import { createNotices, type Notices } from "../tavus/notices-ui";
 import { noted } from "../tavus/seen";
 import { TavusRelay } from "../tavus/relay";
@@ -547,6 +547,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     chosen();
     try {
       await call.start();
+      startFaceTools(call, media.video);
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, 8000);
         const off = call?.subscribe((event) => {
@@ -570,7 +571,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     call.subscribe((event) => {
       if (event.kind === "pal_speaking" && !event.on && event.interrupted) face.interrupted();
     });
-    startFaceTools(call, media.video);
     const hand = call;
     lane = startNoticeLane(
       hand,
@@ -682,7 +682,11 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       interrupt: () => {
         live.interrupt();
       },
-      ...(raised ? { raised } : {}),
+      raised: (speaking) => {
+        saw(RAISED_PHRASE, true);
+        if (raised) raised();
+        else if (speaking) live.interrupt();
+      },
       stuck: () => {
         saw(PAUSED_PHRASE, false);
         controller?.run("stuck");
