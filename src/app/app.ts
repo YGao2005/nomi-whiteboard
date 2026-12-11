@@ -34,7 +34,7 @@ import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
 import { NoticeLane, observed, PAUSED_PHRASE } from "../tavus/notice";
 import { createNotices, type Notices } from "../tavus/notices-ui";
-import { createSelfView } from "../tavus/self-view";
+import { noted } from "../tavus/seen";
 import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import { FaceSpeaker } from "../tavus/face-speaker";
@@ -524,8 +524,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     }
     const tavusGateway = tavus.gateway ?? httpGateway({ url: gateway, code });
     let fallback: FallbackSpeaker | null = null;
-    const selfView = createSelfView();
-    face.element.append(selfView.element);
     call = new TavusCall({
       gateway: tavusGateway,
       daily: tavus.daily ?? realDaily,
@@ -535,10 +533,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         face.attach(kind, track);
       },
       onLocalVideo: (track) => {
-        selfView.show(track);
+        localVideo = track;
+        notices?.setLocalVideo(track);
       },
       onEnd: (reason) => {
         mark("call-ended", reason);
+        stopFaceTools();
         if (reason !== "leave" && !ended) {
           fallback?.fallBack();
           controller?.alwaysListen(false);
@@ -582,6 +582,10 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     call.subscribe((event) => {
       if (event.kind === "pal_speaking" && !event.on && event.interrupted) face.interrupted();
     });
+    startFaceTools(call, media.video);
+    lane = startNoticeLane(call, media.video, () =>
+      controller?.state.questionOpen ? (controller.state.caption ?? "") : "",
+    );
     relay = new TavusRelay(
       call,
       tavusSpeaker,
@@ -621,6 +625,78 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   });
 
   let notices: Notices | null = null;
+  let boardShare: BoardShare | null = null;
+
+  const startFaceTools = (live: TavusCall, video: boolean): void => {
+    const tavus = options.tavus ?? {};
+    const shareBoard = (): void => {
+      const share = new BoardShare({
+        frame: () => boardCanvas(host.element),
+        ink: () => canvas.liveInk(),
+      });
+      boardShare = share;
+      share.start();
+      void live.shareBoard(share.stream()).then((started) => {
+        if (!started && boardShare === share) share.stop();
+      });
+    };
+    const unshareBoard = (): void => {
+      boardShare?.stop();
+      boardShare = null;
+      live.stopBoard();
+    };
+    const boardOn = tavus.shareBoard !== false;
+    if (boardOn) shareBoard();
+    if (live.phase !== "live") return;
+    const shown = createNotices();
+    shown.set({ voice: true, board: boardOn, face: video });
+    shown.onToggle((what, on) => {
+      if (what === "face") live.setCamera(on);
+      else if (on) shareBoard();
+      else unshareBoard();
+    });
+    shown.setLocalVideo(localVideo);
+    notices = shown;
+    shell.slots.top.append(shown.element);
+    face.element.append(shown.selfView);
+  };
+
+  const stopFaceTools = (): void => {
+    boardShare?.stop();
+    boardShare = null;
+    notices?.element.remove();
+    notices = null;
+  };
+
+  const startNoticeLane = (live: TavusCall, video: boolean, question: () => string): NoticeLane => {
+    const seen: string[] = [];
+    const saw = (phrase: string, chip: boolean): void => {
+      seen.push(phrase);
+      if (seen.length > SEEN_KEPT) seen.shift();
+      notices?.recent([...seen].reverse());
+      if (chip) notices?.noticed(phrase);
+    };
+    const own = new NoticeLane(live, {
+      interrupt: () => {
+        live.interrupt();
+      },
+      stuck: () => {
+        saw(PAUSED_PHRASE, false);
+        controller?.run("stuck");
+      },
+      markSeen: (text) => {
+        mark("notice:seen", text);
+      },
+      question,
+      camera: () => notices?.state.face ?? video,
+    });
+    own.onNotice((notice) => {
+      const phrase = observed(notice);
+      if (phrase !== null) saw(phrase, true);
+      talker?.noticeChanged();
+    });
+    return own;
+  };
   let localVideo: MediaStreamTrack | null = null;
 
   const routeA = async (
@@ -636,7 +712,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const voice = new FaceSpeaker();
     const switcher = new FallbackSpeaker(voice, browser);
     speaker = switcher;
-    let boardShare: BoardShare | null = null;
     call = new TavusCall({
       gateway: tavusGateway,
       daily: tavus.daily ?? realDaily,
@@ -651,9 +726,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onEnd: (reason) => {
         mark("call-ended", reason);
-        boardShare?.stop();
-        notices?.element.remove();
-        notices = null;
+        stopFaceTools();
         stopFace.hidden = true;
         voice.dispose();
         face.clear();
@@ -683,37 +756,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       }
       if (event.kind === "spoken") voice.heard(event.words);
     });
-    const shareBoard = (): void => {
-      const share = new BoardShare({
-        frame: () => boardCanvas(host.element),
-        ink: () => canvas.liveInk(),
-      });
-      boardShare = share;
-      share.start();
-      void live.shareBoard(share.stream()).then((started) => {
-        if (!started && boardShare === share) share.stop();
-      });
-    };
-    const unshareBoard = (): void => {
-      boardShare?.stop();
-      boardShare = null;
-      live.stopBoard();
-    };
-    const boardOn = tavus.shareBoard !== false;
-    if (boardOn) shareBoard();
-    if (live.phase === "live") {
-      const shown = createNotices();
-      shown.set({ voice: true, board: boardOn, face: media.video });
-      shown.onToggle((what, on) => {
-        if (what === "face") live.setCamera(on);
-        else if (on) shareBoard();
-        else unshareBoard();
-      });
-      shown.setLocalVideo(localVideo);
-      notices = shown;
-      shell.slots.top.append(shown.element);
-      face.element.append(shown.selfView);
-    }
+    startFaceTools(live, media.video);
     stopFace.hidden = false;
     faceSeconds.hidden = false;
     watch = new CallWatch(live, tavusGateway, {
@@ -759,32 +802,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         ? realtimeFeed(live.realtime, channel)
         : sseFeed(gateway, channel);
     offEmotion = watchEmotion(feed, live);
-    const seen: string[] = [];
-    const saw = (phrase: string, chip: boolean): void => {
-      seen.push(phrase);
-      if (seen.length > SEEN_KEPT) seen.shift();
-      notices?.recent([...seen].reverse());
-      if (chip) notices?.noticed(phrase);
-    };
-    lane = new NoticeLane(live, {
-      interrupt: () => {
-        live.interrupt();
-      },
-      stuck: () => {
-        saw(PAUSED_PHRASE, false);
-        controller?.run("stuck");
-      },
-      markSeen: (text) => {
-        mark("notice:seen", text);
-      },
-      question: () => talker?.openQuestion() ?? "",
-      camera: () => notices?.state.face ?? media.video,
-    });
-    lane.onNotice((notice) => {
-      const phrase = observed(notice);
-      if (phrase !== null) saw(phrase, true);
-      talker?.noticeChanged();
-    });
+    lane = startNoticeLane(live, media.video, () => talker?.openQuestion() ?? "");
     talker = new TalkerTransport({
       call: live,
       feed,
@@ -942,7 +960,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         options.transport ??
         (options.replay
           ? new ReplayTransport({ fixtures: options.replay, clock: realClock })
-          : (talker ?? new GatewayTransport({ url: gateway, code })));
+          : (talker ?? noted(new GatewayTransport({ url: gateway, code }), () => lane?.lines() ?? [])));
       const transport = tapFailures(gated(base, joined), (failure) => {
         mark("model-failed", failure.detail.slice(0, 80));
         stopped = failure;

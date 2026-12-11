@@ -664,3 +664,82 @@ test("captions follow the face: a line is captioned and kept only as the face sp
     ]),
   );
 });
+
+test("route A: a line the server names say[thing] shows without the prefix in the transcript", async ({
+  page,
+}) => {
+  await prepare(page);
+  await live(page);
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
+  await feed(page, {
+    event: "seg",
+    seq: "s1",
+    at: 2,
+    kind: "say",
+    text: "say[perception]: Raven sees the camera.",
+  });
+  await feed(page, {
+    event: "seg",
+    seq: "s1",
+    at: 2,
+    kind: "done",
+    text: '<done grade="null" finished="false"/>',
+  });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __app: RouteApp }).__app.controller.debugState()["transcript"],
+      ),
+    )
+    .toEqual(expect.arrayContaining(["nomi: Raven sees the camera."]));
+});
+
+test("route A: no cue goes to the face while the learner speaks, and it goes after they stop", async ({
+  page,
+}) => {
+  await prepare(page);
+  await live(page);
+  await emit(page, "conversation.user.started_speaking");
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
+  await feed(page, { event: "seg", seq: "s1", at: 2, kind: "say", text: "say: Hello." });
+  await feed(page, {
+    event: "seg",
+    seq: "s1",
+    at: 2,
+    kind: "done",
+    text: '<done grade="null" finished="false"/>',
+  });
+  await feed(page, { event: "end", seq: "s1", at: 3 });
+  await page.waitForTimeout(2500);
+  expect((await sent(page, "conversation.respond")).length).toBe(1);
+  await emit(page, "conversation.user.stopped_speaking");
+  await expect.poll(async () => (await sent(page, "conversation.respond")).length).toBe(2);
+});
+
+test("route A: a drawing still being drawn when the learner cuts in is not aborted and is carried to the next turn", async ({
+  page,
+}) => {
+  await prepare(page, "", 204, false, 2500);
+  await live(page);
+  await feed(page, { event: "turn", seq: "s1", at: 1, user: BEGIN, cue: true });
+  for (const seg of TURN.slice(0, 2)) await feed(page, { event: "seg", seq: "s1", at: 2, ...seg });
+  await expect
+    .poll(() => page.evaluate(() => window.__app.marks().some((m) => m.name === "drawer:start")))
+    .toBe(true);
+  await feed(page, { event: "turn", seq: "s2", at: 4, user: "wait", cue: false });
+  await feed(page, { event: "seg", seq: "s2", at: 5, kind: "say", text: "say: Sure." });
+  await feed(page, { event: "end", seq: "s2", at: 6 });
+  await expect
+    .poll(() => page.evaluate(() => window.__app.marks().some((m) => m.name === "drawer:done")))
+    .toBe(true);
+  await page.locator(".nomi-dock").getByRole("textbox").first().fill("go on");
+  await page.keyboard.press("Enter");
+  await feed(page, { event: "turn", seq: "s3", at: 7, user: "go on", cue: false });
+  await feed(page, { event: "seg", seq: "s3", at: 8, kind: "say", text: "say: Look at the gears." });
+  await feed(page, { event: "end", seq: "s3", at: 9 });
+  await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
+  const names = await page.evaluate(() => window.__app.marks().map((m) => m.name));
+  expect(names).toContain("drawer:orphan");
+  expect(names).not.toContain("drawer:failed");
+});
