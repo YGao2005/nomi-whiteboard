@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { open } from "./support/entry";
+import { drag, shapes, tool } from "./support/sketch";
 import { dayLimitSocket, deepgram, speak, ticket, ticketRefused, type Rig } from "./support/deepgram";
 import {
   FACE_ENDED,
@@ -302,4 +303,30 @@ test("the face minutes run out and speech is on: the lesson goes on with Aura an
   await expect.poll(() => dg.speaks.map((s) => s.text), { timeout: 30_000 }).toContain("Voice only now.");
   expect(await spoken(page)).not.toContain("Voice only now.");
   await expect(page.locator("#app")).toHaveAttribute("data-app", "running");
+});
+
+test("typing over Aura cuts it and goes to the tutor, as it does with the other voices", async ({ page }) => {
+  const { dg, roles } = await begin(page, { ms: 6_000 });
+  await reach(page);
+  await firstAudio(page);
+  const before = roles().length;
+  await typeText(page, "hold on, what is a germ?");
+  await expect.poll(() => roles().length, { timeout: 30_000 }).toBeGreaterThan(before);
+  await expect.poll(() => dg.speaks.map((s) => s.text), { timeout: 30_000 }).toContain("Voice only now.");
+  expect(dg.speaks.map((s) => s.text)).not.toContain("Your body learns its shape.");
+  expect(await names(page, "barge-in")).toHaveLength(0);
+});
+
+test("the pen works while Aura speaks: a stroke lands on the board and the voice goes on", async ({
+  page,
+}) => {
+  const { dg } = await begin(page, { ms: 3_000 });
+  await reach(page);
+  await firstAudio(page);
+  await tool(page, "Draw");
+  const before = await shapes(page).locator("*").count();
+  await drag(page, [500, 300], [700, 420]);
+  await expect.poll(() => shapes(page).locator("*").count()).toBeGreaterThan(before);
+  await expect(page.locator("#app")).toHaveAttribute("data-app", "running");
+  expect(dg.speaks.length).toBeGreaterThan(0);
 });
