@@ -2,7 +2,6 @@ import drawerTemplate from "./drawer.md?raw";
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 import { MessagesSse } from "../lesson/sse";
 import type { Chat, ModelCall } from "../lesson/types";
-import type { SpeechHandlers } from "./speaker";
 
 export interface TalkerEvent {
   event: "turn" | "seg" | "end" | "cut";
@@ -302,21 +301,6 @@ const askFixed = (text: string): string =>
   });
 
 const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
-
-export class SilentSpeaker {
-  readonly kind = "tavus" as const;
-  speed = 1;
-
-  say(_text: string, on: SpeechHandlers): void {
-    queueMicrotask(() => {
-      on.done();
-    });
-  }
-
-  stop(): void {
-    return;
-  }
-}
 
 export class TalkerTransport implements ModelTransport {
   private readonly turns: Turn[] = [];

@@ -9,6 +9,7 @@ export type TavusEvent =
     }
   | { kind: "user_speaking"; on: boolean }
   | { kind: "utterance"; role: "user" | "pal"; text: string; inference: string | null }
+  | { kind: "spoken"; words: number; final: boolean }
   | { kind: "tool_call"; name: string; args: string }
   | { kind: "perception"; name: string; args: string }
   | { kind: "left" };
@@ -37,6 +38,12 @@ export const parseEvent = (data: unknown): TavusEvent | null => {
     if (who === "user") return { kind: "user_speaking", on };
     const duration = typeof props["duration"] === "number" ? props["duration"] : null;
     return { kind: "pal_speaking", on, interrupted: props["interrupted"] === true, duration, inference };
+  }
+  if (type === "conversation.utterance.streaming") {
+    const role = text(props["role"]);
+    if (role !== "replica" && role !== "pal") return null;
+    const words = text(props["speech"]).split(/\s+/).filter(Boolean).length;
+    return { kind: "spoken", words, final: props["final"] === true };
   }
   if (type === "conversation.utterance") {
     const role = text(props["role"]) === "user" ? "user" : "pal";
