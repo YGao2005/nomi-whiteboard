@@ -181,7 +181,7 @@ test("when the video tutor is off, the lesson goes on with voice only and says s
   await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => window.__spoken.length)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__room.sent.length)).toBe(0);
-  await expect(page.locator(".nomi-app-toast")).toContainText("switched off");
+  await expect(page.locator(".nomi-app-toast")).toContainText("isn't available right now");
   await expect(page.locator(".nomi-app-toast")).toContainText("voice only");
 });
 

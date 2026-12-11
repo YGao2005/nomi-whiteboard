@@ -273,7 +273,7 @@ test("minutes used up: a clear notice, and the lesson goes on with browser voice
 test("a Tavus outage on an invite: a clear notice with no key words, browser voice", async ({ page }) => {
   await prepare(page, { status: 502, body: { error: "tavus_error" } });
   await page.click("#start");
-  await expect(page.locator('[role="alert"]')).toContainText("The video tutor did not start.");
+  await expect(page.locator('[role="alert"]')).toContainText("The video tutor isn't available right now.");
   await expect(page.locator('[role="alert"]')).toContainText("The lesson goes on with browser voice.");
   await expect(page.locator('[role="alert"]')).not.toContainText("key");
   await expect.poll(() => spoken(page).then((s) => s.length)).toBeGreaterThan(0);

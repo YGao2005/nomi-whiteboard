@@ -81,6 +81,13 @@ export const gateway = async (page: Page, script: Reply[], repair = REPAIR): Pro
         contentType: "application/json",
         body: '{"ai":true,"tavus":true,"lessons_left":3}',
       });
+    if (request.url().includes("/ai/start"))
+      return route.fulfill({
+        status: 200,
+        headers: CORS,
+        contentType: "application/json",
+        body: '{"left":3}',
+      });
     const sent = request.postDataJSON() as { role: string; messages: { content: string }[] };
     const role = sent.role;
     roles.push(role);

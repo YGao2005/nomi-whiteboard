@@ -17,18 +17,20 @@ const START_CODES: Partial<Record<Explained["kind"], StartFailure>> = {
   busy: "unavailable",
 };
 
+export const NO_FACE = "The video tutor isn't available right now.";
+
 export const describeStartError = (error: unknown): Described => {
   if (error instanceof GatewayError) {
     if (error.status === 401)
       return { code: "invite", message: "This invite code is not valid, or it has ended." };
-    if (error.status === 403) return { code: "off", message: "The video tutor is switched off for now." };
+    if (error.status === 403 || error.status === 503) return { code: "off", message: NO_FACE };
     if (error.status === 429 && error.limit === "tavus_cap") {
       return { code: "minutes", message: "The video minutes for this invite are used up." };
     }
     if (error.status === 502) {
-      return { code: "tavus", message: "The video tutor did not start." };
+      return { code: "tavus", message: NO_FACE };
     }
-    return { code: "unavailable", message: "The video tutor is not available now." };
+    return { code: "unavailable", message: NO_FACE };
   }
   if (error instanceof ProblemError) {
     const said = explain(error.problem);

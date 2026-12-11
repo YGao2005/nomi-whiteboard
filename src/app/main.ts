@@ -11,6 +11,8 @@ import { takeMic, type Media } from "../start/mic-card";
 import { mountStart } from "../start/screen";
 import { installPictureServer } from "../pictures/shelf";
 import { GatewayPictures } from "../pictures/source";
+import { NO_FACE } from "../tavus/errors";
+import { gatewayStarts } from "../lesson/start";
 import { createFakeMic } from "../tavus/fake-mic";
 import { mountLesson, type VoiceMode } from "./app";
 
@@ -62,7 +64,9 @@ const launch = async (
   inviteCode: string,
   startNow: boolean,
   media?: Promise<Media>,
+  faceOff = false,
 ): Promise<void> => {
+  const voice = faceOff ? "browser" : voiceOf(params.get("voice"));
   let noteMark: (name: string, detail?: string) => void = () => undefined;
   const fakeMic =
     params.get("fakemic") === "1"
@@ -83,9 +87,13 @@ const launch = async (
     topic: params.get("topic") ?? choice?.topic ?? "How a cache speeds up reads",
     ...(own ? { transport: new DirectTransport(own.anthropic) } : {}),
     ...(pictures ? { pictures } : {}),
-    voice: replayName ? voiceOf(params.get("voice") ?? "none") : voiceOf(params.get("voice")),
+    ...(inviteCode !== "" && !own && !replay
+      ? { starts: gatewayStarts({ url: gateway, code: inviteCode }) }
+      : {}),
+    voice: replayName ? voiceOf(params.get("voice") ?? "none") : voice,
     ...(replay ? { replay } : {}),
-    ...(media ? { onboarding: { kind: "lesson" as const } } : {}),
+    ...(media || faceOff ? { onboarding: { kind: "lesson" as const } } : {}),
+    ...(faceOff ? { notice: `${NO_FACE} The lesson goes on with voice only.` } : {}),
     tavus: {
       capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : "600")),
       ...(routeA ? { route: "a" as const } : {}),
@@ -131,14 +139,16 @@ if (direct) {
     code: hashCode ?? undefined,
     probes: { gateway },
     onReady: (choice) => {
+      const faceOff =
+        choice.mode === "invite" && choice.face === false && voiceOf(params.get("voice")) === "tavus";
       const media =
-        voiceOf(params.get("voice")) === "tavus" && params.get("fakemic") !== "1"
+        !faceOff && voiceOf(params.get("voice")) === "tavus" && params.get("fakemic") !== "1"
           ? takeMic({ host: document.body })
           : undefined;
       remember(choice);
       document.body.classList.remove("start-page");
       root.replaceChildren();
-      void launch(choice, choice.mode === "invite" ? choice.code : "", true, media);
+      void launch(choice, choice.mode === "invite" ? choice.code : "", true, media, faceOff);
     },
   });
 }

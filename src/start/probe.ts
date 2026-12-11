@@ -52,6 +52,7 @@ export const checkKeys = async (keys: Keys, options: Probes = {}): Promise<void>
 
 export interface InviteStatus {
   lessonsLeft: number | null;
+  face: boolean;
 }
 
 export const checkInvite = async (code: string, options: Probes = {}): Promise<InviteStatus> => {
@@ -63,9 +64,17 @@ export const checkInvite = async (code: string, options: Probes = {}): Promise<I
     ai?: unknown;
     tavus?: unknown;
     lessons_left?: unknown;
+    tavus_seconds_left?: unknown;
+    budget_left_usd?: unknown;
   };
-  if (body.ai !== true || body.tavus !== true) {
+  if (body.ai !== true) {
     throw new ProblemError({ provider: "gateway", status: 403, detail: "demo_off" });
   }
-  return { lessonsLeft: typeof body.lessons_left === "number" ? body.lessons_left : null };
+  const lessonsLeft = typeof body.lessons_left === "number" ? body.lessons_left : null;
+  const budgetLeft = typeof body.budget_left_usd === "number" ? body.budget_left_usd : null;
+  if (lessonsLeft === 0 || (budgetLeft !== null && budgetLeft <= 0)) {
+    throw new ProblemError({ provider: "gateway", status: 429, detail: "daily_limit" });
+  }
+  const seconds = typeof body.tavus_seconds_left === "number" ? body.tavus_seconds_left : null;
+  return { lessonsLeft, face: body.tavus === true && (seconds === null || seconds > 0) };
 };

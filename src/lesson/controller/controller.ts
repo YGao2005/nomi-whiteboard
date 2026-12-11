@@ -598,6 +598,15 @@ export class LessonController {
     });
   }
 
+  useEars(ears: Ears): void {
+    this.options.ears = ears;
+    if (!this.running || !this.f.listening) return;
+    this.batch(() => {
+      this.set({ listening: false });
+      this.setMic(true);
+    });
+  }
+
   alwaysListen(on: boolean): void {
     if (!this.running) return;
     this.batch(() => {
