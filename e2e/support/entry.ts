@@ -4,7 +4,7 @@ export const TEST_CODE = "test-code-0000000000";
 
 export const openInvite = async (page: Page, query: string, code = TEST_CODE): Promise<void> => {
   await page.goto(`/lesson.html?${query}#code=${code}`);
-  await expect(page.getByRole("heading", { name: "What do you want to work on?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What do you want to learn?" })).toBeVisible();
 };
 
 export const pickFirst = async (page: Page): Promise<void> => {

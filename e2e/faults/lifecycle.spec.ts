@@ -230,7 +230,7 @@ test("a reload mid-lesson opens a clean entry screen, and a new lesson starts fr
   const learner = await midLesson(page);
   await learner.chip("Left");
   await page.reload();
-  await expect(page.getByRole("heading", { name: "What do you want to work on?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What do you want to learn?" })).toBeVisible();
   await expect(page.locator(".slot-label")).toHaveCount(0);
   await expect(page.locator(".nomi-app-toast")).toHaveCount(0);
   await pickFirst(page);

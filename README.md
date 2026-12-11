@@ -12,7 +12,7 @@ This repository holds no secrets: never commit a key, a token, or a `.env` file.
 Open https://ygao2005.github.io/nomi-whiteboard/ in Chrome.
 
 1. Open the invite link you were given (`...#code=<invite>`). The code stays in this browser tab and leaves the address bar. You need no key.
-2. Pick one of the six examples, or type your own and press Start. The topic starts at once (`src/demo-prompts.ts`).
+2. Pick one of the six example lessons, or type your own and press Start. The topic starts at once (`src/demo-prompts.ts`).
 3. Allow the microphone: the tutor talks, you can speak, and it stops when you interrupt.
 
 A link that fails opens "This link didn't work", which takes the whole link pasted again.

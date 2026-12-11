@@ -298,7 +298,7 @@ test("own keys: a reload keeps the keys mode, and a chip starts with the same ke
   const state = await rig(page);
   await begin(page);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "What do you want to work on?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What do you want to learn?" })).toBeVisible();
   await page.locator(".start-chip").first().click();
   await expect.poll(() => state.tutor.length, { timeout: 60_000 }).toBe(2);
   expect(state.tutor.every((call) => call.key === KEY_A)).toBe(true);

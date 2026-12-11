@@ -1,8 +1,8 @@
 export const DEMO_PROMPTS: readonly string[] = [
-  "Teach me how vaccines work",
-  "Help me plan a small vegetable garden",
-  "Quiz me on the planets",
-  "Draw how a website login works",
-  "Teach me fractions with pizza",
-  "Help me think through a treehouse design",
+  "Teach me how Tavus's models work",
+  "How does real-time video AI keep latency low?",
+  "How do AI avatars read your expression?",
+  "How does Redis make apps faster?",
+  "How do vaccines train your immune system?",
+  "Why do prices rise when supply drops?",
 ];

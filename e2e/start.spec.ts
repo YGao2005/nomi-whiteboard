@@ -46,22 +46,24 @@ test("an invite link opens entry A: the code is checked, hidden, and a chip star
   const gateway = await statusOnly(page, open);
   const navigations = loads(page);
   await page.goto(`/lesson.html?${QUERY}#code=code-123`);
-  await expect(heading(page, "What do you want to work on?")).toBeVisible();
+  await expect(heading(page, "What do you want to learn?")).toBeVisible();
   await expect(page).not.toHaveURL(/code-123/);
   await expect(page.getByText("3 sessions left on this invite")).toBeVisible();
-  await expect(page.getByText("This is a demo. Your voice goes to our video partner, Tavus.")).toBeVisible();
+  await expect(
+    page.getByText("This is a demo. Your voice and camera go to our video partner, Tavus."),
+  ).toBeVisible();
   await expect(page.locator(".start-chip")).toHaveText([...DEMO_PROMPTS]);
   await expect(page.getByRole("textbox")).toHaveCount(1);
   await expect(page.getByText(/invite code|own keys/i)).toHaveCount(0);
   expect(gateway[0]?.url).toBe(`${GW}/status`);
   expect(gateway[0]?.headers["authorization"]).toBe("Bearer code-123");
 
-  await page.getByRole("button", { name: "Quiz me on the planets" }).click();
+  await page.getByRole("button", { name: "How does Redis make apps faster?" }).click();
   await expect(page.locator("#app")).toHaveAttribute("data-app", /starting|running|error/, {
     timeout: 60_000,
   });
   await expect(page.getByRole("button", { name: "Start lesson" })).toBeHidden();
-  await expect.poll(() => started(page), { timeout: 60_000 }).toEqual(["Quiz me on the planets"]);
+  await expect.poll(() => started(page), { timeout: 60_000 }).toEqual(["How does Redis make apps faster?"]);
   expect(navigations).toHaveLength(1);
   expect(await page.evaluate(() => sessionStorage.getItem("nomi.invite"))).toBe("code-123");
 });
@@ -71,7 +73,7 @@ test("own words: Start waits for text, then Return starts the typed topic", asyn
   await page.goto(`/lesson.html?${QUERY}#code=code-123`);
   const start = page.getByRole("button", { name: "Start", exact: true });
   await expect(start).toBeDisabled();
-  const box = page.getByLabel("What do you want to work on?");
+  const box = page.getByLabel("What do you want to learn?");
   await box.fill("Why do cats purr");
   await expect(start).toBeEnabled();
   await expect(page.getByText("Press Return or Start")).toBeVisible();
@@ -82,7 +84,7 @@ test("own words: Start waits for text, then Return starts the typed topic", asyn
 test("the sessions-left line hides when the gateway does not say", async ({ page }) => {
   await statusOnly(page, () => ({ status: 200, json: { ai: true, tavus: true } }));
   await page.goto(`/lesson.html?${QUERY}#code=code-123`);
-  await expect(heading(page, "What do you want to work on?")).toBeVisible();
+  await expect(heading(page, "What do you want to learn?")).toBeVisible();
   await expect(page.getByText(/sessions? left/)).toHaveCount(0);
 });
 
@@ -94,7 +96,7 @@ test("no code in the address: the link page takes a pasted link and opens entry 
   await expect(page.getByRole("button", { name: "Developer? Use your own keys" })).toBeVisible();
   await page.getByLabel("Paste the link").fill("https://ygao2005.github.io/nomi-whiteboard/#code=abc-77");
   await page.getByRole("button", { name: "Open" }).click();
-  await expect(heading(page, "What do you want to work on?")).toBeVisible();
+  await expect(heading(page, "What do you want to learn?")).toBeVisible();
   expect(gateway.map((seen) => seen.headers["authorization"])).toEqual(["Bearer abc-77"]);
 });
 
@@ -130,7 +132,7 @@ test("an invite out of time today says so, has no field, and Try again checks on
   await expect(heading(page, "This invite is out of time for today")).toBeVisible();
   await expect(page.getByLabel("Paste the link")).toHaveCount(0);
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(heading(page, "What do you want to work on?")).toBeVisible();
+  await expect(heading(page, "What do you want to learn?")).toBeVisible();
 });
 
 test("the demo switched off: nothing is wrong with the link", async ({ page }) => {
@@ -152,7 +154,7 @@ test("start.html forwards to the one page and keeps the invite", async ({ page }
   await statusOnly(page, open);
   await page.goto(`/start.html?${QUERY}#code=code-123`);
   await expect(page).toHaveURL(/\/lesson\.html/);
-  await expect(heading(page, "What do you want to work on?")).toBeVisible();
+  await expect(heading(page, "What do you want to learn?")).toBeVisible();
 });
 
 const pickKeys = async (page: Page) => {
@@ -175,7 +177,7 @@ test("own keys: from the quiet link, checked, kept in this browser, and sent onl
   await pickKeys(page);
   await expect(page.getByText("They stay in this browser and go only to Anthropic and Tavus.")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(heading(page, "What do you want to work on?")).toBeVisible();
+  await expect(heading(page, "What do you want to learn?")).toBeVisible();
   await expect(page.getByText(/sessions? left/)).toHaveCount(0);
   expect(anthropic[0]?.headers["x-api-key"]).toBe(KEY_A);
   expect(anthropic[0]?.headers["anthropic-dangerous-direct-browser-access"]).toBe("true");
@@ -197,7 +199,7 @@ test("own keys: Back returns to the link page, and Forget keys removes saved key
   await mock(page, TAVUS, okTavus);
   await pickKeys(page);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(heading(page, "What do you want to work on?")).toBeVisible();
+  await expect(heading(page, "What do you want to learn?")).toBeVisible();
   await page.evaluate(() => {
     sessionStorage.clear();
   });

@@ -98,7 +98,7 @@ test("rehearsal of the lead's morning flow on the hosted site with the real Tavu
     `${base}lesson.html?fakemic=1&cap=${String(capSeconds)}${process.env["S6_QUERY"] ?? ""}#code=${code}`,
   );
   await rec.shot("start-screen");
-  await page.getByLabel("What do you want to work on?").fill(prompt);
+  await page.getByLabel("What do you want to learn?").fill(prompt);
   await rec.shot("start-filled");
   t0 = Date.now();
   await page.getByRole("button", { name: "Start", exact: true }).click();

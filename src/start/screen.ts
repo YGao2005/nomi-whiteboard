@@ -17,7 +17,7 @@ export interface StartOptions {
 }
 
 export const PRIVACY =
-  "This is a demo. Your voice goes to our video partner, Tavus. Please don't share private details.";
+  "This is a demo. Your voice and camera go to our video partner, Tavus. Please don't share private details.";
 
 type Way = { mode: "invite"; code: string } | { mode: "keys"; keys: Keys };
 
@@ -130,8 +130,8 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
       class: "start-draft",
       attrs: {
         rows: "2",
-        placeholder: "Type anything you're curious about",
-        "aria-label": "What do you want to work on?",
+        placeholder: "Type anything you want to learn",
+        "aria-label": "What do you want to learn?",
       },
     });
     const hint = el("span", { class: "start-hint" });
@@ -184,10 +184,10 @@ export const mountStart = (root: HTMLElement, options: StartOptions): void => {
       el(
         "main",
         { class: "start-col" },
-        el("h1", { class: "start-h1", text: "What do you want to work on?" }),
+        el("h1", { class: "start-h1", text: "What do you want to learn?" }),
         el("p", {
           class: "start-lede",
-          text: "Nomi talks with you and draws on a whiteboard as it explains. Ask it to teach you something, or to help you think something through.",
+          text: "Nomi talks with you and draws on a whiteboard as it explains. Pick a topic, or type your own.",
         }),
         ask,
         el(
