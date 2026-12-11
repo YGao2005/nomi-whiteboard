@@ -10,6 +10,7 @@ export interface ToolbarState {
 
 export interface Toolbar {
   element: HTMLElement;
+  tile: (id: string) => HTMLElement | null;
   set: (state: Partial<ToolbarState>) => void;
   state: () => ToolbarState;
   destroy: () => void;
@@ -80,6 +81,7 @@ export const createToolbar = (onTool: (id: string) => void, keys = true): Toolba
   paint();
   return {
     element,
+    tile: (id) => tiles.get(id) ?? null,
     set: (next) => {
       state = { ...state, ...next };
       paint();

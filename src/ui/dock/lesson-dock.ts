@@ -6,7 +6,7 @@ import { createComposer, type Composer } from "../panel/composer";
 import { createTipLayer, watchTips } from "./coach-tip";
 import { STATUS_LABELS, type LessonStatus } from "./status";
 import { createTimeline, type Timeline, type TimelineEvents } from "./timeline";
-import type { TipName, Tips } from "./tips";
+import type { TipName, TipTarget, Tips } from "./tips";
 
 export interface DockNotice {
   text: string;
@@ -80,6 +80,8 @@ export interface DockEvents {
 
 export interface LessonDockProps extends DockEvents {
   tips: Tips;
+  tipHost: HTMLElement;
+  tipTarget: (target: Exclude<TipTarget, "dock">) => HTMLElement | null;
   timeline?: Partial<TimelineEvents>;
   level?: () => number | null;
 }
@@ -128,6 +130,8 @@ const BAR_FALL = 0.85;
 
 export const createLessonDock = ({
   tips,
+  tipHost,
+  tipTarget,
   timeline: timelineEvents = {},
   level = () => null,
   ...events
@@ -359,22 +363,13 @@ export const createLessonDock = ({
   );
 
   element.hidden = true;
-  const layer = createTipLayer([
-    {
-      name: "chat",
-      target: element,
-      dismiss: () => {
-        tips.see("chat");
-      },
+  const layer = createTipLayer({
+    host: tipHost,
+    target: (target) => (target === "dock" ? element : tipTarget(target)),
+    dismiss: (name) => {
+      tips.see(name);
     },
-    {
-      name: "circle",
-      target: element,
-      dismiss: () => {
-        tips.see("circle");
-      },
-    },
-  ]);
+  });
   const watcher = watchTips(tips, layer, () => ({
     running: state.running,
     questionOpen: state.questionOpen,

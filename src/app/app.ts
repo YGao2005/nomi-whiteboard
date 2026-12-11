@@ -206,7 +206,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   const dockEvents = () => binding?.events;
 
   const useTool = (id: string) => {
-    if (id !== "draw") idleTool = id;
+    if (id === "draw") shell.tips.see("circle");
+    else idleTool = id;
     canvas.setTool(id);
     shell.setDock({ penOn: id === "draw" });
     shell.setChrome({ tool: id });
