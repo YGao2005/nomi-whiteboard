@@ -34,6 +34,7 @@ import { FallbackSpeaker } from "../tavus/fallback";
 import { httpGateway, type TavusGateway } from "../tavus/gateway";
 import { NoticeLane, observed, PAUSED_PHRASE } from "../tavus/notice";
 import { createNotices, type Notices } from "../tavus/notices-ui";
+import { createSelfView } from "../tavus/self-view";
 import { TavusRelay } from "../tavus/relay";
 import { TavusSpeaker } from "../tavus/speaker";
 import { FaceSpeaker } from "../tavus/face-speaker";
@@ -522,6 +523,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     }
     const tavusGateway = tavus.gateway ?? httpGateway({ url: gateway, code });
     let fallback: FallbackSpeaker | null = null;
+    const selfView = createSelfView();
+    face.element.append(selfView.element);
     call = new TavusCall({
       gateway: tavusGateway,
       daily: tavus.daily ?? realDaily,
@@ -529,6 +532,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       ...media,
       onTrack: (kind, track) => {
         face.attach(kind, track);
+      },
+      onLocalVideo: (track) => {
+        selfView.show(track);
       },
       onEnd: (reason) => {
         mark("call-ended", reason);

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 interface Room {
   cameras: boolean[];
   local: (track: MediaStreamTrack | null) => void;
+  say: (data: unknown) => void;
 }
 
 declare global {
@@ -30,7 +31,7 @@ test.use({
   },
 });
 
-const open = async (page: Page): Promise<void> => {
+const open = async (page: Page, route: string): Promise<void> => {
   await page.route(`${GATEWAY}/**`, (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
@@ -51,7 +52,7 @@ const open = async (page: Page): Promise<void> => {
     return route.fulfill({ status: 204, headers: cors });
   });
   await page.addInitScript(() => {
-    const room: Room = { cameras: [], local: () => undefined };
+    const room: Room = { cameras: [], local: () => undefined, say: () => undefined };
     window.__levelRoom = room;
     (window as unknown as { __talkerFeed: unknown }).__talkerFeed = {
       subscribe: () => () => undefined,
@@ -63,6 +64,7 @@ const open = async (page: Page): Promise<void> => {
       Promise.resolve({
         join: async () => {
           room.local(await camera());
+          room.say({ message_type: "system", event_type: "system.pal_present" });
         },
         send: () => undefined,
         leave: () => Promise.resolve(),
@@ -77,7 +79,9 @@ const open = async (page: Page): Promise<void> => {
         onLocalVideo: (fn: Room["local"]) => {
           room.local = fn;
         },
-        onMessage: () => undefined,
+        onMessage: (fn: Room["say"]) => {
+          room.say = fn;
+        },
         onTrack: () => undefined,
         onError: () => undefined,
         onLeft: () => undefined,
@@ -86,10 +90,16 @@ const open = async (page: Page): Promise<void> => {
       });
   });
   await page.goto(
-    `/lesson.html?gw=${encodeURIComponent(GATEWAY)}&route=a&voice=tavus&fakemic=1&topic=gears#code=test-code-0000000000`,
+    `/lesson.html?gw=${encodeURIComponent(GATEWAY)}${route}&voice=tavus&fakemic=1&topic=gears#code=test-code-0000000000`,
   );
   await page.getByRole("button", { name: "Start lesson" }).click();
-  await expect(page.locator(".nomi-notices-pill")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __app: { call: { phase: string } | null } }).__app.call?.phase,
+      ),
+    )
+    .toBe("live");
 };
 
 const heights = (page: Page) =>
@@ -97,49 +107,64 @@ const heights = (page: Page) =>
     .locator(".nomi-wave-bar")
     .evaluateAll((bars) => bars.map((bar) => parseFloat(getComputedStyle(bar).height)));
 
+const live = (page: Page) =>
+  page.locator(".nomi-self video").evaluate((video) => {
+    const stream = (video as HTMLVideoElement).srcObject as MediaStream | null;
+    return stream?.getVideoTracks().some((track) => track.readyState === "live") ?? false;
+  });
+
+const ROUTES = [
+  { name: "route B", query: "" },
+  { name: "route A", query: "&route=a" },
+];
+
 const STATUSES = ["thinking", "drawing", "talking", "listening", "waiting", "yourTurn"];
 
-test("the mic bars follow the sent track in every lesson status, rest at silence, and give way to the mic-off icon", async ({
-  page,
-}) => {
-  await open(page);
-  const mic = page.locator(".nomi-dock-mic");
-  const setDock = (state: object) =>
-    page.evaluate((next) => {
-      (window as unknown as { __app: { shell: { setDock: (s: object) => void } } }).__app.shell.setDock(next);
-    }, state);
-  await setDock({ running: true });
-  for (const status of STATUSES) {
-    await setDock({ status });
-    await expect(mic).toHaveAttribute("data-state", "live");
+for (const { name, query } of ROUTES) {
+  test(`${name}: the mic bars follow the sent track in every lesson status, rest at silence, and give way to the mic-off icon`, async ({
+    page,
+  }) => {
+    await open(page, query);
+    const mic = page.locator(".nomi-dock-mic");
+    const setDock = (state: object) =>
+      page.evaluate((next) => {
+        (window as unknown as { __app: { shell: { setDock: (s: object) => void } } }).__app.shell.setDock(
+          next,
+        );
+      }, state);
+    await setDock({ running: true });
+    for (const status of STATUSES) {
+      await setDock({ status });
+      await expect(mic).toHaveAttribute("data-state", "live");
+      await expect(page.locator(".nomi-wave-bar")).toHaveCount(4);
+      await expect.poll(async () => Math.max(...(await heights(page)))).toBeLessThanOrEqual(3.5);
+      void page.evaluate(() => window.__voice.play("voices/answer.wav"));
+      await expect.poll(async () => Math.max(...(await heights(page)))).toBeGreaterThan(6);
+      await expect.poll(async () => Math.max(...(await heights(page)))).toBeLessThanOrEqual(3.5);
+    }
+    await mic.click();
+    await setDock({ running: true, status: "thinking" });
+    await expect(mic).toHaveAttribute("data-state", "muted");
+    await expect(page.locator(".nomi-wave")).toHaveCount(0);
+    await mic.click();
+    await setDock({ running: true, status: "thinking" });
     await expect(page.locator(".nomi-wave-bar")).toHaveCount(4);
-    await expect.poll(async () => Math.max(...(await heights(page)))).toBeLessThanOrEqual(3.5);
-    void page.evaluate(() => window.__voice.play("voices/answer.wav"));
-    await expect.poll(async () => Math.max(...(await heights(page)))).toBeGreaterThan(6);
-    await expect.poll(async () => Math.max(...(await heights(page)))).toBeLessThanOrEqual(3.5);
-  }
-  await mic.click();
-  await expect(mic).toHaveAttribute("data-state", "muted");
-  await expect(page.locator(".nomi-wave")).toHaveCount(0);
-  await mic.click();
-  await expect(page.locator(".nomi-wave-bar")).toHaveCount(4);
-});
+  });
 
-test("the self-view shows the camera track that arrived while joining, and again after off and on", async ({
-  page,
-}) => {
-  await open(page);
+  test(`${name}: the self-view shows the camera track that arrived while joining`, async ({ page }) => {
+    await open(page, query);
+    const self = page.locator(".nomi-self");
+    await expect(self).toBeVisible();
+    await expect.poll(() => live(page)).toBe(true);
+    const face = await page.locator(".nomi-face-tile").boundingBox();
+    const box = await self.boundingBox();
+    expect(face && box && box.x >= face.x && box.y + box.height <= face.y + face.height).toBe(true);
+  });
+}
+
+test("route A: the self-view goes with the face switch and comes back with a new track", async ({ page }) => {
+  await open(page, "&route=a");
   const self = page.locator(".nomi-self");
-  const live = () =>
-    page.locator(".nomi-self video").evaluate((video) => {
-      const stream = (video as HTMLVideoElement).srcObject as MediaStream | null;
-      return stream?.getVideoTracks().some((track) => track.readyState === "live") ?? false;
-    });
-  await expect(self).toBeVisible();
-  await expect.poll(live).toBe(true);
-  const face = await page.locator(".nomi-face-tile").boundingBox();
-  const box = await self.boundingBox();
-  expect(face && box && box.x >= face.x && box.y + box.height <= face.y + face.height).toBe(true);
   await page.locator(".nomi-notices-pill").click();
   const toggle = page
     .getByRole("dialog", { name: "What Nomi notices" })
@@ -148,5 +173,5 @@ test("the self-view shows the camera track that arrived while joining, and again
   await expect(self).toBeHidden();
   await toggle.click();
   await expect(self).toBeVisible();
-  await expect.poll(live).toBe(true);
+  await expect.poll(() => live(page)).toBe(true);
 });
