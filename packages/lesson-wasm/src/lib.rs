@@ -66,16 +66,19 @@ pub fn camera(signals: &str, person: &str, mode: &str) -> Result<String, JsError
 }
 
 #[wasm_bindgen]
-pub fn hit(circle: &str, report: &str) -> Result<String, JsError> {
+pub fn circle(circle: &str, report: Option<String>) -> Result<String, JsError> {
     let circle: Vec<[f64; 2]> = parse(circle)?;
     let circle: Vec<Point> = circle.into_iter().map(|[x, y]| Point::new(x, y)).collect();
-    let found = Report::parse(report)
-        .ok()
-        .and_then(|report| nomi_lesson::hit(&circle, &report));
-    write(
-        &found
+    let report = report.and_then(|r| Report::parse(&r).ok());
+    let found = nomi_lesson::circle(&circle, report.as_ref());
+    write(&json!({
+        "hit": found
+            .hit
             .map(|h| json!({ "thing": h.thing, "part": h.part, "label": h.label, "area": h.area })),
-    )
+        "area": found.area,
+        "question": found.question,
+        "near": found.near,
+    }))
 }
 
 #[wasm_bindgen]

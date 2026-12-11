@@ -277,7 +277,7 @@ test.describe("the TS host runs the lesson brain with a replayed model", () => {
         ),
         speeds: rules.speeds(),
         tune: rules.cameraTune(),
-        hit: rules.hit([[0, 0]], "{}"),
+        circle: rules.circle([[0, 0]], "{}"),
       };
       host.dispose();
       return result;
@@ -292,7 +292,7 @@ test.describe("the TS host runs the lesson brain with a replayed model", () => {
     expect(got.camera).toEqual({ type: "stay" });
     expect(got.speeds).toContain(1);
     expect(Object.keys(got.tune).length).toBeGreaterThan(3);
-    expect(got.hit).toBeNull();
+    expect(got.circle).toMatchObject({ hit: null, question: "I circled this. What is it?" });
   });
   test("a part whose report fails gets one repair through the transport and the fix comes back as a fix action", async ({
     page,

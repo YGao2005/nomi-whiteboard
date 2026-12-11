@@ -47,6 +47,13 @@ export interface Hit {
   area: Area;
 }
 
+export interface Circle {
+  hit: Hit | null;
+  area: Area;
+  question: string;
+  near: string | null;
+}
+
 export interface Report {
   step?: number;
   view?: { x: number; y: number; w: number; h: number };

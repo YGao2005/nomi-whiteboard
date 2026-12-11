@@ -195,16 +195,36 @@ test("a loop on the second slide uses that slide's own place", async ({ page }) 
   expect(prompt).not.toContain("outside the view");
 });
 
-test("a loop around both boxes asks about one of them, as the Mac does: the first of two equal things", async ({
+const askedUnsure = async (page: Page, bodies: string[]): Promise<string> => {
+  await page.getByRole("button", { name: "Transcript" }).click();
+  await expect(
+    page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]').last(),
+  ).toContainText("I circled this. What is it?");
+  await expect.poll(() => bodies.length).toBe(2);
+  await expect(page.locator(".nomi-dock")).not.toContainText("can't tell");
+  const prompt =
+    (JSON.parse(bodies[1] ?? "{}") as { messages: { content: string }[] }).messages.at(-1)?.content ?? "";
+  expect(prompt).toContain("PERSON ANSWERED: I circled this. What is it?");
+  expect(prompt).toMatch(/\nCIRCLED: the ring \[[-\d,]+\] \(slide units\) /);
+  expect(prompt).toMatch(/\bs1\b[^\n]*pen/);
+  return prompt;
+};
+
+test("a loop around two equal boxes is a tie: one question, and the tutor gets both boxes to choose from", async ({
   page,
 }) => {
   const bodies = await open(page);
   const both = { x: LEFT.x, y: LEFT.y, w: RIGHT.x + RIGHT.w - LEFT.x, h: LEFT.h };
   await loopAround(page, both, 20);
-  await askedAbout(page, bodies, LEFT, 0);
+  await ringAt(page, true);
+  const prompt = await askedUnsure(page, bodies);
+  expect(prompt).toContain("is not clearly on one thing. Near it, best first: ");
+  expect(prompt).toContain("left box [198,258,462,422]");
+  expect(prompt).toContain("right box [818,258,1082,422]");
+  expect(prompt).toContain("Name the likely one, or ask in one short line what they mean");
 });
 
-test("a loop around nothing is not guessed: a muted ring, a can't-tell chip, and no question sent", async ({
+test("a loop around nothing still asks: a muted ring, no can't-tell chip, and the tutor gets the ring", async ({
   page,
 }) => {
   const bodies = await open(page);
@@ -212,7 +232,8 @@ test("a loop around nothing is not guessed: a muted ring, a can't-tell chip, and
   await loopAround(page, empty, 10);
   const ring = await ringAt(page, true);
   expect(ring.w).toBeGreaterThan(empty.w);
-  await expect(page.locator(".nomi-dock")).toContainText("I can't tell what you circled");
-  await page.waitForTimeout(800);
-  expect(bodies).toHaveLength(1);
+  const prompt = await askedUnsure(page, bodies);
+  expect(prompt).toMatch(
+    /CIRCLED: the ring \[\d+,\d+,\d+,\d+\] \(slide units\) has none of your things inside it\. Nearest first: left box /,
+  );
 });

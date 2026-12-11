@@ -1,6 +1,6 @@
 import type { Clock } from "../clock";
 import { LessonHost, type LessonHostDeps } from "../host";
-import { defaultMode, hit, speeds } from "../rules";
+import { circle, defaultMode, speeds } from "../rules";
 import type { ModelTransport } from "../transport";
 import type {
   Action,
@@ -44,7 +44,7 @@ import {
   type Words,
 } from "./rules";
 import { LessonCamera } from "./camera";
-import { boxOf, circleQuestion, inWorld, loopOf, RING_MS } from "./circle";
+import { inWorld, loopOf, RING_MS } from "./circle";
 import { LessonSlides, playOf, slideOf, type PlayOp } from "./slides";
 import { LessonTimers } from "./timers";
 import { wordIndex, words as wordCount } from "./text";
@@ -834,17 +834,10 @@ export class LessonController {
     if (!ring) return false;
     const { board } = this.options;
     const origin = board.slideArea([slide]);
-    const report = this.slides?.reportOf(slide) ?? null;
-    const found = report === null ? null : hit(ring, report);
-    if (!found) {
-      if (origin) board.ring(inWorld(origin, boxOf(stroke.pts)), RING_MS, true);
-      this.chip({ type: "circle_missed" });
-      return true;
-    }
-    if (origin) board.ring(inWorld(origin, found.area), RING_MS, false);
-    const question = circleQuestion(found);
-    this.personSaid(question);
-    this.send({ type: "circled", text: question });
+    const found = circle(ring, this.slides?.reportOf(slide) ?? null);
+    if (origin) board.ring(inWorld(origin, found.area), RING_MS, found.hit === null);
+    this.personSaid(found.question);
+    this.send({ type: "circled", text: found.question, near: found.near });
     return true;
   }
 
