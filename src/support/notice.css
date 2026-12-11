@@ -1,0 +1,43 @@
+.nomi-support {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--nomi-space-m);
+  background: var(--nomi-background);
+  color: var(--nomi-text-primary);
+  font: var(--nomi-type-body);
+  letter-spacing: var(--nomi-track-body);
+}
+
+.nomi-support-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nomi-space-m);
+  width: min(480px, 100%);
+}
+
+.nomi-support-title {
+  margin: 0;
+  font: var(--nomi-type-h1);
+  letter-spacing: var(--nomi-track-h1);
+}
+
+.nomi-support-text {
+  margin: 0;
+  color: var(--nomi-text-secondary);
+}
+
+.nomi-support-go {
+  height: var(--nomi-control-large-height);
+  padding: 0 var(--nomi-space-l);
+  border: 0;
+  border-radius: var(--nomi-control-large-corner);
+  background: var(--nomi-primary-fill);
+  color: var(--nomi-on-primary);
+  font: var(--nomi-type-control);
+  cursor: pointer;
+}
