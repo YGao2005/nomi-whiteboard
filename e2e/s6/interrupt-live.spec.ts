@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { Learner, browserArgs } from "./learner";
 import { appendFileSync } from "node:fs";
-import { inviteCode } from "./kit";
+import { inviteCode, shotsRoot } from "./kit";
 
 const live = process.env["S6_LIVE"] === "1";
 const hostedBase = process.env["S6_BASE"] ?? "";
@@ -107,7 +107,7 @@ test("typing a question while the tutor works gets a reply, with no provider err
   }
   const rows = await rowsNow();
   const failed = rows.filter((row) => row.status !== 200 || row.error);
-  const out = join("/Users/yang/Nomi/local/design/demo/overnight/browser-shots", "b36");
+  const out = join(shotsRoot, "b36");
   mkdirSync(out, { recursive: true });
   writeFileSync(
     join(out, `${label}.json`),
