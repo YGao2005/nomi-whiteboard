@@ -53,7 +53,7 @@ done
 for licence in "$ui"/fonts/*OFL*; do
   cp "$design/Sources/NomiDesign/Fonts/$(basename "$licence")" "$licence"
 done
-(cd "$root" && pnpm exec prettier --log-level warn --write src/ui/toolbar/board-tools.json "src/ui/fonts/*OFL*")
+(cd "$root" && pnpm exec prettier --log-level warn --write src/ui/toolbar/board-tools.json "src/ui/fonts/*.md")
 
 heavy() {
   if [ -n "${NOMI_HEAVY_HELD:-}" ] || ! command -v just >/dev/null; then
