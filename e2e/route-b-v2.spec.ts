@@ -229,7 +229,8 @@ test("route B v2: the talker's sentences go to the face at once, the drawer's pa
   );
   expect(drawer.messages[1]?.content).toContain("LESSON NOW");
   expect(drawer.messages[0]?.content).toContain("Use a real picture");
-  expect(calls.filter((c) => c.path === "/ai/chat")).toHaveLength(1);
+  expect((await marks(page)).filter((m) => m.name === "pre:draw")).toHaveLength(1);
+  expect(calls.filter((c) => c.path === "/ai/chat")).toHaveLength(2);
   expect(await page.locator("[data-skeleton] .nomi-skeleton-label").count()).toBe(0);
 });
 

@@ -976,6 +976,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
           draw: gatewayDraw(gateway, code),
           fallback: plain,
           skeleton: createSkeleton(() => viewport.element),
+          speaking: () => tavusSpeaker?.speaking ?? false,
           note: mark,
         });
         return talkV2;

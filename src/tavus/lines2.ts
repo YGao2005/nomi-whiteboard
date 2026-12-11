@@ -200,7 +200,7 @@ export class Reveal {
     const out: string[] = [];
     for (let code = this.blocks[this.next]; code !== undefined; code = this.blocks[this.next]) {
       const key = this.keyOf(code);
-      const seen = key !== undefined && found(this.said, this.terms[key] ?? "", 0) >= 0;
+      const seen = this.next === 0 || (key !== undefined && found(this.said, this.terms[key] ?? "", 0) >= 0);
       if (!seen && !this.done) break;
       out.push(code);
       this.next += 1;
