@@ -38,6 +38,7 @@ import { CallWatch } from "../tavus/watch";
 import { GETTING_READY_TEXT, MIC_FIRST_TEXT, NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
 import { el } from "../ui/dom";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
+import type { LessonStatus } from "../ui/dock/status";
 import { createLessonBar, type LessonBar } from "../ui/shell/lesson-bar";
 import { createLessonSteps } from "../ui/shell/lesson-steps";
 import { createShell, type Shell } from "../ui/shell/shell";
@@ -100,6 +101,8 @@ const STEP_TITLES: Record<string, string> = {
   review: "Review",
   summary: "Summary",
 };
+
+const FACE_ROOM = 20;
 
 const lineOf = (line: LessonLine) => ({
   id: line.id,
@@ -269,13 +272,13 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   canvas.insets = () => {
     return {
       top: 72,
-      right: face.element.isConnected && face.element.dataset["state"] === "live" ? 192 : 0,
+      right: face.covers() ? shell.slots.face.offsetWidth + FACE_ROOM : 0,
       bottom: shell.dockRoom(),
       left: 0,
     };
   };
   root.append(shell.element);
-  if (options.voice === "tavus") shell.slots.top.append(face.element);
+  if (options.voice === "tavus") shell.slots.face.append(face.element);
 
   const notice = el("p", { class: "nomi-app-notice nomi-secondary-body", attrs: { role: "status" } });
   notice.hidden = true;
@@ -440,6 +443,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       tavusSpeaker = null;
       return;
     }
+    call.subscribe((event) => {
+      if (event.kind === "pal_speaking" && !event.on && event.interrupted) face.interrupted();
+    });
     relay = new TavusRelay(
       call,
       tavusSpeaker,
@@ -462,6 +468,18 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
           mark(name, detail);
         },
       },
+    );
+  };
+
+  let faceStatus: LessonStatus = "none";
+  let faceTalking = false;
+  const paintFace = () => {
+    face.look(
+      faceTalking || faceStatus === "talking"
+        ? "speaking"
+        : faceStatus === "listening"
+          ? "listening"
+          : "idle",
     );
   };
 
@@ -538,6 +556,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       if (event.kind === "user_speaking") mark(event.on ? "user:start" : "user:stop");
       if (event.kind !== "pal_speaking") return;
       mark(event.on ? "pal:start" : "pal:stop", event.interrupted ? "interrupted" : "");
+      faceTalking = event.on;
+      paintFace();
+      if (!event.on && event.interrupted) face.interrupted();
       palSpeaking = event.on;
       if (palSpeaking) for (const fn of starts.splice(0)) fn();
       palSpoke = true;
@@ -593,7 +614,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     });
   };
   const insetWatch = new MutationObserver(refitOnInsets);
-  insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state"] });
+  insetWatch.observe(face.element, { attributes: true, attributeFilter: ["data-state", "data-size"] });
   new ResizeObserver(refitOnInsets).observe(viewport.element);
   const syncPanel = () => {
     if (!controller) return;
@@ -673,6 +694,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         hears: mic === "ok" && !(options.voice === "tavus" && call === null),
         setDock: (state) => {
           shell.setDock(withoutUpgrade(state, stopped?.limit ? stopped.resetAt : undefined));
+          faceStatus = state.status;
+          paintFace();
         },
         speaking: () =>
           tavusSpeaker?.speaking === true || (speaker?.kind === "system" && window.speechSynthesis.speaking),

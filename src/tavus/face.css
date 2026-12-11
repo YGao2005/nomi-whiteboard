@@ -1,20 +1,176 @@
 .nomi-face {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 5;
-  width: 176px;
-  height: 176px;
+  --nomi-face-width: 176px;
+  --nomi-face-height: 132px;
+  position: relative;
+  pointer-events: auto;
+}
+
+@media (max-width: 999px) {
+  .nomi-face {
+    --nomi-face-width: 144px;
+    --nomi-face-height: 108px;
+  }
+}
+
+.nomi-face-tile {
+  position: relative;
+  width: var(--nomi-face-width);
+  height: var(--nomi-face-height);
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: var(--nomi-radius-l);
   background: var(--nomi-face-background);
   box-shadow: var(--nomi-face-shadow);
+  transition: box-shadow var(--nomi-duration-fade) ease-out;
 }
-.nomi-face[data-state="idle"] {
-  opacity: 0.4;
+
+.nomi-face-avatar {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 42%, #c9cdd3 0 15%, transparent 15.5%),
+    radial-gradient(ellipse 38% 30% at 50% 100%, #c9cdd3 0 99%, transparent 100%),
+    linear-gradient(#4a5058, #2f333a);
 }
+
 .nomi-face-video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.nomi-face[data-state="idle"] .nomi-face-video {
+  opacity: 0;
+}
+
+.nomi-face-label {
+  position: absolute;
+  bottom: 6px;
+  left: var(--nomi-space-xs);
+  display: flex;
+  gap: var(--nomi-space-xxs);
+  align-items: center;
+  color: #fff;
+  font: var(--nomi-type-caption);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+}
+
+.nomi-face-stopped {
+  padding: 0 6px;
+  border-radius: var(--nomi-radius-xl);
+  background: var(--nomi-warning);
+  color: #000;
+  text-shadow: none;
+}
+
+.nomi-face-stopped[hidden],
+.nomi-face [hidden] {
+  display: none;
+}
+
+.nomi-face-controls {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: var(--nomi-space-xxs);
+  opacity: 0;
+  transition: opacity var(--nomi-duration-fade) ease-out;
+}
+
+.nomi-face-tile:hover .nomi-face-controls,
+.nomi-face-tile:focus-within .nomi-face-controls {
+  opacity: 1;
+}
+
+.nomi-face-control {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 45%);
+  color: #fff;
+  cursor: pointer;
+}
+
+.nomi-face-control:hover {
+  background: rgb(0 0 0 / 65%);
+}
+
+.nomi-face[data-look="speaking"] .nomi-face-tile {
+  box-shadow:
+    0 0 0 2px var(--nomi-surface),
+    0 0 0 4px color-mix(in srgb, var(--nomi-text-primary) 55%, transparent),
+    var(--nomi-face-shadow);
+}
+
+.nomi-face[data-look="listening"] .nomi-face-tile {
+  box-shadow:
+    0 0 0 2px var(--nomi-surface),
+    0 0 0 4px var(--nomi-link),
+    var(--nomi-face-shadow);
+}
+
+.nomi-face[data-look="interrupted"] .nomi-face-tile {
+  box-shadow:
+    0 0 0 2px var(--nomi-surface),
+    0 0 0 4px var(--nomi-warning),
+    var(--nomi-face-shadow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nomi-face[data-look="speaking"] .nomi-face-tile {
+    animation: nomi-face-talk 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes nomi-face-talk {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--nomi-surface),
+      0 0 0 6px color-mix(in srgb, var(--nomi-text-primary) 25%, transparent),
+      var(--nomi-face-shadow);
+  }
+}
+
+.nomi-face[data-size="small"] .nomi-face-tile {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--nomi-radius-xl);
+  cursor: pointer;
+}
+
+.nomi-face[data-size="small"] .nomi-face-label,
+.nomi-face[data-size="small"] .nomi-face-controls {
+  display: none;
+}
+
+.nomi-face-restore {
+  display: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: var(--nomi-stroke-heavy) solid var(--nomi-divider);
+  border-radius: var(--nomi-radius-xl);
+  background: var(--nomi-surface);
+  box-shadow: var(--nomi-bar-shadow);
+  color: var(--nomi-text-secondary);
+  cursor: pointer;
+}
+
+.nomi-face-restore:hover {
+  color: var(--nomi-text-primary);
+}
+
+.nomi-face[data-size="off"] .nomi-face-tile {
+  display: none;
+}
+
+.nomi-face[data-size="off"] .nomi-face-restore {
+  display: grid;
 }

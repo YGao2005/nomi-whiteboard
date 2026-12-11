@@ -7,6 +7,7 @@ import type { TimelineState } from "./dock/timeline";
 import { TIP_ORDER, createTips, memoryStore, TIP_KEY, type TipName } from "./dock/tips";
 import { createLessonBar } from "./shell/lesson-bar";
 import { createLessonSteps } from "./shell/lesson-steps";
+import { createFace, type FaceLook, type FaceSize } from "../tavus/face";
 import { createShell, type ChromeState } from "./shell/shell";
 
 const POLICY: PanelPolicy = { width: 280, keptWidth: 480 };
@@ -248,11 +249,17 @@ export const TIMELINE_SCENARIOS: Record<string, Partial<TimelineState>> = {
   },
 };
 
+export interface FaceFixture {
+  size: FaceSize;
+  look: FaceLook;
+}
+
 export const dockFixture = (
   scenario: string,
   tip: string | null,
   timeline: string | null = null,
   chrome = false,
+  faceFixture: FaceFixture | null = null,
 ): HTMLElement => {
   const store = memoryStore();
   const first = TIP_ORDER.indexOf((tip ?? "") as TipName);
@@ -364,6 +371,14 @@ export const dockFixture = (
     shell.setTitle("How CPUs run programs");
     shell.panel.transcript.set(TURNS.map(([who, text], n) => ({ id: `t${n.toString()}`, who, text })));
     Object.assign(window, { __lessonBar: bar });
+  }
+  if (faceFixture) {
+    const face = createFace();
+    face.setSize(faceFixture.size);
+    if (faceFixture.look === "interrupted") face.interrupted();
+    else face.look(faceFixture.look);
+    shell.slots.face.append(face.element);
+    Object.assign(window, { __face: face });
   }
   shell.setDock({ ...IDLE_DOCK, ...(DOCK_SCENARIOS[scenario] ?? {}) });
   if (timeline !== null) shell.dock.timeline.set(TIMELINE_SCENARIOS[timeline] ?? {});
