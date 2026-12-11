@@ -54,6 +54,7 @@ interface Run {
   controller: AbortController;
   drawerAbort: AbortController | null;
   mayDraw: boolean;
+  fresh: number[];
   reveal: Reveal | null;
   carry: string[];
   lines: Line[];
@@ -145,6 +146,8 @@ export class TalkerV2GatewayTransport implements ModelTransport {
   private author: Author | null = null;
   private readonly waiters: (() => void)[] = [];
   private readonly verdicts = new Map<number, Promise<Step | null>>();
+  private readonly played = new Set<number>();
+  private broken: number | null = null;
   private begun = false;
   private asked = "";
 
@@ -179,6 +182,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       controller: new AbortController(),
       drawerAbort: null,
       mayDraw: false,
+      fresh: [],
       reveal: null,
       carry: [],
       lines: [],
@@ -267,39 +271,40 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       });
   }
 
-  private stepNow(k: number): Step | undefined {
+  private authored(): Step[] {
     const author = this.author;
-    return author
-      ? stepsOfBlocks(author.blocks, author.finished).find((s) => s.k === k && s.complete)
-      : undefined;
+    return author ? stepsOfBlocks(author.blocks, author.finished) : [];
+  }
+
+  private stepNow(k: number): boolean {
+    return this.authored().some((s) => s.k === k && s.complete);
   }
 
   private verified(k: number): Promise<Step | null> {
-    let verdict = this.verdicts.get(k);
-    if (!verdict) {
-      const author = this.author;
-      const steps = author ? stepsOfBlocks(author.blocks, author.finished) : [];
-      const step = steps.find((s) => s.k === k);
-      const code = steps
-        .filter((s) => s.k <= k)
-        .flatMap((s) => s.blocks)
-        .map((b) => `\`\`\`js\n${b}\`\`\`\n`)
-        .join("");
-      verdict = (this.options.check ?? passThrough)(code).then(
-        (result) => (step && (result.steps.find((c) => c.k === k)?.faults.length ?? 0) === 0 ? step : null),
-        () => null,
-      );
-      this.verdicts.set(k, verdict);
-    }
+    const steps = this.authored();
+    const step = steps.find((s) => s.k === k);
+    const cached = this.verdicts.get(k);
+    if (cached) return cached;
+    const code = steps
+      .filter((s) => s.k <= k)
+      .flatMap((s) => s.blocks)
+      .map((b) => `\`\`\`js\n${b}\`\`\`\n`)
+      .join("");
+    const verdict = (this.options.check ?? passThrough)(code).then(
+      (result) => (step && (result.steps.find((c) => c.k === k)?.faults.length ?? 0) === 0 ? step : null),
+      () => null,
+    );
+    if (step?.complete) this.verdicts.set(k, verdict);
     return verdict;
   }
 
-  private async stepReady(k: number): Promise<Step | null> {
+  private async plan(part: number): Promise<{ all: Step[]; fresh: Step[] } | null> {
     const deadline = performance.now() + STEP_WAIT_MS;
     for (;;) {
-      if (this.stepNow(k)) return this.verified(k);
+      const author = this.author;
+      if (!author || (this.broken !== null && this.broken <= part)) return null;
       const left = deadline - performance.now();
-      if (!this.author || this.author.finished || left <= 0) return null;
+      if (this.stepNow(part) || author.finished || left <= 0) break;
       await new Promise<void>((resolve) => {
         const off = this.after(resolve, left);
         this.waiters.push(() => {
@@ -308,6 +313,16 @@ export class TalkerV2GatewayTransport implements ModelTransport {
         });
       });
     }
+    const all: Step[] = [];
+    for (let k = 1; k <= part; k += 1) {
+      const step = await this.verified(k);
+      if (!step) {
+        if (this.authored().some((s) => s.k === k)) this.broken = k;
+        return null;
+      }
+      all.push(step);
+    }
+    return { all, fresh: all.filter((s) => !this.played.has(s.k)) };
   }
 
   private async go(run: Run, first: boolean, fallBack: () => void): Promise<void> {
@@ -322,16 +337,22 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     if (part !== null && this.author) {
       const waits = !this.stepNow(part) && !this.author.finished;
       if (waits) this.options.waiting?.(true);
-      const step = await this.stepReady(part);
+      const plan = await this.plan(part);
       if (waits) this.options.waiting?.(false);
       if (run.closed) return;
-      if (step) {
-        const reveal = new Reveal(step.labels);
+      if (plan) {
+        const shown = plan.all.filter((s) => !this.played.has(s.k) || s.k === part);
+        const labels = shown.flatMap((s) => s.labels);
+        const reveal = new Reveal(labels);
         run.reveal = reveal;
-        run.carry = reveal.arrive(step.blocks);
-        this.options.skeleton?.plan(step.labels);
-        this.note("step:play", `${part.toString()} ${step.labels.join(" | ").slice(0, 80)}`);
-        context = `${base}\nPICTURE READY: idea: step ${part.toString()} of the picture ${part > 1 ? "adds" : "shows"} ${step.labels.join(", ")}\nterms: ${step.labels.join(", ")}`;
+        run.fresh = plan.fresh.map((s) => s.k);
+        run.carry = reveal.arrive(plan.fresh.flatMap((s) => s.blocks));
+        this.options.skeleton?.plan(labels);
+        this.note(
+          "step:play",
+          `${run.fresh.join("+")} of ${part.toString()} ${labels.join(" | ").slice(0, 80)}`,
+        );
+        context = `${base}\nPICTURE READY: idea: step ${part.toString()} of the picture ${part > 1 ? "adds" : "shows"} ${plan.all.at(-1)?.labels.join(", ") ?? ""}\nterms: ${labels.join(", ")}`;
       } else {
         run.mayDraw = true;
         this.note("step:none", part.toString());
@@ -397,6 +418,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       this.note("pen:block", String(run.penned));
       run.penned += 1;
       this.push(run, `\`\`\`js\n${code}\`\`\`\n`);
+      if (run.penned === 1) for (const k of run.fresh) this.played.add(k);
       for (const at of run.reveal?.termsOf(code) ?? []) this.options.skeleton?.drop(at);
     }
   }

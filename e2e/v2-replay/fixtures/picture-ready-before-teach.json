@@ -1,129 +1,190 @@
 {
-  "topic": "How does a cache speed up reads?",
-  "endAt": 70,
-  "learner": [
+ "topic": "How does a cache speed up reads?",
+ "endAt": 80,
+ "learner": [
+  {
+   "afterQuestion": 1,
+   "delay": 3,
+   "say": "I know it is in cells"
+  }
+ ],
+ "responses": [
+  {
+   "route": "/ai/chat",
+   "role": "drawer",
+   "headersAt": 400,
+   "blocks": [
     {
-      "afterQuestion": 1,
-      "delay": 3,
-      "say": "I know it's in cells"
+     "at": 2500,
+     "code": "slide(\"Cache and store\", 3);\nthing(\"s1_store\", 3, (g, t) => { g.strokeStyle = \"#e07a1f\"; g.lineWidth = 4; g.strokeRect(760, 300, 240 * K.seg(t, 0, 1) + 1, 120); K.tag(g, \"store\", [880, 360]); });"
+    },
+    {
+     "at": 4000,
+     "code": "thing(\"s2_cache\", 3, (g, t) => { g.strokeStyle = \"#2f6fdf\"; g.lineWidth = 4; g.strokeRect(300, 300, 240 * K.seg(t, 0, 1) + 1, 120); K.tag(g, \"cache\", [420, 360]); });"
+    },
+    {
+     "at": 5500,
+     "code": "thing(\"s3_hit\", 2, (g, t) => { g.strokeStyle = \"#2f9e6a\"; g.lineWidth = 4; g.beginPath(); g.moveTo(540, 360); g.lineTo(540 + 220 * K.seg(t, 0, 1), 360); g.stroke(); K.tag(g, \"hit\", [650, 330]); });"
     }
-  ],
-  "responses": [
+   ]
+  },
+  {
+   "route": "/talk",
+   "headersAt": 500,
+   "events": [
     {
-      "route": "/talk",
-      "events": [
-        {
-          "at": 600,
-          "name": "draw",
-          "data": {
-            "frame": "new",
-            "idea": "a cache sits between a fast reader and a slow store",
-            "terms": ["cache", "store"]
-          }
-        },
-        {
-          "at": 700,
-          "name": "end",
-          "data": {}
-        }
-      ]
+     "at": 800,
+     "name": "say",
+     "data": {
+      "text": "Before I draw how a cache works, what do you already know about it?"
+     }
     },
     {
-      "route": "/ai/chat",
-      "role": "drawer",
-      "headersAt": 400,
-      "blocks": [
-        {
-          "at": 1500,
-          "code": "slide(\"Cache and store\", 3);\nthing(\"cache\", 3, (g, t) => { g.strokeStyle = \"#2f6fdf\"; g.lineWidth = 4; g.strokeRect(300, 300, 240 * K.seg(t, 0, 1) + 1, 120); K.tag(g, \"cache\", [420, 360]); });"
-        },
-        {
-          "at": 3000,
-          "code": "thing(\"store\", 2, (g, t) => { g.strokeStyle = \"#e07a1f\"; g.lineWidth = 4; g.strokeRect(760, 300, 240 * K.seg(t, 0, 1) + 1, 120); K.tag(g, \"store\", [880, 360]); });"
-        }
-      ]
+     "at": 1000,
+     "name": "ask",
+     "data": {
+      "format": "talk",
+      "question": "Before I draw how a cache works, what do you already know about it?"
+     }
     },
     {
-      "route": "/talk",
-      "headersAt": 500,
-      "events": [
-        {
-          "at": 800,
-          "name": "say",
-          "data": {
-            "text": "Let us start with what you already know."
-          }
-        },
-        {
-          "at": 1000,
-          "name": "ask",
-          "data": {
-            "format": "open",
-            "question": "How does a computer remember things?"
-          }
-        },
-        {
-          "at": 1100,
-          "name": "done",
-          "data": {}
-        },
-        {
-          "at": 1200,
-          "name": "end",
-          "data": {}
-        }
-      ]
+     "at": 1100,
+     "name": "done",
+     "data": {}
     },
     {
-      "route": "/talk",
-      "headersAt": 500,
-      "events": [
-        {
-          "at": 800,
-          "name": "say",
-          "data": {
-            "text": "A store keeps data in cells, and every read has to walk to the right cell."
-          }
-        },
-        {
-          "at": 1050,
-          "name": "say",
-          "data": {
-            "text": "That walk is slow, so a cache keeps a small copy of popular data close by."
-          }
-        },
-        {
-          "at": 1300,
-          "name": "say",
-          "data": {
-            "text": "Look at the cache on the board, it sits in front of the store."
-          }
-        },
-        {
-          "at": 1550,
-          "name": "say",
-          "data": {
-            "text": "A read asks the cache first, and the answer comes back fast on a hit."
-          }
-        },
-        {
-          "at": 1800,
-          "name": "say",
-          "data": {
-            "text": "On a miss the cache asks the store, then keeps the answer for next time."
-          }
-        },
-        {
-          "at": 2050,
-          "name": "done",
-          "data": {}
-        },
-        {
-          "at": 2150,
-          "name": "end",
-          "data": {}
-        }
-      ]
+     "at": 1200,
+     "name": "end",
+     "data": {}
     }
-  ]
+   ]
+  },
+  {
+   "route": "/talk",
+   "headersAt": 500,
+   "events": [
+    {
+     "at": 800,
+     "name": "say",
+     "data": {
+      "text": "Cells, yes, that is where reads start."
+     }
+    },
+    {
+     "at": 1000,
+     "name": "done",
+     "data": {}
+    },
+    {
+     "at": 1100,
+     "name": "end",
+     "data": {}
+    }
+   ]
+  },
+  {
+   "route": "/talk",
+   "headersAt": 500,
+   "events": [
+    {
+     "at": 800,
+     "name": "say",
+     "data": {
+      "text": "A store keeps data in cells, and every read has to walk to the right one."
+     }
+    },
+    {
+     "at": 1050,
+     "name": "say",
+     "data": {
+      "text": "Look at the store on the board, it holds everything."
+     }
+    },
+    {
+     "at": 1300,
+     "name": "say",
+     "data": {
+      "text": "That walk is slow."
+     }
+    },
+    {
+     "at": 1500,
+     "name": "done",
+     "data": {}
+    },
+    {
+     "at": 1600,
+     "name": "end",
+     "data": {}
+    }
+   ]
+  },
+  {
+   "route": "/talk",
+   "headersAt": 500,
+   "events": [
+    {
+     "at": 800,
+     "name": "say",
+     "data": {
+      "text": "So a cache keeps a small copy of popular data close by."
+     }
+    },
+    {
+     "at": 1050,
+     "name": "say",
+     "data": {
+      "text": "A read asks the cache first."
+     }
+    },
+    {
+     "at": 1300,
+     "name": "say",
+     "data": {
+      "text": "A hit comes back fast."
+     }
+    },
+    {
+     "at": 1500,
+     "name": "done",
+     "data": {}
+    },
+    {
+     "at": 1600,
+     "name": "end",
+     "data": {}
+    }
+   ]
+  },
+  {
+   "route": "/talk",
+   "headersAt": 500,
+   "events": [
+    {
+     "at": 800,
+     "name": "say",
+     "data": {
+      "text": "On a miss the cache asks the store, then keeps the answer for next time."
+     }
+    },
+    {
+     "at": 1050,
+     "name": "say",
+     "data": {
+      "text": "That is why the same page loads faster the second time."
+     }
+    },
+    {
+     "at": 1500,
+     "name": "done",
+     "data": {}
+    },
+    {
+     "at": 1600,
+     "name": "end",
+     "data": {}
+    }
+   ]
+  }
+ ]
 }

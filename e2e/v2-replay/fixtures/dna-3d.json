@@ -1,0 +1,176 @@
+{
+ "topic": "What does the DNA double helix look like in 3D?",
+ "endAt": 100,
+ "learner": [
+  {
+   "afterQuestion": 1,
+   "delay": 3,
+   "say": "I think it is a twisted ladder"
+  }
+ ],
+ "responses": [
+  {
+   "route": "/ai/chat",
+   "role": "drawer",
+   "headersAt": 400,
+   "blocks": [
+    {
+     "at": 17900,
+     "code": "const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 100), BOX = { x: 300, y: 84, w: 680, h: 580 };\nconst TURNS = 2.5, PH = 2.2, H = 6;\nconst P = (u, ph) => { const a = Math.PI * 2 * TURNS * u + ph; return [Math.cos(a), -H / 2 + H * u, Math.sin(a)]; };\nconst pa = [], pb = [];\nfor (let i = 0; i <= 100; i++) { pa.push(P(i / 100, 0)); pb.push(P(i / 100, PH)); }\nconst sa = K.path(pa, 0.09, 0x2f6fdf), sb = K.path(pb, 0.09, 0xe07a1f);\nK.light.position.set(5, 8, 10);\nslide(\"DNA double helix in 3D\", 3);\nthing(\"s1_strand\", 4, (g, t) => {\n  sa.scale.setScalar(K.seg(t, 0, 1.5)); sb.scale.setScalar(K.seg(t, 0.5, 2));\n  cam.position.set(0, 0.5, 13); cam.lookAt(0, 0, 0);\n  const place = K.view3d(g, cam, BOX);\n  if (t > 2.2) place.tag(g, \"two strands\", P(0.5, 0), { r: 0.3, side: \"W\" });\n});"
+    },
+    {
+     "at": 20500,
+     "code": "const cols = [0x2f9e6a, 0xd94f4f, 0xe0b81f, 0x8a4fd9];\nconst rungs = [];\nfor (let i = 1; i < 20; i++) {\n  const u = i / 20, A = P(u, 0), B = P(u, PH), M = [(A[0] + B[0]) / 2, A[1], (A[2] + B[2]) / 2];\n  const c1 = cols[i % 4], c2 = cols[(i + 2) % 4];\n  rungs.push(K.rod(A, M, 0.06, c1), K.rod(M, B, 0.06, c2));\n}\nthing(\"s2_rung\", 5, (g, t) => {\n  sa.scale.setScalar(1); sb.scale.setScalar(1);\n  rungs.forEach((r, k) => r.scale.setScalar(K.seg(t, 0.2 + k * 0.05, 0.6 + k * 0.05)));\n  cam.position.set(0, 0.5, 13); cam.lookAt(0, 0, 0);\n  const place = K.view3d(g, cam, BOX);\n  if (t > 3) place.tag(g, \"base pairs\", [0, 0.3, 0], { r: 0.3, side: \"E\" });\n});"
+    },
+    {
+     "at": 22600,
+     "code": "const u0 = 0.5, a0 = Math.PI * 2 * TURNS * u0;\nconst majorY = -H / 2 + H * u0;\nconst arrMaj = K.arrow(P(u0, PH), P(u0, Math.PI * 2), 0xffffff, 0.04);\nthing(\"s3_groove\", 5, (g, t) => {\n  sa.scale.setScalar(1); sb.scale.setScalar(1);\n  rungs.forEach(r => r.scale.setScalar(1));\n  const s = K.seg(t, 0, 3);\n  cam.position.set(13 * Math.sin(s * 0.9), 1 + s, 13 * Math.cos(s * 0.9)); cam.lookAt(0, 0, 0);\n  const place = K.view3d(g, cam, BOX);\n  if (t > 3.2) {\n    place.tag(g, \"wide groove\", P(0.35, PH * 0.5 + Math.PI), { r: 0.3, side: \"E\" });\n    place.tag(g, \"narrow groove\", P(0.7, PH * 0.5), { r: 0.3, side: \"W\" });\n  }\n});"
+    }
+   ]
+  },
+  {
+   "route": "/talk",
+   "headersAt": 500,
+   "events": [
+    {
+     "at": 800,
+     "name": "say",
+     "data": {
+      "text": "Before I draw the DNA helix, what do you already know about it?"
+     }
+    },
+    {
+     "at": 1000,
+     "name": "ask",
+     "data": {
+      "format": "talk",
+      "question": "Before I draw the DNA helix, what do you already know about it?"
+     }
+    },
+    {
+     "at": 1100,
+     "name": "done",
+     "data": {}
+    },
+    {
+     "at": 1200,
+     "name": "end",
+     "data": {}
+    }
+   ]
+  },
+  {
+   "route": "/talk",
+   "headersAt": 500,
+   "events": [
+    {
+     "at": 800,
+     "name": "say",
+     "data": {
+      "text": "Cells, yes, that is where reads start."
+     }
+    },
+    {
+     "at": 1000,
+     "name": "done",
+     "data": {}
+    },
+    {
+     "at": 1100,
+     "name": "end",
+     "data": {}
+    }
+   ]
+  },
+  {
+   "route": "/talk",
+   "headersAt": 500,
+   "events": [
+    {
+     "at": 800,
+     "name": "say",
+     "data": {
+      "text": "A DNA molecule is two long strands twisting around each other."
+     }
+    },
+    {
+     "at": 1050,
+     "name": "say",
+     "data": {
+      "text": "Look at the two strands, one blue and one orange."
+     }
+    },
+    {
+     "at": 1300,
+     "name": "say",
+     "data": {
+      "text": "They wind around a shared axis."
+     }
+    },
+    {
+     "at": 1500,
+     "name": "done",
+     "data": {}
+    },
+    {
+     "at": 1600,
+     "name": "end",
+     "data": {}
+    }
+   ]
+  },
+  {
+   "route": "/talk",
+   "headersAt": 500,
+   "events": [
+    {
+     "at": 800,
+     "name": "say",
+     "data": {
+      "text": "Between the strands sit the base pairs."
+     }
+    },
+    {
+     "at": 1050,
+     "name": "say",
+     "data": {
+      "text": "Each rung joins one base on each strand."
+     }
+    },
+    {
+     "at": 1500,
+     "name": "done",
+     "data": {}
+    },
+    {
+     "at": 1600,
+     "name": "end",
+     "data": {}
+    }
+   ]
+  },
+  {
+   "route": "/talk",
+   "headersAt": 500,
+   "events": [
+    {
+     "at": 800,
+     "name": "say",
+     "data": {
+      "text": "The spiral leaves a wide groove and a narrow groove."
+     }
+    },
+    {
+     "at": 1500,
+     "name": "done",
+     "data": {}
+    },
+    {
+     "at": 1600,
+     "name": "end",
+     "data": {}
+    }
+   ]
+  }
+ ]
+}
