@@ -258,7 +258,8 @@ test("there are two first-run tips, one at a time, and each goes on a click or o
 test("a tip goes away by itself after 6 seconds, and the next tip waits a quiet time before it gets its own 6 seconds", async ({
   page,
 }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01"));
   await open(page, "dock=talking&tip=chat");
   const tip = page.locator(".nomi-coach-tip");
   await expect(tip).toContainText("Type to answer");
@@ -357,7 +358,8 @@ test("'Want a hint?' is a small popover over the lightbulb: the question stays, 
 });
 
 test("the hint popover leaves after 6 seconds or on any action", async ({ page }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01"));
   await open(page, "dock=offer&tip=none&chrome=1");
   const offer = page.locator(".nomi-dock-offer");
   await expect(offer).toBeVisible();
