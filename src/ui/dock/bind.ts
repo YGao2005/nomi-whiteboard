@@ -37,7 +37,7 @@ export interface LessonControllerLike {
   subscribe: (listener: () => void) => () => void;
   submit: (text: string) => void;
   answer: (text: string) => void;
-  run: (name: "hint") => void;
+  run: (name: "hint" | "stuck") => void;
   finishDrawing: () => void;
   dropHeard: () => void;
   act: (action: never) => void;
@@ -98,6 +98,7 @@ export const dockStateOf = (ui: LessonUiLike, flags: EarsFlags, karaoke = true):
         button: ui.notice.button,
         disabled: ui.notice.disabled,
         fault: ui.lane === "failed_offline" ? "offline" : ui.lane.startsWith("failed_") ? "error" : null,
+        hint: isHintAction(ui.notice.action),
       }
     : null;
   return {
@@ -207,6 +208,9 @@ export const bindLessonUi = ({
     },
     onCatchUp: () => {
       onCatchUp?.();
+    },
+    onLost: () => {
+      controller.run("stuck");
     },
   };
   const stop = controller.subscribe(refresh);

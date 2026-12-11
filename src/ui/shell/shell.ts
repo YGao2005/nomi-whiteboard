@@ -69,6 +69,8 @@ export interface Shell {
 const SIDE = 16;
 const GAP = 8;
 const TOGGLE = 28;
+const PANEL_MIN = 160;
+const COMPACT_HEIGHT = 720;
 const RAISE = 52;
 
 const browserStore = (): TipStore => {
@@ -180,16 +182,25 @@ export const createShell = ({
     const after = menu ? SIDE + menu.element.offsetWidth + GAP : SIDE;
     const before = room - SIDE - lessonBar.offsetWidth - (lessonBar.offsetWidth > 0 ? GAP : 0) - width;
     root.style.setProperty("--nomi-toolbar-left", px(Math.min(Math.max((room - width) / 2, after), before)));
-    const dockTop = dock.element.hidden ? SIDE : dockBottom() + dock.restHeight() + GAP;
-    root.style.setProperty("--nomi-panel-bottom", px(dockTop));
     const barBottom = lessonBar.offsetHeight > 0 ? lessonBar.offsetTop + lessonBar.offsetHeight : 0;
     const above = barBottom > 0 ? barBottom : SIDE + TOGGLE;
     root.style.setProperty("--nomi-face-top", px(above + GAP));
-    const faceBottom = faceSlot.offsetHeight > 0 ? faceSlot.offsetTop + faceSlot.offsetHeight : 0;
-    root.style.setProperty(
-      "--nomi-panel-top",
-      px(Math.max(barBottom, faceBottom) + (titlebar?.offsetHeight ?? 0)),
-    );
+    const compact =
+      chrome !== undefined &&
+      panel.model.isOpen &&
+      faceSlot.childElementCount > 0 &&
+      root.clientHeight < COMPACT_HEIGHT;
+    root.dataset["chatCompact"] = String(compact);
+    const faceBottom = !compact && faceSlot.offsetHeight > 0 ? faceSlot.offsetTop + faceSlot.offsetHeight : 0;
+    const panelTop = Math.max(barBottom, faceBottom) + (titlebar?.offsetHeight ?? 0);
+    root.style.setProperty("--nomi-panel-top", px(panelTop));
+    const height = root.clientHeight;
+    const cardTop = dock.element.hidden
+      ? height
+      : dock.element.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    const clear = dock.element.hidden ? SIDE : height - cardTop + GAP;
+    const roomy = height - panelTop - 2 * GAP - PANEL_MIN;
+    root.style.setProperty("--nomi-panel-bottom", px(Math.max(SIDE, Math.min(clear, roomy))));
   };
   new ResizeObserver(placeChrome).observe(root);
   new ResizeObserver(placeChrome).observe(lessonBar);
@@ -221,9 +232,11 @@ export const createShell = ({
     onCatchUp: () => {
       onFollow(true);
     },
+    onLost: () => undefined,
     ...dockEvents,
   });
   dockSlot.append(dock.element);
+  new ResizeObserver(placeChrome).observe(dock.element);
   canvas.addEventListener(
     "pointerdown",
     () => {
@@ -244,6 +257,7 @@ export const createShell = ({
     toggle.hidden = panel.model.isOpen || dock.state().running;
   };
   panel.model.subscribe(syncToggle);
+  panel.model.subscribe(placeChrome);
   syncToggle();
 
   return {

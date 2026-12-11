@@ -515,6 +515,21 @@
   display: none;
 }
 
+.nomi-shell[data-chat-compact="true"] .nomi-shell-face {
+  top: calc(var(--nomi-panel-top) - var(--nomi-titlebar-height) + var(--nomi-space-xs) + 8px);
+  right: calc(340px - var(--nomi-space-xs) - 44px);
+  z-index: 6;
+}
+
+.nomi-shell[data-chat-compact="true"] .nomi-face .nomi-face-tile {
+  width: 28px;
+  height: 28px;
+}
+
+.nomi-shell[data-chat-compact="true"] .nomi-side-panel-title {
+  padding-left: 44px;
+}
+
 .nomi-shell-face {
   position: absolute;
   top: var(--nomi-face-top, var(--nomi-space-s));

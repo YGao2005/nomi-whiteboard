@@ -260,7 +260,7 @@ test("a pen answer: Draw turns the pen on, a mouse stroke lands on the slide, Do
   await page.waitForTimeout(1500);
   await draw.click();
   await expect(draw).toHaveAttribute("aria-pressed", "true");
-  const frame = await page.locator(".viewport iframe").boundingBox();
+  const frame = await page.locator(".viewport iframe").last().boundingBox();
   if (!frame) throw new Error("no board");
   await page.mouse.move(frame.x + frame.width * 0.3, frame.y + frame.height * 0.5);
   await page.mouse.down();
@@ -303,4 +303,20 @@ test("a demo invite at its daily limit is told plainly, with no Upgrade button",
   await expect(notice.getByRole("button")).toBeHidden();
   await expect(page.getByRole("button", { name: "Upgrade" })).toHaveCount(0);
   await page.screenshot({ path: "test-results/b25-after.png" });
+});
+
+test("in a real lesson the nudge shows when Nomi stops, and a press sends the stuck event so Nomi explains again", async ({
+  page,
+}) => {
+  await page.goto(`${REPLAY}&autostart=1`);
+  await expect(page.locator(".nomi-dock-caption")).toContainText("Guess first", { timeout: 60_000 });
+  const nudge = page.getByRole("button", { name: "Lost? Explain it again" });
+  await expect(nudge).toBeVisible({ timeout: 30_000 });
+  await nudge.click();
+  await expect(nudge).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => window.__app.marks().some((m) => m.name === "lost")))
+    .toBe(true);
+  await expect(page.locator("#app")).toHaveAttribute("data-lane", /writing|thinking/, { timeout: 15_000 });
+  await expect(page.locator(".nomi-dock-caption")).not.toContainText("Guess first", { timeout: 15_000 });
 });

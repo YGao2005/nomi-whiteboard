@@ -330,3 +330,47 @@ test.describe("the card floats", () => {
     });
   }
 });
+
+test("'Want a hint?' is a small popover over the lightbulb: the question stays, the lightbulb is the only hint control", async ({
+  page,
+}) => {
+  await open(page, "dock=offer&tip=none&chrome=1");
+  await expect(page.locator(".nomi-dock-caption")).toHaveText(
+    "Where would you put a cache for a busy read API?",
+  );
+  await expect(page.locator(".nomi-dock-notice")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Hint", exact: true })).toBeHidden();
+  const offer = page.locator(".nomi-dock-offer");
+  await expect(offer).toBeVisible();
+  await expect(offer).toHaveText("Want a hint?");
+  await page.waitForTimeout(400);
+  const card = await page.locator(".nomi-dock").boundingBox();
+  const bulb = await page.getByRole("button", { name: "Get a hint" }).boundingBox();
+  const caret = await page.locator(".nomi-dock-offer-caret").boundingBox();
+  const box = await offer.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual((card?.y ?? 0) + 1);
+  const caretX = (caret?.x ?? 0) + (caret?.width ?? 0) / 2;
+  expect(Math.abs(caretX - ((bulb?.x ?? 0) + (bulb?.width ?? 0) / 2))).toBeLessThanOrEqual(4);
+  await page.getByRole("button", { name: "Get a hint" }).click();
+  await expect(offer).toBeHidden();
+  expect(await events(page)).toEqual(["hint"]);
+});
+
+test("the hint popover leaves after 6 seconds or on any action", async ({ page }) => {
+  await page.clock.install();
+  await open(page, "dock=offer&tip=none&chrome=1");
+  const offer = page.locator(".nomi-dock-offer");
+  await expect(offer).toBeVisible();
+  await page.clock.runFor(5800);
+  await expect(offer).toBeVisible();
+  await page.clock.runFor(400);
+  await expect(offer).toBeHidden();
+  await open(page, "dock=offer&tip=none&chrome=1");
+  await expect(offer).toBeVisible();
+  await page.keyboard.press("Shift");
+  await expect(offer).toBeHidden();
+  await open(page, "dock=offer&tip=none&chrome=1");
+  await expect(offer).toBeVisible();
+  await page.mouse.click(200, 200);
+  await expect(offer).toBeHidden();
+});
