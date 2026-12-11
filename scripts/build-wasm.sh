@@ -14,5 +14,6 @@ if ! "$wasm_bindgen" --version 2>/dev/null | grep -q " $version\$"; then
 fi
 ln -sfn "$core" "$crate/nomi-core"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$crate/target}"
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$core=/nomi-core --remap-path-prefix=$root=/web"
 cargo build --manifest-path "$crate/Cargo.toml" --release --target wasm32-unknown-unknown
 "$wasm_bindgen" --target web --out-dir "$crate/pkg" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/nomi_lesson_wasm.wasm"
