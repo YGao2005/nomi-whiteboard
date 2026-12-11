@@ -102,6 +102,7 @@ export interface LessonAppOptions {
   onNote?: (name: string, detail?: string) => void;
   onboarding?: { kind: SessionKind };
   notice?: string;
+  speech?: boolean;
 }
 
 export interface LessonApp {
@@ -193,6 +194,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let ears: (Ears & { muted: boolean }) | undefined;
   let deepgram: DeepgramVoice | null = null;
   let voices: FallbackSpeaker | null = null;
+  let browserVoice: BrowserSpeaker | null = null;
   let talker: TalkerTransport | null = null;
   let talkV2: TalkerV2GatewayTransport | null = null;
   let lane: NoticeLane | null = null;
@@ -648,6 +650,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       controller.alwaysListen(mic === "ok" && ears !== undefined);
     }
     tell(text);
+    if (options.speech === true && deepgram === null && browserVoice) {
+      void upgradeVoice(switcher, browserVoice);
+    }
   };
 
   const faceOverText = (reason: EndReason): string =>
@@ -684,9 +689,8 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     tell(VOICE_DOWN);
   };
 
-  const openDeepgram = async (browser: BrowserSpeaker): Promise<void> => {
-    progress.begin("mic");
-    const voice = new DeepgramVoice({
+  const makeVoice = (): DeepgramVoice =>
+    new DeepgramVoice({
       link: speechLink({ url: gateway, code }),
       onBarge: () => {
         mark("barge-in");
@@ -699,6 +703,39 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onNote: mark,
     });
+
+  const upgradeVoice = async (switcher: FallbackSpeaker, browser: BrowserSpeaker): Promise<void> => {
+    const voice = makeVoice();
+    try {
+      await voice.open();
+    } catch (error) {
+      voice.close();
+      mark("voice-upgrade-failed", error instanceof Error ? error.message.slice(0, 80) : "");
+      if (error instanceof SpeechError && error.refused?.limit === true) budgetOut(error.refused);
+      return;
+    }
+    if (ended) {
+      voice.close();
+      return;
+    }
+    mark("voice-upgraded");
+    deepgram = voice;
+    voices = new FallbackSpeaker(voice.speaker, browser);
+    switcher.queue(voices);
+    ears?.stop();
+    ears = voice.ears;
+    mic = "ok";
+    controller?.useEars(ears);
+    if (controller) {
+      bindDock(controller, true);
+      controller.alwaysListen(false);
+      controller.alwaysListen(true);
+    }
+  };
+
+  const openDeepgram = async (browser: BrowserSpeaker): Promise<void> => {
+    progress.begin("mic");
+    const voice = makeVoice();
     try {
       await voice.open();
     } catch (error) {
@@ -732,6 +769,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   const speakerFor = async (chosen: () => void): Promise<void> => {
     if (options.voice === "none") return;
     const browser = new BrowserSpeaker();
+    browserVoice = browser;
     speaker = browser;
     if (options.voice === "browser") {
       useBrowserEars();

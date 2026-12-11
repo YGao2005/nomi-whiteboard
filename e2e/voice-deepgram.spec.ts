@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { open } from "./support/entry";
 import { dayLimitSocket, deepgram, speak, ticket, ticketRefused, type Rig } from "./support/deepgram";
 import {
+  FACE_ENDED,
   RESET,
   RESET_CLOCK,
   dayLimit,
@@ -13,6 +14,7 @@ import {
   spoken,
   status,
   toast,
+  typeText,
   type Script,
 } from "./support/rehearse";
 
@@ -281,4 +283,23 @@ test("?voice=deepgram wins over a server that names the browser", async ({ page 
   await reach(page);
   await firstAudio(page);
   expect(dg.sockets).toHaveLength(1);
+});
+
+test("the face minutes run out and speech is on: the lesson goes on with Aura and Deepgram ears, not the browser's", async ({
+  page,
+}) => {
+  const { dg, roles } = await begin(page, {
+    served: { ...SERVED, tavus: true, voice: "tavus" },
+    query: "&cap=30",
+  });
+  await reach(page);
+  await expect(toast(page)).toHaveText(FACE_ENDED, { timeout: 45_000 });
+  await expect.poll(() => dg.sockets.length, { timeout: 20_000 }).toBe(1);
+  await expect.poll(async () => (await names(page, "voice-upgraded")).length).toBe(1);
+  const before = roles().length;
+  await typeText(page, "why does it work?");
+  await expect.poll(() => roles().length, { timeout: 30_000 }).toBeGreaterThan(before);
+  await expect.poll(() => dg.speaks.map((s) => s.text), { timeout: 30_000 }).toContain("Voice only now.");
+  expect(await spoken(page)).not.toContain("Voice only now.");
+  await expect(page.locator("#app")).toHaveAttribute("data-app", "running");
 });

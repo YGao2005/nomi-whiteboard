@@ -47,6 +47,14 @@ flowchart LR
 4. Tavus provides the face and voice (Phoenix), turn taking and barge-in (Sparrow), and perception (Raven-2, with callouts off). Perception tools are attached to each call. Their notes go to the tutor as plain notes: a raised hand, a confused face, what is on the shared board.
 5. The board runtime is a sandboxed iframe that runs the drawing code. It draws 2D shapes, 3D scenes (three.js), packs of pictures and icons, and it places labels so they do not overlap.
 
+### Voice
+
+Each invite has a voice, named by the gateway in `/status`. `tavus` is the video tutor above. `deepgram` needs no Tavus: the browser streams the microphone to the gateway, which relays it to Deepgram, and each tutor line comes back from the gateway as Aura speech. `browser` is the last resort: the browser's own speech and recognition. A lesson starts on `deepgram` when Tavus is off or out of minutes, and it falls back to `browser` if the gateway's speech routes fail. `?voice=` overrides the choice for a test.
+
+- **Ticket, not key.** The gateway holds the Deepgram key. The page asks `POST /speech/ticket` with the invite code and gets a ticket that works once for about 30 seconds. The listen socket (`/speech/listen?ticket=`) uses it, and the gateway checks the ticket and the page's origin. Tutor lines are `POST /speech/speak` with the invite code.
+- **The gateway meters it.** Listening and speaking are charged to the invite's daily budget, like the tutor's own calls. A spent day ends the lesson with the same card.
+- **Interruptions.** The microphone is opened with echo cancellation and stays open while Nomi speaks. Three real words within four seconds stop Nomi and become your turn. Nomi's own words and fillers (um, mm) never count. If the browser gives no echo cancellation, only silence goes to Deepgram while Nomi speaks and just after. Typing and drawing work as they do with the other voices.
+
 ### Design decisions
 
 - **One clock, in the browser.** One model decides what to say and what to draw, and the drawing must land when a part is named. So the browser owns the timing of speech and ink. Tavus speaks the exact lines through `conversation.echo` and does not decide anything about the lesson.
@@ -78,7 +86,7 @@ pnpm dev
 | `/ui.html`                                     | nothing   | The component gallery.                                         |
 | `/`                                            | nothing   | An older replay page (`replay.html` on the hosted site).       |
 
-Replay names: `caching-draw` (drawn slides), `caching` (a core test deck), `choices` (answer chips). Useful query options: `autostart=1`, `topic=`, `voice=tavus|browser|none`, `video=0`, `cap=<seconds>`, `gw=<gateway url>`.
+Replay names: `caching-draw` (drawn slides), `caching` (a core test deck), `choices` (answer chips). Useful query options: `autostart=1`, `topic=`, `voice=tavus|deepgram|browser|none`, `video=0`, `cap=<seconds>`, `gw=<gateway url>`.
 
 ## Tests
 
@@ -101,6 +109,7 @@ No GitHub Actions run on this repository. Run the tests on your computer.
 | `src/app/`                               | `lesson.html`: the start hand-off, the lesson graph, the canvas.                                                         |
 | `src/lesson/`                            | The lesson host over the wasm engine, the model transports, and `controller/` (turns, slides, camera, pen, timers).      |
 | `src/tavus/`                             | The Tavus face call: Daily room, event relay, speaker, perception notes, talker.                                         |
+| `src/voice/`                             | The Deepgram voice: mic capture, the listen socket, Aura speech, and the barge-in rule.                                  |
 | `src/sketch/`, `src/canvas/`             | The learner's pen and shapes; the pan, zoom and 3D orbit viewport.                                                       |
 | `src/host/`                              | The frame and messages for the board runtime.                                                                            |
 | `src/pictures/`                          | Picture needs, the gateway picture source, the Cache Storage shelf.                                                      |

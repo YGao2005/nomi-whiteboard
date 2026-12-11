@@ -40,16 +40,18 @@ const voiceOf = (value: string | null): VoiceMode => askedVoice(value) ?? "tavus
 interface VoicePlan {
   voice: VoiceMode;
   notice: boolean;
+  speech: boolean;
 }
 
 const planVoice = (choice: Chosen): VoicePlan => {
   const asked = askedVoice(params.get("voice"));
-  if (choice.mode !== "invite") return { voice: asked ?? "tavus", notice: false };
+  if (choice.mode !== "invite") return { voice: asked ?? "tavus", notice: false, speech: false };
   const wanted = asked ?? choice.voice ?? "tavus";
+  const speech = choice.speech === true;
   if (wanted === "tavus" && choice.face === false) {
-    return { voice: choice.speech === true ? "deepgram" : "browser", notice: true };
+    return { voice: speech ? "deepgram" : "browser", notice: true, speech };
   }
-  return { voice: wanted, notice: false };
+  return { voice: wanted, notice: false, speech };
 };
 
 const decks = {
@@ -111,6 +113,7 @@ const launch = async (
     ...(replay ? { replay } : {}),
     ...(plan ? { onboarding: { kind: "lesson" as const } } : {}),
     ...(plan?.notice ? { notice: `${NO_FACE} The lesson goes on with voice only.` } : {}),
+    ...(plan?.speech ? { speech: true } : {}),
     tavus: {
       capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : "600")),
       ...(routeA ? { route: "a" as const } : {}),
