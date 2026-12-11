@@ -83,7 +83,6 @@ export const createShell = ({
   canvas,
   onFollow,
   onZoom,
-  onBack,
   onSend,
   onTyping,
   dock: dockEvents = {},
@@ -96,7 +95,6 @@ export const createShell = ({
   const corner = createCornerControls({
     onFollow,
     onZoom,
-    onBack,
     ...(onUndo ? { onUndo } : {}),
     ...(onRedo ? { onRedo } : {}),
     withMenu: chrome !== undefined,
