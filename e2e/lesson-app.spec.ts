@@ -272,10 +272,10 @@ test("a pen answer: Draw turns the pen on, a mouse stroke lands on the slide, Do
   await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pen");
   await done.click();
   await page.getByRole("button", { name: "Chat", exact: true }).click();
-  await expect(page.locator('[data-thread="transcript"] [data-who="person"]').last()).toContainText(
-    "Drew an answer",
-    { timeout: 15_000 },
-  );
+  const drawn = page.locator('[data-thread="transcript"] [data-who="person"]').last();
+  await expect(drawn).toHaveAttribute("data-kind", "drawing", { timeout: 15_000 });
+  await expect(drawn).toContainText("Your drawing");
+  await expect(drawn.locator(".nomi-transcript-ink path")).toHaveCount(1);
   await expect(draw).toBeHidden();
   await expect(page.locator(".viewport")).toHaveAttribute("data-drag", "pan");
   expect(problems.filter((line) => !/three\.js|deprecated/i.test(line))).toEqual([]);

@@ -142,9 +142,10 @@ const askedAbout = async (page: Page, bodies: string[], expected: Box, slot: num
   expect(ring.w).toBeCloseTo(expected.w, 0);
   expect(ring.h).toBeCloseTo(expected.h, 0);
   await page.getByRole("button", { name: "Chat", exact: true }).click();
-  await expect(
-    page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]').last(),
-  ).toContainText("I circled the left box");
+  const circled = page.locator('.nomi-transcript[data-thread="transcript"] [data-who="person"]').last();
+  await expect(circled).toHaveAttribute("data-kind", "circle");
+  await expect(circled.locator(".nomi-transcript-chip")).toHaveText("the left box");
+  await expect(circled).toContainText("What is it?");
   await expect.poll(() => bodies.length).toBe(2);
   const prompt = (JSON.parse(bodies[1] ?? "{}") as { messages: { content: string }[] }).messages.at(
     -1,

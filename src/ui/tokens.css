@@ -166,6 +166,7 @@
   --nomi-sidebar: #f7f7f7;
   --nomi-surface: #ffffff;
   --nomi-control-fill: #26251e0f;
+  --nomi-bubble-fill: #ecece9;
   --nomi-hover-fill: #26251e08;
   --nomi-selected-fill: #26251e1f;
   --nomi-divider: #26251e1a;
@@ -222,6 +223,7 @@
   --nomi-sidebar: #171717;
   --nomi-surface: #262626;
   --nomi-control-fill: #2f2f2f;
+  --nomi-bubble-fill: #393939;
   --nomi-hover-fill: #ffffff0f;
   --nomi-selected-fill: #ffffff1f;
   --nomi-divider: #ffffff14;

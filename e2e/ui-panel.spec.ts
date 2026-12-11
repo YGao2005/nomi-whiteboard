@@ -226,3 +226,143 @@ test.describe("lesson page chrome", () => {
     );
   });
 });
+
+test.describe("chat transcript", () => {
+  const openChat = async (page: Page, size: [number, number], chat = "lesson", theme = "light") => {
+    await page.setViewportSize({ width: size[0], height: size[1] });
+    const problems = await open(
+      page,
+      `dock=talking&tip=none&chrome=1&face=full&look=idle&chat=${chat}${theme === "dark" ? "&theme=dark" : ""}`,
+    );
+    await page
+      .getByRole("toolbar", { name: "Lesson" })
+      .getByRole("button", { name: "Chat", exact: true })
+      .click();
+    return problems;
+  };
+  const gap = (page: Page) =>
+    page
+      .locator('.nomi-transcript[data-thread="transcript"]')
+      .evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight);
+
+  for (const theme of ["light", "dark"]) {
+    test(`your words sit in a visible bubble on the right and Nomi's words are plain on the left (${theme})`, async ({
+      page,
+    }) => {
+      const problems = await openChat(page, [1280, 800], "lesson", theme);
+      await page.waitForTimeout(400);
+      const panel = await page.locator(".nomi-side-panel-card").boundingBox();
+      const typed = page.locator('.nomi-transcript-line[data-kind="typed"] .nomi-transcript-bubble');
+      await typed.scrollIntoViewIfNeeded();
+      const bubble = await typed.boundingBox();
+      if (!panel || !bubble) throw new Error("no boxes");
+      expect(Math.round(bubble.x + bubble.width)).toBeGreaterThan(Math.round(panel.x + panel.width - 24));
+      expect(bubble.x).toBeGreaterThan(panel.x + 40);
+      const fill = await typed.evaluate((node) => getComputedStyle(node).backgroundColor);
+      const ground = await page
+        .locator(".nomi-side-panel-card")
+        .evaluate((node) => getComputedStyle(node).backgroundColor);
+      expect(fill).not.toBe(ground);
+      expect(fill).not.toBe("rgba(0, 0, 0, 0)");
+      const nomi = page.locator('.nomi-transcript-line[data-who="nomi"] .nomi-transcript-text').first();
+      expect(await nomi.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+      await expect(page.locator('.nomi-transcript-line[data-kind="voice"] .nomi-transcript-via')).toHaveCount(
+        1,
+      );
+      await expect(page.locator('.nomi-transcript-line[data-kind="choice"]')).toContainText("Your answer");
+      await expect(
+        page.locator('.nomi-transcript-line[data-kind="circle"] .nomi-transcript-chip'),
+      ).toHaveText("the green add box");
+      await expect(
+        page.locator('.nomi-transcript-line[data-kind="drawing"] .nomi-transcript-ink path'),
+      ).toHaveCount(2);
+      await expect(page.locator('.nomi-transcript-line[data-kind="question"]').first()).toContainText(
+        "Question",
+      );
+      await expect(page.locator('.nomi-transcript-line[data-kind="hint"]')).toContainText("Hint");
+      await expect(page.locator(".nomi-transcript-cut")).toHaveText("Stopped");
+      await expect(page.locator('.nomi-transcript-line[data-who="note"]')).toContainText(
+        "Nomi could not answer.",
+      );
+      expect(problems).toEqual([]);
+    });
+  }
+
+  test("each new slide starts with a row you can click, and it sends the board to that slide", async ({
+    page,
+  }) => {
+    await openChat(page, [1280, 800]);
+    const rows = page.locator(".nomi-transcript-slide");
+    await expect(rows).toHaveCount(4);
+    await expect(rows.nth(1)).toContainText("Two boxes");
+    await expect(rows.nth(1).locator("time")).toHaveText(/2:16/);
+    await rows.nth(1).scrollIntoViewIfNeeded();
+    await rows.nth(1).click();
+    await page.locator('.nomi-transcript-line[data-kind="circle"] .nomi-transcript-chip').click();
+    expect(await page.evaluate(() => (window as unknown as { __chatGo: string[] }).__chatGo)).toEqual([
+      "t3s1",
+      "t3s1:area",
+    ]);
+  });
+
+  test("the chat follows new words, stops when you scroll up, and Jump to latest brings it back", async ({
+    page,
+  }) => {
+    await openChat(page, [900, 600]);
+    expect(await gap(page)).toBeLessThan(2);
+    const jump = page.getByRole("button", { name: "Jump to latest" });
+    await expect(jump).toHaveAttribute("data-shown", "false");
+    await page.locator('.nomi-transcript[data-thread="transcript"]').evaluate((node) => {
+      node.scrollTop = 0;
+    });
+    await expect(jump).toHaveAttribute("data-shown", "true");
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __transcript: { set: (lines: object[]) => void };
+        __chatLesson: object[];
+      };
+      w.__transcript.set([...w.__chatLesson, { id: "t11-0", who: "nomi", text: "One more line." }]);
+    });
+    expect(
+      await page.locator('.nomi-transcript[data-thread="transcript"]').evaluate((node) => node.scrollTop),
+    ).toBe(0);
+    await expect(page.locator('.nomi-transcript-fresh[data-on="true"]')).toHaveCount(1);
+    await jump.click();
+    await expect.poll(() => gap(page)).toBeLessThan(2);
+    await expect(jump).toHaveAttribute("data-shown", "false");
+  });
+
+  test("Nomi's live line is kept from screen readers until it is done, and the empty chat says what comes", async ({
+    page,
+  }) => {
+    await openChat(page, [1280, 800], "live");
+    const live = page.locator(".nomi-transcript-line[data-live]");
+    await expect(live).toHaveAttribute("aria-hidden", "true");
+    await expect(live).toHaveAttribute("aria-current", "true");
+    await page.goto("/ui.html?dock=talking&tip=none&chrome=1&chat=empty");
+    await page
+      .getByRole("toolbar", { name: "Lesson" })
+      .getByRole("button", { name: "Chat", exact: true })
+      .click();
+    await expect(page.locator('.nomi-transcript-list[data-empty="true"]')).toBeVisible();
+  });
+
+  test("copying a stretch of the chat copies the words, not the labels or times", async ({ page }) => {
+    await openChat(page, [1280, 800]);
+    const copied = await page.evaluate(() => {
+      const list = document.querySelector(".nomi-transcript-list");
+      if (!list) return "";
+      const range = document.createRange();
+      range.selectNodeContents(list);
+      const selection = getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      return selection?.toString() ?? "";
+    });
+    expect(copied).toContain("Each step has to finish inside one beat.");
+    expect(copied).toContain("wait, what's the red X?");
+    expect(copied).not.toContain("Your answer");
+    expect(copied).not.toContain("Stopped");
+    expect(copied).not.toMatch(/\d:\d\d/);
+  });
+});
