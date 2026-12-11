@@ -208,6 +208,8 @@ export const createShell = ({
   root.append(panel.element);
   const dock = createLessonDock({
     tips,
+    tipHost: root,
+    tipTarget: () => toolbar?.tile("draw") ?? null,
     timeline,
     ...(micLevel ? { level: micLevel } : {}),
     onSubmit: (text) => {

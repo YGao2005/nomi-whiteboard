@@ -243,12 +243,12 @@ test("the card has no Transcript button and the toggle is hidden while the lesso
 });
 
 test("there are two first-run tips, one at a time, and each goes on a click or on use", async ({ page }) => {
-  await open(page, "dock=talking&tip=chat");
+  await open(page, "dock=talking&tip=chat&chrome=1");
   const tip = page.locator(".nomi-coach-tip");
   await expect(tip).toHaveCount(1);
   await expect(tip).toContainText("Type to answer or ask. Press C.");
   await page.keyboard.press("c");
-  await expect(tip).toContainText("Circle anything on the board to ask about it.");
+  await expect(tip).toContainText("Press P, then circle anything on the board to ask about it.");
   await tip.click();
   await expect(tip).toHaveCount(0);
   await open(page, "dock=question&tip=none");
@@ -259,23 +259,71 @@ test("a tip goes away by itself after 6 seconds, and the next tip waits a quiet 
   page,
 }) => {
   await page.clock.install();
-  await open(page, "dock=talking&tip=chat");
+  await open(page, "dock=talking&tip=chat&chrome=1");
   const tip = page.locator(".nomi-coach-tip");
   await expect(tip).toContainText("Type to answer");
-  await page.clock.runFor(5900);
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 100));
+  await page.clock.runFor(5000);
   await expect(tip).toContainText("Type to answer");
-  await page.clock.runFor(200);
+  await page.clock.runFor(1200);
   await expect(tip).toHaveCount(0);
   await page.clock.runFor(29_000);
   await expect(tip).toHaveCount(0);
   await page.clock.runFor(1500);
-  await expect(tip).toContainText("Circle anything");
+  await expect(tip).toContainText("circle anything");
   await page.clock.runFor(6100);
   await expect(tip).toHaveCount(0);
 });
 
+const centreX = (box: { x: number; width: number }) => box.x + box.width / 2;
+
+const attached = async (page: Page, tip: string, anchor: string, side: "above" | "below") => {
+  const bubble = page.locator(`.nomi-coach-tip[data-tip="${tip}"]`);
+  await expect(bubble).toHaveAttribute("data-side", side);
+  const box = await bubble.boundingBox();
+  const near = await page.locator(anchor).boundingBox();
+  const caret = await bubble.locator(".nomi-coach-tip-caret").boundingBox();
+  const view = page.viewportSize();
+  if (!box || !near || !caret || !view) throw new Error("the tip or its anchor has no box");
+  const gap = side === "above" ? near.y - (box.y + box.height) : box.y - (near.y + near.height);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(6);
+  expect(Math.abs(centreX(caret) - centreX(near))).toBeLessThanOrEqual(2);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  return { box, near };
+};
+
+for (const width of [900, 1280]) {
+  test(`the circle tip hangs under the Draw tool with its arrow up at it, and the chat tip stays on the dock (${width.toString()}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, "dock=talking&tip=circle&chrome=1");
+    const { box, near } = await attached(page, "circle", '.nomi-tool[data-tool="draw"]', "below");
+    const toolbar = await page.locator(".nomi-toolbar").boundingBox();
+    const dock = await page.locator(".nomi-dock").boundingBox();
+    if (!toolbar || !dock) throw new Error("the toolbar or the dock has no box");
+    expect(near.y + near.height).toBeLessThanOrEqual(toolbar.y + toolbar.height);
+    expect(box.y + box.height).toBeLessThan(dock.y);
+    await page.setViewportSize({ width: width === 900 ? 1280 : 900, height: 800 });
+    await attached(page, "circle", '.nomi-tool[data-tool="draw"]', "below");
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, "dock=talking&tip=chat&chrome=1");
+    const onDock = await attached(page, "chat", ".nomi-dock", "above");
+    expect(onDock.box.y).toBeGreaterThan(toolbar.y + toolbar.height);
+  });
+}
+
+test("a circle tip with no Draw tool on the screen waits instead of pointing at the dock", async ({
+  page,
+}) => {
+  await open(page, "dock=talking&tip=circle");
+  await expect(page.locator(".nomi-coach-tip")).toHaveCount(0);
+});
+
 test("an answer by row or by typing takes the shown tip away", async ({ page }) => {
-  await open(page, "dock=question&tip=chat");
+  await open(page, "dock=question&tip=chat&chrome=1");
   await expect(page.locator(".nomi-coach-tip")).toContainText("Type to answer");
   await page.getByRole("button", { name: "At a CDN" }).click();
   await expect(page.locator(".nomi-coach-tip")).not.toContainText("Type to answer");

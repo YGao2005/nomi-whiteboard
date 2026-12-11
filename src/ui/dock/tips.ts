@@ -4,7 +4,19 @@ export type TipName = (typeof TIP_ORDER)[number];
 
 export const TIP_TEXTS: Record<TipName, string> = {
   chat: "Type to answer or ask. Press C.",
-  circle: "Circle anything on the board to ask about it.",
+  circle: "Press P, then circle anything on the board to ask about it.",
+};
+
+export type TipTarget = "dock" | "draw-tool";
+
+export interface TipPlace {
+  target: TipTarget;
+  side: "above" | "below";
+}
+
+export const TIP_PLACES: Record<TipName, TipPlace> = {
+  chat: { target: "dock", side: "above" },
+  circle: { target: "draw-tool", side: "below" },
 };
 
 export interface TipStore {
@@ -17,6 +29,7 @@ export interface TipContext {
   running: boolean;
   questionOpen: boolean;
   hears: boolean;
+  placed: (name: TipName) => boolean;
 }
 
 export const TIP_KEY = "nomi.lesson.tips";
@@ -49,9 +62,9 @@ export const createTips = (store: TipStore): Tips => {
     for (const listener of listeners) listener();
   };
   return {
-    current: ({ running }) => {
+    current: ({ running, placed }) => {
       if (!running || quiet) return null;
-      return TIP_ORDER.find((name) => !seen.has(name)) ?? null;
+      return TIP_ORDER.find((name) => !seen.has(name) && placed(name)) ?? null;
     },
     text: (name) => TIP_TEXTS[name],
     see: (name) => {
