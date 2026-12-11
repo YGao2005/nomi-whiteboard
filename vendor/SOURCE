@@ -1,4 +1,5 @@
 Synced from the Nomi repository, main at 0985cf77d plus the branch nomi-hackathon-b31-new-slides (d02210434), by scripts/sync-core.sh.
+vendor/board-runtime/ re-synced from Nomi main at 0b3132b01 (board text, labels and frames).
 
 vendor/board-runtime/  from apps/board-runtime/ (without test/)
 vendor/packs/          from packs/ (anatomy@2, health-icons@3, tabler@2), not changed by this sync
