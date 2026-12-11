@@ -57,8 +57,14 @@ const TALK = [
 
 type Calls = { path: string; body: string }[];
 
-const prepare = async (page: Page, drawMs: number, talkStatus = 200): Promise<Calls> => {
+const prepare = async (
+  page: Page,
+  drawMs: number,
+  talkStatus = 200,
+  talks: string[] = [TALK],
+): Promise<Calls> => {
   const calls: Calls = [];
+  let talked = 0;
   await page.route(`${GATEWAY}/**`, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
@@ -81,7 +87,7 @@ const prepare = async (page: Page, drawMs: number, talkStatus = 200): Promise<Ca
       return route.fulfill({
         status: 200,
         headers: { ...cors, "content-type": "text/event-stream" },
-        body: TALK,
+        body: talks[Math.min(talked++, talks.length - 1)] ?? TALK,
       });
     }
     if (path === "/ai/chat") {
@@ -237,4 +243,28 @@ test("route B v2: when the talk call is refused, the default route B transport a
   await expect
     .poll(() => calls.filter((c) => c.path === "/ai/chat").length, { timeout: 30_000 })
     .toBeGreaterThan(0);
+});
+
+test("route B v2: a learner turn that cuts the call does not cancel the drawer, the next call pushes its parts", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const second = [event("say", { text: "Good, let us go on." }), event("done", {}), event("end", {})].join("");
+  const calls = await prepare(page, 6000, 200, [TALK, second]);
+  await start(page);
+  await speakAll(page, 1);
+  await expect.poll(async () => (await marks(page)).some((m) => m.name === "drawer:start")).toBe(true);
+  await emit(page, "conversation.user.started_speaking");
+  await emit(page, "conversation.user.stopped_speaking");
+  await emit(page, "conversation.utterance", { role: "user", speech: "hmm I think the big one" });
+  await expect
+    .poll(() => calls.filter((c) => c.path === "/talk").length, { timeout: 30_000 })
+    .toBeGreaterThan(1);
+  await expect
+    .poll(async () => (await marks(page)).filter((m) => m.name === "pen:block").length, { timeout: 30_000 })
+    .toBe(2);
+  const seen = await marks(page);
+  expect(seen.some((m) => m.name === "drawer:adopted")).toBe(true);
+  expect(seen.some((m) => m.name === "drawer:failed")).toBe(false);
+  expect(calls.filter((c) => c.path === "/ai/chat")).toHaveLength(1);
 });
