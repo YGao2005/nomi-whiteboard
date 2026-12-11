@@ -310,13 +310,13 @@ export const lessonContext = (
   return base.slice(0, Math.max(0, CONTEXT_MOST - extra.length)) + extra;
 };
 
-export const askFixed = (text: string): string =>
+const askFixed = (text: string): string =>
   text.replace(/<ask\b([^>]*)\bformat="([^"]*)"/, (whole, before: string, format: string) => {
     if (!format.includes("|")) return whole;
     return `<ask${before}format="${text.includes("<option") ? "choice" : "talk"}"`;
   });
 
-export const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
+const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
 export class TalkerTransport implements ModelTransport {
   private readonly turns: Turn[] = [];
