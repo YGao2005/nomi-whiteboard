@@ -1,5 +1,6 @@
 import type { Fixtures } from "../lesson/types";
 import type { DailyFactory } from "../tavus/daily";
+import type { TalkerFeed } from "../tavus/talker";
 import { DirectTransport } from "../direct/anthropic";
 import { DirectTavus, OWN_KEYS_MAX_SECONDS } from "../direct/tavus";
 import { GATEWAY_URL } from "../keys/providers";
@@ -52,6 +53,7 @@ const root = document.getElementById("app");
 if (!root) throw new Error("the page has no app element");
 const gateway = params.get("gw") ?? GATEWAY_URL;
 const replayName = params.get("replay");
+const routeA = params.get("route") === "a";
 
 const launch = async (choice: Chosen | null, inviteCode: string, startNow: boolean): Promise<void> => {
   let noteMark: (name: string, detail?: string) => void = () => undefined;
@@ -77,7 +79,14 @@ const launch = async (choice: Chosen | null, inviteCode: string, startNow: boole
     voice: replayName ? voiceOf(params.get("voice") ?? "none") : voiceOf(params.get("voice")),
     ...(replay ? { replay } : {}),
     tavus: {
-      capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : "140")),
+      capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : routeA ? "120" : "140")),
+      ...(routeA ? { route: "a" as const } : {}),
+      ...(params.get("micfirst") === "1" ? { micFirst: true } : {}),
+      ...(params.has("hidden") ? { hiddenMs: Number(params.get("hidden")) * 1000 } : {}),
+      ...(params.has("idle") ? { idleMs: Number(params.get("idle")) * 1000 } : {}),
+      ...((window as { __talkerFeed?: TalkerFeed }).__talkerFeed
+        ? { feed: () => (window as unknown as { __talkerFeed: TalkerFeed }).__talkerFeed }
+        : {}),
       ...(own ? { gateway: new DirectTavus(own.tavus) } : {}),
       video: params.get("video") !== "0",
       ...(fakeMic ? { audioSource: fakeMic.track } : {}),
