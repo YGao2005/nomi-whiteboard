@@ -400,7 +400,12 @@
   position: absolute;
   top: var(--nomi-space-s);
   left: var(--nomi-toolbar-left, 50%);
-  z-index: 11;
+}
+
+.nomi-shell-menu,
+.nomi-shell-toolbar,
+.nomi-shell-lessonbar {
+  z-index: 13;
 }
 
 .nomi-shell-properties {
