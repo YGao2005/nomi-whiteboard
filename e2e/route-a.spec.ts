@@ -591,12 +591,17 @@ test("the first turn waits until the face is joined and its audio plays, and the
 }) => {
   await prepare(page);
   await page.getByRole("button", { name: "Start lesson" }).click();
-  await expect(page.getByText("Your tutor is joining...")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.nomi-app-step[data-step="join"][data-state="now"]')).toHaveText(
+    "Your tutor is joining",
+    { timeout: 20_000 },
+  );
   await expect.poll(() => page.evaluate(() => window.__app.call?.phase)).toBe("live");
   await page.waitForTimeout(1500);
   expect((await sent(page, "conversation.respond")).length).toBe(0);
   await emit(page, "system.pal_present");
-  await expect(page.getByText("Almost ready...")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.nomi-app-step[data-step="join"]')).toHaveAttribute("data-state", "done", {
+    timeout: 10_000,
+  });
   await expect
     .poll(async () => (await sent(page, "conversation.respond")).map((p) => p["text"]))
     .toEqual([BEGIN]);

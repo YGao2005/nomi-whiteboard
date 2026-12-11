@@ -42,15 +42,7 @@ import { gatewayDraw, realtimeFeed, sseFeed, TalkerTransport, type TalkerFeed } 
 import { createSkeleton } from "../tavus/skeleton";
 import { TalkerV2GatewayTransport } from "../tavus/talker2";
 import { CallWatch } from "../tavus/watch";
-import {
-  ALMOST_READY_TEXT,
-  CONNECTING_TEXT,
-  JOINING_TEXT,
-  MIC_FIRST_TEXT,
-  NO_MIC_TEXT,
-  probeMic,
-  type MicState,
-} from "../tavus/mic";
+import { MIC_FIRST_TEXT, NO_MIC_TEXT, probeMic, type MicState } from "../tavus/mic";
 import { el } from "../ui/dom";
 import type { TranscriptLine } from "../ui/panel/transcript";
 import { bindLessonUi, type Binding, type LessonControllerLike } from "../ui/dock/bind";
@@ -63,12 +55,13 @@ import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
 import { coreChange } from "../sketch/core";
 import { gated, heldClock } from "./gated";
 import { LessonCanvas } from "./lesson-canvas";
+import { createStartProgress, tapModel } from "./start-progress";
 
 export type VoiceMode = "tavus" | "browser" | "none";
 
 const SPEECH_START_MS = 1500;
 const AUDIBLE_MS = 6000;
-const COVER_MS = 15_000;
+const PRESENT_MS = 8000;
 const SEEN_KEPT = 3;
 
 export interface LessonAppOptions {
@@ -455,9 +448,38 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     begin,
     notice,
   );
+  const progress = createStartProgress({
+    note: mark,
+    onLeave: () => {
+      if (!ended) cover.hidden = true;
+    },
+  });
+  card.append(progress.element);
+  viewport.element.append(progress.hint);
+  canvas.onDrawing = (what) => {
+    progress.drawing(what);
+  };
   const cover = el("div", { class: "nomi-app-cover" }, card);
   shell.element.append(cover);
   root.dataset["app"] = "idle";
+  const topicNow = () => input.value.trim() || topic;
+  const retry = async (): Promise<void> => {
+    await call?.end("leave");
+    const again = new URL(location.href);
+    again.searchParams.set("topic", topicNow());
+    again.searchParams.set("autostart", "1");
+    location.assign(again);
+  };
+  const failStart = (step: Parameters<typeof progress.fail>[0], text: string, again?: () => void) => {
+    progress.fail(
+      step,
+      text,
+      again ??
+        (() => {
+          void retry();
+        }),
+    );
+  };
 
   const finish = async (outcome: LessonOutcome | null) => {
     if (ended) return;
@@ -476,6 +498,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     shell.setDock({ running: false });
     bar?.element.remove();
     steps.element.remove();
+    progress.element.hidden = true;
+    progress.hint.hidden = true;
+    delete card.dataset["progress"];
     shell.boardMenu?.setUndoTurn(null);
     card.querySelector("h1")?.replaceChildren("Lesson ended");
     card.querySelector(".nomi-app-lede")?.replaceChildren(stopped?.text ?? "Thanks for learning with Nomi.");
@@ -510,20 +535,26 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     }
     const tavus = options.tavus ?? {};
     if (tavus.micFirst) say(MIC_FIRST_TEXT);
-    const video = tavus.micFirst ? false : await Promise.resolve(tavus.video ?? true);
-    mic = typeof tavus.audioSource === "object" ? "ok" : await probeMic(video);
-    mark("mic", mic);
-    if (mic !== "ok") {
-      banner.textContent = NO_MIC_TEXT;
-      banner.hidden = false;
-    }
-    say(CONNECTING_TEXT);
+    progress.begin("mic");
+    const asked = Promise.resolve(tavus.micFirst ? false : (tavus.video ?? true));
+    if (typeof tavus.audioSource !== "object") mic = await probeMic(await asked);
+    const video = Promise.all([asked, tavus.audioSource]).then(([on]) => {
+      mark("mic", mic);
+      progress.done("mic");
+      say("");
+      if (mic !== "ok") {
+        banner.textContent = NO_MIC_TEXT;
+        banner.hidden = false;
+      }
+      progress.begin("connect");
+      return on;
+    });
     const media = {
       audioSource: mic === "ok" ? (tavus.audioSource ?? true) : false,
       video,
     };
     if (tavus.route === "a") {
-      await routeA(browser, media);
+      await routeA(browser, { audioSource: media.audioSource, video: await video });
       return;
     }
     const tavusGateway = tavus.gateway ?? httpGateway({ url: gateway, code });
@@ -533,6 +564,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       daily: tavus.daily ?? realDaily,
       capSeconds: tavus.capSeconds ?? 140,
       ...media,
+      onMark: callStep,
       onTrack: (kind, track) => {
         face.attach(kind, track);
       },
@@ -543,6 +575,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       onEnd: (reason) => {
         mark("call-ended", reason);
         stopFaceTools();
+        faceGone();
         if (reason !== "leave" && !ended) {
           fallback?.fallBack();
           controller?.alwaysListen(false);
@@ -564,20 +597,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     chosen();
     try {
       await call.start();
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 8000);
-        const off = call?.subscribe((event) => {
-          if (event.kind === "present") {
-            clearTimeout(timer);
-            off?.();
-            resolve();
-          }
-        });
-      });
+      await faceReady(call);
     } catch (error) {
       const described = describeStartError(error);
       mark("call-failed", described.code);
       tell(`${described.message} The lesson goes on with voice only.`);
+      progress.fail("connect", `${described.message} The lesson goes on with voice only.`);
       switcher.fallBack();
       face.element.remove();
       call = null;
@@ -587,8 +612,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     call.subscribe((event) => {
       if (event.kind === "pal_speaking" && !event.on && event.interrupted) face.interrupted();
     });
-    startFaceTools(call, media.video);
-    lane = startNoticeLane(call, media.video, () =>
+    const camera = await video;
+    startFaceTools(call, camera);
+    lane = startNoticeLane(call, camera, () =>
       controller?.state.questionOpen ? (controller.state.caption ?? "") : "",
     );
     relay = new TavusRelay(
@@ -704,6 +730,34 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   };
   let localVideo: MediaStreamTrack | null = null;
 
+  const callStep = (name: string) => {
+    if (name !== "created") return;
+    progress.done("connect");
+    progress.begin("join");
+  };
+
+  const faceGone = () => {
+    if (controller) syncPanel();
+  };
+
+  const faceReady = async (live: TavusCall): Promise<void> => {
+    live.subscribe((event) => {
+      if (event.kind === "pal_speaking" && event.on) progress.spoke();
+    });
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, PRESENT_MS);
+      const off = live.subscribe((event) => {
+        if (event.kind === "present") {
+          clearTimeout(timer);
+          off();
+          resolve();
+        }
+      });
+    });
+    mark("face:audible", await audible(AUDIBLE_MS));
+    progress.done("join");
+  };
+
   const routeA = async (
     browser: BrowserSpeaker,
     media: {
@@ -722,6 +776,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       daily: tavus.daily ?? realDaily,
       capSeconds: tavus.capSeconds ?? 120,
       ...media,
+      onMark: callStep,
       onTrack: (kind, track) => {
         face.attach(kind, track);
       },
@@ -737,6 +792,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         face.clear();
         face.element.remove();
         switcher.fallBack();
+        faceGone();
         if (!ended) tell("The face call ended. The lesson goes on with voice only.");
       },
     });
@@ -747,6 +803,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       const described = describeStartError(error);
       mark("call-failed", described.code);
       tell(`${described.message} The lesson goes on with voice only.`);
+      progress.fail("connect", `${described.message} The lesson goes on with voice only.`);
       switcher.fallBack();
       face.element.remove();
       stopFace.hidden = true;
@@ -813,7 +870,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       feed,
       noticed: () => lane?.lines() ?? [],
       draw: gatewayDraw(gateway, code),
-      topic: input.value.trim() || topic,
+      topic: topicNow(),
       live: () => live.phase === "live",
       onFaceStart: (fn) => {
         starts.push(fn);
@@ -834,35 +891,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       note: mark,
     });
-    say(JOINING_TEXT);
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, 8000);
-      const off = live.subscribe((event) => {
-        if (event.kind === "present") {
-          clearTimeout(timer);
-          off();
-          resolve();
-        }
-      });
-    });
-    mark("face:audible", await audible(AUDIBLE_MS));
-    say(ALMOST_READY_TEXT);
-  };
-
-  const holdCover = (live: TavusCall) => {
-    cover.hidden = false;
-    const done = () => {
-      cover.hidden = true;
-      off();
-      clearTimeout(timer);
-    };
-    const timer = setTimeout(done, COVER_MS);
-    const off = live.subscribe((event) => {
-      if (event.kind === "pal_speaking" && event.on) {
-        mark("first-voice");
-        done();
-      }
-    });
+    await faceReady(live);
   };
 
   const audible = (ms: number): Promise<string> =>
@@ -909,6 +938,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     if (!controller) return;
     refitOnInsets();
     const ui = controller.state;
+    if (call?.phase !== "live" && (ui.liveLine !== null || ui.visibleTranscript.length > 0)) progress.spoke();
     if (talker) setFaceVoice(ui.words === "voice");
     shell.corner.setFollowing(ui.following);
     const chatLine = chatLineOf(ui.frames);
@@ -945,16 +975,18 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     begun = true;
     begin.disabled = true;
     root.dataset["app"] = "starting";
-    say("Starting the board...");
+    say("");
+    card.dataset["progress"] = "";
+    card.querySelector("h1")?.replaceChildren(topicNow());
+    progress.begin("board");
     try {
       mark("click:start");
-      if (options.voice === "tavus") say(CONNECTING_TEXT);
       await load();
       await canvas.ready();
       const prompt = options.prompt ?? (options.replay ? undefined : await loadPromptAssets());
       const realClock = options.clock ?? new RealClock();
       const pictures = options.pictures ? await openPictures(options.pictures) : undefined;
-      say(options.voice === "tavus" ? CONNECTING_TEXT : "Starting the lesson...");
+      progress.done("board");
       let chosen: () => void = () => undefined;
       const picked = new Promise<void>((resolve) => {
         chosen = resolve;
@@ -967,7 +999,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         talkV2 = new TalkerV2GatewayTransport({
           url: gateway,
           code,
-          topic: () => input.value.trim() || topic,
+          topic: () => topicNow(),
           draw: gatewayDraw(gateway, code),
           fallback: plain,
           skeleton: createSkeleton(() => viewport.element),
@@ -980,10 +1012,23 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         (options.replay
           ? new ReplayTransport({ fixtures: options.replay, clock: realClock })
           : (talker ?? noted(routeBTransport(), () => lane?.lines() ?? [])));
-      const transport = tapFailures(gated(base, joined), (failure) => {
+      const watched = tapModel(base, {
+        opened: () => {
+          mark("model:open");
+          progress.begin("plan");
+        },
+        first: () => {
+          mark("model:first");
+          progress.done("plan");
+        },
+      });
+      const transport = tapFailures(gated(watched, joined), (failure) => {
         mark("model-failed", failure.detail.slice(0, 80));
         stopped = failure;
         tell(failure.text);
+        failStart("plan", failure.text, () => {
+          controller?.lane("retry");
+        });
       });
       const clock = heldClock(realClock, joined);
       const wired = new LessonController({
@@ -1001,6 +1046,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         onFatal: (error) => {
           mark("fatal", error.message);
           tell("Something went wrong. Try again in a moment.");
+          failStart("plan", "Something went wrong.");
         },
       });
       controller = wired;
@@ -1048,17 +1094,15 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         bar?.set({ chat: shell.panel.model.isOpen });
       });
       wired.subscribe(syncPanel);
-      cover.hidden = true;
-      if (talker && call) holdCover(call);
       root.dataset["app"] = "running";
-      mark("lesson:start", input.value.trim() || topic);
-      canvas.showTitle(input.value.trim() || topic);
-      shell.setTitle(input.value.trim() || topic);
+      mark("lesson:start", topicNow());
+      canvas.showTitle(topicNow());
+      shell.setTitle(topicNow());
       wired.start({
         kind: "lesson",
-        concept: input.value.trim() || topic,
+        concept: topicNow(),
         conceptual: true,
-        learner: { background: [input.value.trim() || topic] },
+        learner: { background: [topicNow()] },
       });
       if (!speaker) wired.choose("quiet");
       syncPanel();
@@ -1069,7 +1113,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       begin.disabled = false;
       root.dataset["app"] = "error";
       mark("start-failed", error instanceof Error ? error.message : String(error));
-      say(error instanceof Error ? error.message : "The lesson could not start.");
+      failStart("board", error instanceof Error ? error.message : "The lesson could not start.");
     }
   };
   begin.addEventListener("click", () => {

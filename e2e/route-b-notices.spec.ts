@@ -65,7 +65,12 @@ const open = async (page: Page): Promise<string[]> => {
         onMessage: (fn: Room["emit"]) => {
           room.emit = fn;
         },
-        onTrack: () => undefined,
+        onTrack: (fn: (kind: "audio", track: MediaStreamTrack) => void) => {
+          setTimeout(() => {
+            const track = new AudioContext().createMediaStreamDestination().stream.getAudioTracks()[0];
+            if (track) fn("audio", track);
+          }, 50);
+        },
         onError: () => undefined,
         onLeft: () => undefined,
       });

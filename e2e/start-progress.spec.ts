@@ -1,0 +1,224 @@
+import { mkdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { TURN } from "./faults/kit";
+import { frame } from "./support/sse";
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+const GW = "https://gw.test/demo";
+const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+const SHOTS = process.env["LOADING_SHOTS"] ?? "";
+
+interface StartRoom {
+  allow: () => void;
+  emit: (data: unknown) => void;
+  track: () => void;
+  sent: { event_type: string; properties?: Record<string, unknown> }[];
+}
+
+declare global {
+  interface Window {
+    __startRoom: StartRoom;
+  }
+}
+
+const rig = async (
+  page: Page,
+  chat: { status: number; body: string } = { status: 200, body: frame(TURN) },
+) => {
+  const calls: string[] = [];
+  await page.route(`${GW}/**`, async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const path = request.url().replace(GW, "");
+    calls.push(path);
+    if (path === "/status")
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        contentType: "application/json",
+        body: '{"ai":true,"tavus":true,"lessons_left":3}',
+      });
+    if (path === "/tavus/start")
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        contentType: "application/json",
+        body: JSON.stringify({
+          conversation_id: "c1",
+          conversation_url: "https://room.test/r",
+          max_seconds: 150,
+          call_token: "t1",
+        }),
+      });
+    if (path === "/ai/chat")
+      return route.fulfill({
+        status: chat.status,
+        headers: { ...cors, "content-type": chat.status === 200 ? "text/event-stream" : "application/json" },
+        body: chat.body,
+      });
+    return route.fulfill({ status: 204, headers: cors });
+  });
+  await page.addInitScript(() => {
+    const room: StartRoom = {
+      allow: () => undefined,
+      emit: () => undefined,
+      track: () => undefined,
+      sent: [],
+    };
+    window.__startRoom = room;
+    const stream = () => new AudioContext().createMediaStreamDestination().stream;
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: {
+        getUserMedia: () =>
+          new Promise((resolve) => {
+            room.allow = () => {
+              resolve(stream());
+            };
+          }),
+      },
+    });
+    Object.defineProperty(navigator, "permissions", {
+      value: { query: () => Promise.resolve({ state: "prompt" }) },
+    });
+    Object.defineProperty(window, "speechSynthesis", {
+      value: { speak: () => undefined, cancel: () => undefined, speaking: false },
+    });
+    (window as unknown as { __tavusDaily: unknown }).__tavusDaily = () =>
+      Promise.resolve({
+        join: () => Promise.resolve(),
+        send: (message: unknown) => {
+          room.sent.push(message as StartRoom["sent"][number]);
+        },
+        leave: () => Promise.resolve(),
+        onMessage: (fn: (data: unknown) => void) => {
+          room.emit = fn;
+        },
+        onTrack: (fn: (kind: "audio", track: MediaStreamTrack) => void) => {
+          room.track = () => {
+            const track = stream().getAudioTracks()[0];
+            if (track) fn("audio", track);
+          };
+        },
+        onError: () => undefined,
+        onLeft: () => undefined,
+      });
+  });
+  return calls;
+};
+
+const open = async (page: Page) => {
+  await page.goto(`/lesson.html?gw=${encodeURIComponent(GW)}#code=test-code-0000000000`);
+  await expect(page.getByRole("heading", { name: "What do you want to learn?" })).toBeVisible();
+};
+
+const step = (page: Page, name: string) => page.locator(`.nomi-app-step[data-step="${name}"]`);
+
+const emit = (page: Page, event: string, properties: Record<string, unknown> = {}) =>
+  page.evaluate(
+    ([type, props]) => {
+      window.__startRoom.emit({
+        message_type: "conversation",
+        event_type: type,
+        conversation_id: "c1",
+        properties: props,
+      });
+    },
+    [event, properties] as const,
+  );
+
+const echoes = (page: Page) =>
+  page.evaluate(() => window.__startRoom.sent.filter((m) => m.event_type === "conversation.echo").length);
+
+const shot = async (page: Page, name: string) => {
+  if (SHOTS === "") return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
+};
+
+const marks = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { __app: { marks: () => { name: string; detail?: string }[] } }).__app
+      .marks()
+      .map((m) => `${m.name} ${m.detail ?? ""}`.trim()),
+  );
+
+test("route B: each start step moves on its own event, the tutor plans while the mic card waits, the first line waits for the face's audio, and the card leaves when the face speaks", async ({
+  page,
+}) => {
+  const calls = await rig(page);
+  await open(page);
+  await shot(page, "01-start-page");
+  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await expect(page.getByRole("dialog", { name: "Camera and microphone" })).toBeVisible();
+  await expect(step(page, "mic")).toHaveAttribute("data-state", "now");
+  await expect.poll(() => calls.includes("/ai/chat"), { timeout: 30_000 }).toBe(true);
+  await expect(step(page, "plan")).toHaveAttribute("data-state", /now|done/);
+  expect(calls).not.toContain("/tavus/start");
+  await expect(step(page, "board")).toHaveAttribute("data-state", "done");
+  await shot(page, "02-mic-card");
+  await page.evaluate(() => {
+    window.__startRoom.allow();
+  });
+  await expect(step(page, "mic")).toHaveAttribute("data-state", "done");
+  await expect(step(page, "join")).toHaveAttribute("data-state", "now", { timeout: 30_000 });
+  await expect(step(page, "connect")).toHaveAttribute("data-state", "done");
+  await expect(step(page, "plan")).toHaveAttribute("data-state", "done", { timeout: 30_000 });
+  await expect(page.locator(".nomi-app-card h1")).toHaveText("How do vaccines train your immune system?");
+  await shot(page, "03-joining");
+  await emit(page, "system.pal_present");
+  await page.waitForTimeout(1500);
+  expect(await echoes(page)).toBe(0);
+  await expect(step(page, "join")).toHaveAttribute("data-state", "now");
+  await page.evaluate(() => {
+    window.__startRoom.track();
+  });
+  await expect(step(page, "join")).toHaveAttribute("data-state", "done");
+  await expect.poll(() => echoes(page), { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect(page.locator(".nomi-app-cover")).toBeVisible();
+  await shot(page, "04-face-ready");
+  await emit(page, "conversation.replica.started_speaking", { role: "replica" });
+  await expect(page.locator(".nomi-app-cover")).toBeHidden();
+  await shot(page, "05-first-line");
+  const names = await marks(page);
+  const at = (name: string) => names.indexOf(name);
+  expect(at("call:pal-present")).toBeGreaterThan(-1);
+  expect(at("face:audible playing")).toBeGreaterThan(at("call:pal-present"));
+  expect(names.findIndex((name) => name.startsWith("call:echo"))).toBeGreaterThan(at("face:audible playing"));
+  expect(at("model:open")).toBeLessThan(at("call:created"));
+  expect(at("start:spoke")).toBeGreaterThan(-1);
+});
+
+test("a typed topic on the start page gets the same card, with the topic as its title", async ({ page }) => {
+  await rig(page);
+  await open(page);
+  const box = page.getByLabel("What do you want to learn?");
+  await box.fill("Why do cats purr");
+  await box.press("Enter");
+  await expect(page.locator(".nomi-app-card h1")).toHaveText("Why do cats purr");
+  await expect(step(page, "mic")).toHaveAttribute("data-state", "now");
+  await expect(step(page, "board")).toHaveAttribute("data-state", "done", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Start lesson" })).toBeHidden();
+});
+
+test("the tutor fails before the first line: the card says so in plain words, and Try again asks the tutor again in the same call", async ({
+  page,
+}) => {
+  const calls = await rig(page, { status: 401, body: '{"error":"invalid_code"}' });
+  await open(page);
+  await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
+  await page.evaluate(() => {
+    window.__startRoom.allow();
+  });
+  await expect(step(page, "plan")).toHaveAttribute("data-state", "failed", { timeout: 30_000 });
+  await expect(step(page, "plan")).toHaveText("This invite code is not valid, or it has ended.");
+  await shot(page, "06-failed");
+  const asked = calls.filter((path) => path === "/ai/chat").length;
+  await page
+    .getByRole("region", { name: "Start a lesson" })
+    .getByRole("button", { name: "Try again" })
+    .click();
+  await expect.poll(() => calls.filter((path) => path === "/ai/chat").length).toBeGreaterThan(asked);
+  await expect(step(page, "plan")).toHaveAttribute("data-state", "failed", { timeout: 30_000 });
+  expect(calls.filter((path) => path === "/tavus/start")).toHaveLength(1);
+});

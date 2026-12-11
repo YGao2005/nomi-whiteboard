@@ -14,6 +14,7 @@ export interface CallOptions {
   onEnd?: (reason: EndReason) => void;
   onLocalVideo?: (track: MediaStreamTrack | null) => void;
   onTrack?: (kind: "video" | "audio", track: MediaStreamTrack) => void;
+  onMark?: (name: string) => void;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (id: unknown) => void;
@@ -40,6 +41,7 @@ export class TavusCall {
   private palOn = false;
   private userOn = false;
   private present = false;
+  private readonly seen = new Set<string>();
   private sharing = false;
   private mic: MicLevel | null = null;
   private readonly unload = () => {
@@ -51,6 +53,7 @@ export class TavusCall {
   private mark(name: string, detail?: string): void {
     const now = this.options.now ?? (() => performance.now());
     this.marks.push({ name, at: now(), ...(detail === undefined ? {} : { detail }) });
+    this.options.onMark?.(name);
   }
 
   private over(): boolean {
@@ -130,6 +133,11 @@ export class TavusCall {
   }
 
   private receive(data: unknown): void {
+    const type = (data as { event_type?: unknown } | null)?.event_type;
+    if (typeof type === "string" && !this.seen.has(type)) {
+      this.seen.add(type);
+      this.mark("msg", type);
+    }
     const event = parseEvent(data);
     if (!event) return;
     if (event.kind === "present") {
