@@ -38,6 +38,7 @@ interface Rig {
   camera: boolean;
   joined: { audio: string; video: boolean }[];
   echoes: string[];
+  emit: (data: unknown) => void;
 }
 
 declare global {
@@ -103,6 +104,7 @@ export const rig = async (
         camera: true,
         joined: [],
         echoes: [],
+        emit: () => undefined,
       };
       window.__mic = mic;
       const track = () => {
@@ -142,6 +144,9 @@ export const rig = async (
           video: options.video,
         });
         let deliver: (data: unknown) => void = () => undefined;
+        mic.emit = (data) => {
+          deliver(data);
+        };
         return Promise.resolve({
           join: () => {
             setTimeout(() => {

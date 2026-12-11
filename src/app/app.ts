@@ -695,15 +695,19 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       tavusSpeaker,
       {
         talk: () => {
+          if (tour?.listening() === false) return;
           controller?.talk();
         },
         hear: (settled, pending) => {
+          if (tour?.listening() === false) return;
           controller?.hear(settled, pending);
         },
         composing: () => {
+          if (tour?.listening() === false) return;
           controller?.composing();
         },
         stuck: () => {
+          if (tour?.listening() === false) return;
           controller?.run("stuck");
         },
       },
@@ -1195,7 +1199,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       });
       if (!speaker) wired.choose("quiet");
       syncPanel();
-      await joined;
+      await gate;
       if ((call && mic === "ok") || ears) wired.alwaysListen(true);
     } catch (error) {
       begun = false;
