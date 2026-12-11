@@ -56,6 +56,7 @@ import { createShell, type Shell } from "../ui/shell/shell";
 import { toolForKey } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
 import { SpeechError, speechLink } from "../voice/session";
+import { retryUrl } from "./retry";
 import { DeepgramVoice } from "../voice/voice";
 import { describeModelFailure, type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
 import { coreChange } from "../sketch/core";
@@ -463,10 +464,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   const topicNow = () => input.value.trim() || topic;
   const retry = async (): Promise<void> => {
     await call?.end("leave");
-    const again = new URL(location.href);
-    again.searchParams.set("topic", topicNow());
-    again.searchParams.set("autostart", "1");
-    location.assign(again);
+    location.assign(retryUrl(location.href, topicNow(), options.voice, options.speech === true));
   };
   const failStart = (step: Parameters<typeof progress.fail>[0], text: string) => {
     progress.fail(step, text, () => {

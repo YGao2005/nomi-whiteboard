@@ -113,7 +113,7 @@ const launch = async (
     ...(replay ? { replay } : {}),
     ...(plan ? { onboarding: { kind: "lesson" as const } } : {}),
     ...(plan?.notice ? { notice: `${NO_FACE} The lesson goes on with voice only.` } : {}),
-    ...(plan?.speech ? { speech: true } : {}),
+    ...(plan?.speech || params.get("speech") === "1" ? { speech: true } : {}),
     tavus: {
       capSeconds: Number(params.get("cap") ?? (own ? OWN_KEYS_MAX_SECONDS : "600")),
       ...(routeA ? { route: "a" as const } : {}),
