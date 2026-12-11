@@ -8,8 +8,10 @@ import {
   Reveal,
   TalkSse,
   termsIn,
+  turnsOf,
   type AskCall,
   type DrawCall,
+  type Said,
   type TalkEvent,
 } from "./lines2";
 import { BEGIN_CUE, CODE, CUES, drawerChat, lessonContext, NULL_DONE, type Draw } from "./talker";
@@ -56,6 +58,8 @@ interface Run {
   reveal: Reveal | null;
   lines: Line[];
   queue: string[];
+  later: string[];
+  penned: number;
   inflight: number;
   ask: string | null;
   done: string | null;
@@ -99,30 +103,29 @@ export const talkBodyOf = (
   call: ModelCall,
   context: string,
   first: boolean,
-): { context: string; turns: { role: "user" | "assistant"; content: string }[] } => {
+): { context: string; turns: Said[] } => {
   const brief = call.brief;
+  const history = turnsOf(strings(brief["talk"]));
   const said = strings(brief["said"]).slice(-SAID_KEPT).join(" ");
-  const talk = strings(brief["talk"]).join(" ");
   const answer = typeof brief["answer"] === "string" ? brief["answer"].trim() : "";
   const question = typeof brief["question"] === "string" ? brief["question"].trim() : "";
   const cue = CUES[brief.kind] ?? `Go on with the lesson: ${brief.kind}.`;
-  const user =
-    answer !== ""
-      ? `The person answered: "${answer.slice(0, 300)}". Give feedback on it.`
-      : talk !== ""
-        ? talk
-        : brief.kind === "answer" && question !== ""
-          ? question
-          : first
-            ? BEGIN_CUE
-            : `[lesson] ${cue}`;
-  return {
-    context,
-    turns: [
-      ...(said === "" ? [] : [{ role: "assistant" as const, content: said }]),
-      { role: "user", content: user },
-    ],
-  };
+  const turns: Said[] =
+    history.length > 0 ? history : said === "" ? [] : [{ role: "assistant", content: said }];
+  if (turns.at(-1)?.role !== "user" || answer !== "") {
+    turns.push({
+      role: "user",
+      content:
+        answer !== ""
+          ? `The person answered: "${answer.slice(0, 300)}". Give feedback on it.`
+          : brief.kind === "answer" && question !== ""
+            ? question
+            : first
+              ? BEGIN_CUE
+              : `[lesson] ${cue}`,
+    });
+  }
+  return { context, turns };
 };
 
 export class TalkerV2GatewayTransport implements ModelTransport {
@@ -165,6 +168,8 @@ export class TalkerV2GatewayTransport implements ModelTransport {
       reveal: null,
       lines: [],
       queue: [],
+      later: [],
+      penned: 0,
       inflight: 0,
       ask: null,
       done: null,
@@ -204,7 +209,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
     run.reveal = drawing.reveal;
     run.drawing = drawing.running;
     const held = drawing.held.splice(0);
-    if (held.length > 0) this.blocks(run, held);
+    run.later.push(...held);
   }
 
   private note(name: string, detail?: string): void {
@@ -252,6 +257,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
   private pump(run: Run): void {
     while (!run.closed && run.queue.length > 0 && run.inflight < AHEAD) {
       const text = run.queue.shift() ?? "";
+      this.blocks(run, run.later.splice(0));
       if (run.reveal) this.blocks(run, run.reveal.sentence(text));
       const line: Line = { text, norm: normalize(text), started: false, release: null };
       run.inflight += 1;
@@ -273,12 +279,17 @@ export class TalkerV2GatewayTransport implements ModelTransport {
   }
 
   private blocks(run: Run, codes: string[]): void {
-    const first = (run.reveal?.pushed ?? codes.length) - codes.length;
-    for (const [at, code] of codes.entries()) {
-      this.note("pen:block", String(first + at));
+    for (const code of codes) {
+      this.note("pen:block", String(run.penned));
+      run.penned += 1;
       this.push(run, `\`\`\`js\n${code}\`\`\`\n`);
       for (const at of run.reveal?.termsOf(code) ?? []) this.options.skeleton?.drop(at);
     }
+  }
+
+  private arrived(run: Run, codes: string[]): void {
+    if (run.queue.length > 0 || !run.ended) run.later.push(...codes);
+    else this.blocks(run, codes);
   }
 
   private event(run: Run, event: TalkEvent, chat: Chat, context: string): void {
@@ -328,7 +339,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
         seen = codes.length;
         const due = reveal.arrive(codes);
         const now = live();
-        if (now) this.blocks(now, due);
+        if (now) this.arrived(now, due);
         else drawing.held.push(...due);
       })
       .catch((error: unknown) => {
@@ -356,6 +367,7 @@ export class TalkerV2GatewayTransport implements ModelTransport {
 
   private settle(run: Run): void {
     if (run.closed || !run.ended || run.drawing || run.queue.length > 0) return;
+    this.blocks(run, run.later.splice(0));
     if (run.reveal) this.blocks(run, run.reveal.finish());
     if (this.drawing?.reveal === run.reveal) this.drawing = null;
     this.finish(run, false);

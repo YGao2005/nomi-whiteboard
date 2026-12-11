@@ -249,7 +249,9 @@ test("route B v2: a learner turn that cuts the call does not cancel the drawer, 
   page,
 }) => {
   test.setTimeout(90_000);
-  const second = [event("say", { text: "Good, let us go on." }), event("done", {}), event("end", {})].join("");
+  const second = [event("say", { text: "Good, let us go on." }), event("done", {}), event("end", {})].join(
+    "",
+  );
   const calls = await prepare(page, 6000, 200, [TALK, second]);
   await start(page);
   await speakAll(page, 1);
