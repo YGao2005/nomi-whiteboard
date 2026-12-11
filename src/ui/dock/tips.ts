@@ -4,7 +4,7 @@ export type TipName = (typeof TIP_ORDER)[number];
 
 export const TIP_TEXTS: Record<TipName, string> = {
   chat: "Type to answer or ask. Press C.",
-  circle: "Circle anything on the board to ask about it.",
+  circle: "Press P, then circle anything on the board to ask about it.",
 };
 
 export interface TipStore {
