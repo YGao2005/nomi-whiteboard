@@ -127,6 +127,7 @@ const STEP_TITLES: Record<string, string> = {
 
 const FACE_ROOM = 20;
 const LEARNER_HOLD_MS = 600;
+const RAISED_HAND_TURN = "The person raised their hand.";
 
 const chatLineOf =
   (frames: readonly LessonFrame[]) =>
@@ -577,8 +578,17 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       if (event.kind === "pal_speaking" && !event.on && event.interrupted) face.interrupted();
     });
     startFaceTools(call, media.video);
-    lane = startNoticeLane(call, media.video, () =>
-      controller?.state.questionOpen ? (controller.state.caption ?? "") : "",
+    const hand = call;
+    lane = startNoticeLane(
+      hand,
+      media.video,
+      () => (controller?.state.questionOpen ? (controller.state.caption ?? "") : ""),
+      () => {
+        mark("raised-hand");
+        hand.interrupt();
+        controller?.hear(RAISED_HAND_TURN, "");
+        controller?.talk();
+      },
     );
     relay = new TavusRelay(
       call,
@@ -662,7 +672,12 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     notices = null;
   };
 
-  const startNoticeLane = (live: TavusCall, video: boolean, question: () => string): NoticeLane => {
+  const startNoticeLane = (
+    live: TavusCall,
+    video: boolean,
+    question: () => string,
+    raised?: () => void,
+  ): NoticeLane => {
     const seen: string[] = [];
     const saw = (phrase: string, chip: boolean): void => {
       seen.push(phrase);
@@ -674,6 +689,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       interrupt: () => {
         live.interrupt();
       },
+      ...(raised ? { raised } : {}),
       stuck: () => {
         saw(PAUSED_PHRASE, false);
         controller?.run("stuck");
