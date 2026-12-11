@@ -40,7 +40,8 @@ const EXPIRE_MS = 60_000;
 const KEPT = 5;
 const SHOWN = 3;
 const TEXT_MOST = 140;
-export const RAISED_HAND = /\bhand\b.*\b(raise|up)|\braises?\b.*\bhand/i;
+export const RAISED_HAND =
+  /\b(?:hands?|arms?)\b[^.]*\b(?:rais(?:e|es|ed|ing)|up|lifted|waving)\b|\brais(?:e|es|ed|ing)\b[^.]*\b(?:hands?|arms?)\b/i;
 const HESITATION = /hesitat|trail|pause|unsure|uncertain/i;
 
 const FILLERS = /\b(?:u+m+|u+h+|h+m+|e+r+m*|a+h+|i think)\b/g;
@@ -159,15 +160,17 @@ export class NoticeLane {
     const at = this.now();
     const penned = modality === "board" && at - this.lastPen <= (this.options.penMs ?? PEN_MS);
     if (modality === "board" && !penned) return;
-    const before = this.lastAccepted.get(name);
+    const hand = modality === "camera" && RAISED_HAND.test(text);
+    const slot = hand ? `${name}:hand` : name;
+    const before = this.lastAccepted.get(slot);
     if (before !== undefined && at - before < (this.options.windowMs ?? WINDOW_MS)) return;
-    this.lastAccepted.set(name, at);
+    this.lastAccepted.set(slot, at);
     const notice: Notice = { tool: name, modality, text, at, priority: penned };
     this.kept.push(notice);
     if (this.kept.length > KEPT) this.kept.shift();
     for (const fn of [...this.listeners]) fn(notice);
     if (penned) this.options.markSeen(text);
-    if (modality !== "camera" || !RAISED_HAND.test(text)) return;
+    if (!hand) return;
     if (this.options.raised) this.options.raised();
     else if (this.faceSpeaking) this.options.interrupt();
   }
