@@ -1,6 +1,6 @@
 Board.pen = (() => {
   const W = 1280, H = 720;
-  const TAG_MIN_PX = 18;
+  const TAG_MIN_PX = 26, TAG_ASK_MIN = 18, TEXT_MIN_PX = 18;
   const floor = { px: 11, zoom: 1, surface: 1, ox: 0, oy: 0, min: Infinity, small: Infinity };
   const audit = { on: false, list: [] };
   const RAW = Symbol("raw");
@@ -27,10 +27,10 @@ Board.pen = (() => {
     return size;
   };
   const atFloor = (value) => normal(value).replace(PX, (m, n) => `${Math.max(floor.px / floor.zoom, Number(n))}px`);
-  const setFloor = (px) => { floor.px = px; };
+  const setFloor = (px) => { floor.px = Math.max(TEXT_MIN_PX, px); };
   const tagPx = () => Math.max(TAG_MIN_PX, floor.px);
   const noteTag = (asked) => {
-    if (Board.run.mode === "live" && asked < tagPx()) floor.small = Math.min(floor.small, asked);
+    if (Board.run.mode === "live" && asked < TAG_ASK_MIN) floor.small = Math.min(floor.small, asked);
   };
   const setZoom = (z) => { floor.zoom = z; };
   const setSurface = (s, ox = 0, oy = 0) => { floor.surface = s; floor.ox = ox; floor.oy = oy; };

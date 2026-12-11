@@ -10,7 +10,7 @@ Write only ```js blocks, one block per part, and nothing outside them.
 Draw like 3Blue1Brown: one picture of the idea itself, built and then changed in place, never a second copy of it. Fill the board: one subject uses most of it, big and calm. One idea per part. Put each label on the thing it names.
 
 # The board
-The board is 1280 × 720 with background #fbfbf8. The board writes the slide title at the top left, above y 86. The strip from y 660 to 720 sits under the app's controls.
+{{board}}
 - `slide("Title", T, draw)` starts a new empty frame. `part(T, draw)` and `thing("name", T, draw)` add ink on top of the open frame, also in a later turn. The pen plays `draw(g, t)` for t from 0 to T seconds, and its last frame stays. Earlier parts stay on the board as they ended.
 - `thing` is a part with a name. Drawing the same name again in a later part fades the old drawing out while the new one draws. `remove("name")` takes it off. `keep("name", ...)` in the same block as `slide` brings things from the last frame; `keep()` brings all. `clear()` empties the open frame.
 - `slide`, `part`, `thing`, `remove`, `keep`, `clear` and `view` are top-level calls; inside a draw function they fail. Code outside the calls runs first, and its consts stay for the rest of the lesson.

@@ -44,7 +44,7 @@ import {
   type Words,
 } from "./rules";
 import { LessonCamera } from "./camera";
-import { boxOf, circleQuestion, inWorld, loopOf, RING_MS } from "./circle";
+import { boxOf, circleQuestion, inWorld, loopOf, RING_MS, toSlot, viewOf } from "./circle";
 import { LessonSlides, playOf, slideOf, type PlayOp } from "./slides";
 import { LessonTimers } from "./timers";
 import { wordIndex, words as wordCount } from "./text";
@@ -386,9 +386,13 @@ export class LessonController {
     this.batch(() => {
       const origin = this.options.board.slideArea([slide]);
       if (origin) {
+        const view = viewOf(this.slides?.reportOf(slide) ?? null);
         this.session?.boardInk(
           stroke.id,
-          stroke.pts.map(([x, y]) => [origin.x + x, origin.y + y]),
+          stroke.pts.map(([x, y]) => {
+            const at = toSlot(view, { x, y, w: 0, h: 0 });
+            return [origin.x + at.x, origin.y + at.y];
+          }),
         );
       }
       this.personEdit({ added: [stroke.id], changed: [], removed: [] });
@@ -835,13 +839,14 @@ export class LessonController {
     const { board } = this.options;
     const origin = board.slideArea([slide]);
     const report = this.slides?.reportOf(slide) ?? null;
+    const view = viewOf(report);
     const found = report === null ? null : hit(ring, report);
     if (!found) {
-      if (origin) board.ring(inWorld(origin, boxOf(stroke.pts)), RING_MS, true);
+      if (origin) board.ring(inWorld(origin, toSlot(view, boxOf(stroke.pts))), RING_MS, true);
       this.chip({ type: "circle_missed" });
       return true;
     }
-    if (origin) board.ring(inWorld(origin, found.area), RING_MS, false);
+    if (origin) board.ring(inWorld(origin, toSlot(view, found.area)), RING_MS, false);
     const question = circleQuestion(found);
     this.personSaid(question);
     this.send({ type: "circled", text: question });

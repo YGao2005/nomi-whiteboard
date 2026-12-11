@@ -2,6 +2,7 @@ import type { Camera, Viewport } from "../canvas/viewport";
 import { BOARD_SIZE, SLOT_W } from "../canvas/slots";
 import type { BoardHost, Played } from "../host/board-host";
 import type { Report, Slide, Stroke } from "../host/messages";
+import { toFrame } from "../lesson/controller/circle";
 import type { Cue, LessonBoard, SlideStage } from "../lesson/controller/ports";
 import type { Area, Move } from "../lesson/types";
 
@@ -51,6 +52,7 @@ export class LessonCanvas implements LessonBoard, SlideStage {
   private lastStep = -1;
   private holding = false;
   private title: HTMLElement | null = null;
+  private slideView: Area = { x: 0, y: 0, w: BOARD_SIZE.w, h: BOARD_SIZE.h };
   private ink: {
     svg: SVGSVGElement;
     line: SVGPolylineElement;
@@ -388,14 +390,20 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       pts,
     };
     slot.strokes.push(stroke);
-    this.host.addInk([stroke]);
-    this.onStroke?.(id, stroke);
+    const framed = { ...stroke, pts: toFrame(this.slideView, pts) };
+    this.host.addInk([framed]);
+    this.onStroke?.(id, framed);
     this.host
       .show(Math.max(this.lastStep, 0))
       .then(() => {
         ink.svg.remove();
       })
       .catch(() => undefined);
+  }
+
+  private seen(report: Report): Report {
+    this.slideView = report.view;
+    return report;
   }
 
   async load(slide: Slide, options: { motion?: boolean; id?: string } = {}): Promise<Report> {
@@ -411,7 +419,9 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     this.holding = this.shown === id;
     this.shown = id;
     for (const other of this.slots.values()) other.frame.dataset["current"] = String(other.id === id);
-    return this.host.load(slide, options.motion === undefined ? {} : { motion: options.motion });
+    return this.seen(
+      await this.host.load(slide, options.motion === undefined ? {} : { motion: options.motion }),
+    );
   }
 
   private cover(): void {
@@ -442,13 +452,14 @@ export class LessonCanvas implements LessonBoard, SlideStage {
       });
     };
     const played = await this.host.play(step, { ...options, onPlaced: placed });
+    this.seen(played.report);
     this.reveal();
     this.lastStep = step;
     return played;
   }
 
   async show(step: number): Promise<Report> {
-    const report = await this.host.show(step);
+    const report = this.seen(await this.host.show(step));
     this.lastStep = step;
     this.reveal();
     return report;

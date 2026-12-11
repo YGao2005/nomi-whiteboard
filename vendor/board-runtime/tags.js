@@ -1,11 +1,11 @@
 Board.tags = (() => {
   const { clamp, ease } = Board.math;
   const W = 1280, H = 720, BAND = 656, FPS = 10, FADE = 0.3, MERGE = 0.6, CELL = 4, CW = W / CELL, CH = H / CELL;
-  const BG = "#fbfbf8", INK = "#1d2330", MUTED = "#8f96a3", STICKY_COST = 3, STICKY_BONUS = 1e6, INK_COST = 14, TEXT_OVER = 60, FAR = 40, TIP = 12, PART_INSET = 3, INK_PAD = 3, BOX_INK = 2, SCAN_SPOTS = 12000;
-  const PARTS_ONLY = [];
+  const BG = "#fbfbf8", INK = "#1d2330", MUTED = "#8f96a3", STICKY_COST = 3, STICKY_BONUS = 1e6, INK_COST = 14, TEXT_OVER = 60, FAR = 40, FAR_EM = 1.5, PARK_MOST = 520, PARK_PER = 8, INSIDE_COST = 0.5, WRAP_EM = 12, WRAP_CHARS = 160, LINE = 1.15, TIP = 12, PART_INSET = 3, INK_PAD = 3, BOX_INK = 2, SCAN_SPOTS = 12000;
+  const PARTS_ONLY = [], TAG_PX = 28;
   const tagPx = () => Board.pen.tagPx();
   const font = (s, w = 500) => Board.pen.font(Math.max(tagPx(), s), w);
-  const label = (g, text, x, y, color, size = 20, align = "left", alpha = 1, w = 500) => {
+  const label = (g, text, x, y, color, size = TAG_PX, align = "left", alpha = 1, w = 500) => {
     if (alpha <= 0) return;
     g.save(); g.globalAlpha *= alpha; g.fillStyle = color; g.font = font(size, w);
     g.textAlign = align; g.textBaseline = "middle"; g.fillText(text, x, y); g.restore();
@@ -14,7 +14,7 @@ Board.tags = (() => {
   const area = (at) => Array.isArray(at) ? { x: at[0], y: at[1], w: 0, h: 0 } : { x: at.x, y: at.y, w: at.w || 0, h: at.h || 0 };
   const tag = (g, text, at, opts = {}) => {
     const s = String(text);
-    const e = { lum: colourLum(opts.color || INK), id: opts.id || s.replace(/\d+([.,]\d+)?/g, "#"), s, at: area(at), color: opts.color || INK, size: Math.max(tagPx(), opts.size || 20), side: opts.side, group: opts.group, persist: !!opts.persist, chip: !!opts.chip, thing: Board.run.thing, call: Board.run.call };
+    const e = { lum: colourLum(opts.color || INK), id: opts.id || s.replace(/\d+([.,]\d+)?/g, "#"), s, at: area(at), color: opts.color || INK, size: Math.max(tagPx(), opts.size || TAG_PX), side: opts.side, group: opts.group, persist: !!opts.persist, chip: !!opts.chip, thing: Board.run.thing, call: Board.run.call };
     const list = rec || live;
     if (!list) return;
     if (!opts.carried) for (let i = list.length - 1; i >= 0; i--) if (list[i].carried && list[i].s.toLowerCase() === s.toLowerCase()) { e.id = list[i].id; list.splice(i, 1); }
@@ -24,12 +24,27 @@ Board.tags = (() => {
     list.push(e);
   };
 
+  const farOf = (e) => Math.max(FAR, FAR_EM * e.size);
   const leads = (c) => !!c.park && !c.bare;
   const CHIP_PAD = 12, CHIP_MARGIN = 8, TEXT_PAD = 4;
   const padOf = (e) => (e.chip ? CHIP_PAD : TEXT_PAD);
 
   const meas = new OffscreenCanvas(1, 1).getContext("2d");
-  const widthOf = (e) => { meas.font = font(e.size, 600); return meas.measureText(e.s).width; };
+  const measured = (e, s) => { meas.font = font(e.size, 600); return meas.measureText(s).width; };
+  const linesOf = (e) => {
+    if (e.lines) return e.lines;
+    e.lines = [e.s];
+    if (e.chip || e.s.length > WRAP_CHARS || e.s.split(" ").length < 3 || measured(e, e.s) <= WRAP_EM * e.size) return e.lines;
+    const half = e.s.length / 2, cuts = [...e.s.matchAll(/ /g)].map((m) => m.index).sort((a, b) => Math.abs(a - half) - Math.abs(b - half)).slice(0, 3);
+    let best = Infinity;
+    for (const i of cuts) {
+      const pair = [e.s.slice(0, i), e.s.slice(i + 1)], w = Math.max(...pair.map((s) => measured(e, s)));
+      if (w < best) { best = w; e.lines = pair; }
+    }
+    return e.lines;
+  };
+  const widthOf = (e) => Math.max(...linesOf(e).map((s) => measured(e, s)));
+  const textHeight = (e) => e.size * (1 + (linesOf(e).length - 1) * LINE);
 
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
   const LIN8 = Float64Array.from({ length: 256 }, (_, v) => lin(v));
@@ -164,8 +179,9 @@ Board.tags = (() => {
     const others = (id, k, at) => [...frames[k].tags.values()].filter((o) => o.id !== id && !contains(o.at, at) && !contains(at, o.at)).map((o) => o.at);
     const sizeOf = (sp, a, b) => {
       const first = entry(sp.id, a);
-      const bh = first.chip ? Math.round(first.size * 1.6) + 8 : Math.round(first.size * 1.3) + 4;
-      let bw = 0; for (let k = a; k <= b; k++) bw = Math.max(bw, widthOf(entry(sp.id, k)) + 2 * padOf(first));
+      let bw = 0, th = 0;
+      for (let k = a; k <= b; k++) { const e = entry(sp.id, k); bw = Math.max(bw, widthOf(e) + 2 * padOf(first)); th = Math.max(th, textHeight(e)); }
+      const bh = first.chip ? Math.round(first.size * 1.6) + 8 : Math.round(th + first.size * 0.3) + 4;
       return [bw, bh];
     };
     const hasInk = fig.hits.any();
@@ -190,7 +206,7 @@ Board.tags = (() => {
     };
     const alignOf = (cand) => (cand.park || cand.dir === "in" || cand.dir === "N" || cand.dir === "S" ? "center" : cand.dir.includes("W") ? "right" : "left");
     const textRect = (e, box, cand) => {
-      const w = widthOf(e), h = e.size, align = alignOf(cand);
+      const w = widthOf(e), h = textHeight(e), align = alignOf(cand);
       const pad = padOf(e), x = align === "center" ? box.x + (box.w - w) / 2 : align === "left" ? box.x + pad : box.x + box.w - pad - w;
       return { x, y: box.y + (box.h - h) / 2, w, h };
     };
@@ -214,7 +230,7 @@ Board.tags = (() => {
         } else {
           const own = boxDist(box, at);
           if (others(id, k, at).some((o) => boxDist(box, o) < own + 6)) c += 2;
-          if (boxDist(textRect(e, box, cand), at) > FAR || apart(e, k / FPS, false, box, at, strict)) { if (strict) return Infinity; c += 6; }
+          if (boxDist(textRect(e, box, cand), at) > farOf(e) || apart(e, k / FPS, false, box, at, strict)) { if (strict) return Infinity; c += 6; }
         }
         return c;
     };
@@ -234,7 +250,7 @@ Board.tags = (() => {
           if (sib.some((o) => overlap(o, { x: box.x - 4, y: box.y - 2, w: box.w + 8, h: box.h + 4 }))) c += TEXT_OVER;
           sib.push(box); mine.set(k, sib); sum += c; n++;
         }
-        const total = (sum / Math.max(1, n)) * 30 + (INSIDE[cand.dir] ? 3.5 : ORDER.indexOf(cand.dir) * 0.4) + (cand.gap > 8 ? 1.5 : 0);
+        const total = (sum / Math.max(1, n)) * 30 + (INSIDE[cand.dir] ? INSIDE_COST : ORDER.indexOf(cand.dir) * 0.4) + (cand.gap > 8 ? 1.5 : 0);
         if (!best || total < best.cost) best = { ...cand, cost: total };
       }
       return { dir: best.dir, gap: best.gap };
@@ -246,7 +262,7 @@ Board.tags = (() => {
       const lastFirst = [b, ...ks.slice(0, -1)];
       let snug = false;
       const cost = (k, box, at, cand) => costAt(sp.id, k, box, at, cand, snug ? (k === b ? 2 : 1) : 0);
-      const pref = (d) => e0.side === d ? -1 : (INSIDE[d] ? 3.5 + (d !== "in") * 0.3 : ORDER.indexOf(d) * 0.4);
+      const pref = (d) => e0.side === d ? -1 : (INSIDE[d] ? INSIDE_COST + (d !== "in") * 0.3 : ORDER.indexOf(d) * 0.4);
       let best = null;
       const tryCand = (cand, base) => {
         if (best && base >= best.cost) return;
@@ -276,9 +292,9 @@ Board.tags = (() => {
       const parked = (x0, x1, dx, y0, y1, dy) => {
         for (let y = y0; y <= y1; y += dy) for (let x = x0; x <= x1; x += dx) {
           const box = { x, y, w: bw, h: bh }, L = boxDist(box, mid);
-          if (L < 28 || L > 520 || ks.some((k) => { const t = entry(sp.id, k).at; return (t.w || t.h) && overlap(box, t); })) continue;
-          const base = 6 + L / 20 + (snug ? Math.abs(x + bw / 2 - mid.x) / 100 : 0);
-          if (snug) tryCand({ park: box, bare: true }, base);
+          if (L < 28 || L > PARK_MOST || ks.some((k) => { const t = entry(sp.id, k).at; return (t.w || t.h) && overlap(box, t); })) continue;
+          const base = 6 + L / PARK_PER + (snug ? Math.abs(x + bw / 2 - mid.x) / 100 : 0);
+          if (snug || L <= farOf(e0)) tryCand({ park: box, bare: true }, base);
           tryCand({ park: box }, base + (snug ? 0.5 : 0));
         }
       };
@@ -288,12 +304,13 @@ Board.tags = (() => {
           const t = entry(sp.id, k).at, x = Math.min(r.x, t.x), y = Math.min(r.y, t.y);
           return { x, y, w: Math.max(r.x + r.w, t.x + t.w) - x, h: Math.max(r.y + r.h, t.y + t.h) - y };
         }, a0);
-        const x0 = Math.max(8, Math.ceil(u.x - bw - FAR)), x1 = Math.min(W - 8 - bw, Math.floor(u.x + u.w + FAR));
-        const y0 = Math.max(76, Math.ceil(u.y - bh - FAR)), y1 = Math.min(BAND - bh, Math.floor(u.y + u.h + FAR));
+        const x0 = Math.max(8, Math.ceil(u.x - bw - farOf(e0))), x1 = Math.min(W - 8 - bw, Math.floor(u.x + u.w + farOf(e0)));
+        const y0 = Math.max(76, Math.ceil(u.y - bh - farOf(e0))), y1 = Math.min(BAND - bh, Math.floor(u.y + u.h + farOf(e0)));
         const m = Math.max(1, Math.ceil(Math.sqrt(((x1 - x0) / 4) * ((y1 - y0) / 2) / SCAN_SPOTS)));
         parked(x0, x1, 4 * m, y0, y1, 2 * m);
       };
       sides();
+      if (best.bad > 0) beside();
       if (best.bad > 0) board();
       const lies = () => { const at = entry(sp.id, b).at; return costAt(sp.id, b, best.park || followBox(best, at, bw, bh), at, best, 2) === Infinity; };
       if (lies()) {
@@ -401,7 +418,7 @@ Board.tags = (() => {
       return dark >= MIN_CONTRAST || dark >= standing(BGL) ? { color: INK, lum: INKL } : { color: BG, lum: BGL };
     };
     for (const pl of plans) for (const p of pl.pieces) p.fill = legibleFill(pl.id, p);
-    const pointerOf = (e, box, cand) => (leads(cand) || boxDist(textRect(e, box, cand), e.at) > FAR ? leaderEnds(box, e.at) : null);
+    const pointerOf = (e, box, cand) => (leads(cand) || boxDist(textRect(e, box, cand), e.at) > farOf(e) ? leaderEnds(box, e.at) : null);
     const drawTag = (g, e, box, cand, alpha, fill) => {
       if (alpha <= 0.001) return;
       g.save(); g.globalAlpha = alpha;
@@ -419,8 +436,13 @@ Board.tags = (() => {
         const w = widthOf(e), left = align === "center" ? x - w / 2 : align === "left" ? x : x - w;
         g.beginPath(); g.roundRect(left - CHIP_MARGIN, y - e.size * 0.8, w + 2 * CHIP_MARGIN, e.size * 1.6, 8);
         g.fillStyle = "rgba(251,251,248,0.94)"; g.fill(); g.strokeStyle = "#c5c9d2"; g.lineWidth = 1.5; g.stroke();
-      } else if (!INSIDE[dir] && (fill ? fill.lum : e.lum) < BGL) { g.strokeStyle = BG; g.lineWidth = 5; g.strokeText(e.s, x, y); }
-      g.fillStyle = fill ? fill.color : e.color; g.fillText(e.s, x, y);
+      }
+      const lines = linesOf(e), halo = !e.chip && !INSIDE[dir] && (fill ? fill.lum : e.lum) < BGL;
+      lines.forEach((s, i) => {
+        const ly = y + (i - (lines.length - 1) / 2) * e.size * LINE;
+        if (halo) { g.strokeStyle = BG; g.lineWidth = 5; g.strokeText(s, x, ly); }
+        g.fillStyle = fill ? fill.color : e.color; g.fillText(s, x, ly);
+      });
       g.restore();
     };
     const paint = (g, t, now, settled) => {
@@ -450,8 +472,8 @@ Board.tags = (() => {
       inkPointer: !!lead && crossesInk(fig.T, lead[0], lead[1], INK_PAD),
       part: onPart(fieldWithout(fig.T, true, PARTS_ONLY), box),
       partPointer: !!lead && partsBetween(e, fig.T, true, lead[0], lead[1]),
-      far: !lead && gap > FAR,
-      apart: !lead && gap <= FAR && apart(e, fig.T, true, box, e.at, true),
+      far: !lead && gap > farOf(e),
+      apart: !lead && gap <= farOf(e) && apart(e, fig.T, true, box, e.at, true),
     });
     const placedAt = new Map(), carryOut = new Map();
     for (const pl of plans) {
@@ -475,5 +497,5 @@ Board.tags = (() => {
       },
     };
   };
-  return { FPS, label, tag, prepare };
+  return { FPS, TAG_PX, label, tag, prepare };
 })();

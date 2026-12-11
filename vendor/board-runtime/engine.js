@@ -5,11 +5,11 @@ Board.engine = (() => {
 
   const W = 1280, H = 720, BG = "#fbfbf8", INK = "#1d2330", CREDIT_INK = "#a3a8b0";
   const FPS = tags.FPS, FRAME_MS = 16, FADE_OUT = 0.4, CAM_T = 0.8, MAX_T = 60, ZMAX = 4, ZLOW = 0.05, ZMIN = 0.5, ZFIT = 0.3, ZNAMED = 1.15;
-  const HOME = { cx: 640, cy: 366, z: 1 }, STAGE = { x0: 40, y0: 92, x1: 1240, y1: 640 };
+  const HOME = { cx: 640, cy: 366, z: 1 }, STAGE = { x0: 40, y0: 92, x1: 1240, y1: 640 }, FRAME_MOST = { w: 1920, h: 1080 };
   const WORLD = { x: -1280, y: -720, w: 5120, h: 2880 }, MS = 8, FINE_MAX = 2048, FINE_PAD = 8;
   const PAD_NAMED = 40, REACH = 6, HOLLOW = 0.2, BOUND = 0.6, TITLE_BAND = 86, ZCLOSE = 0.4, CLOSE_ROUNDS = 6, SLACK = 12;
   const HELPERS = ["part", "thing", "remove", "slide", "view", "keep", "clear"];
-  const CARRY_T = 0.05;
+  const CARRY_T = 0.05, TITLE_PX = 44;
   const { late } = Board;
 
   const MAX_CANVAS = 4096;
@@ -51,9 +51,16 @@ Board.engine = (() => {
   const validBox = (b) => !!b && ["x", "y", "w", "h"].every((k) => Number.isFinite(b[k])) && b.w > 0 && b.h > 0;
   const moved = (a, b) => Math.abs(Math.log(a.z / b.z)) > 0.002 || Math.abs(a.cx - b.cx) > 1 || Math.abs(a.cy - b.cy) > 1;
 
-  const setCam = (cam) => {
+  const homeOf = (frame) => {
+    const size = (v, base, most) => Math.max(base, Math.min(most, Number(v) || base));
+    const z = frame ? Math.min(W / size(frame.w, W, FRAME_MOST.w), H / size(frame.h, H, FRAME_MOST.h)) : 1;
+    return z === 1 ? HOME : { cx: 640 / z, cy: 366 / z, z };
+  };
+
+  const setCam = (cam, homeZ = 1) => {
     run.cam = cam;
     run.home = cam.z === 1 && cam.cx === 640 && cam.cy === 366;
+    run.homeZ = homeZ;
     pen.setZoom(cam.z);
   };
 
@@ -113,7 +120,10 @@ Board.engine = (() => {
         }
       }),
       clear: top("clear", () => ops[i].push({ kind: "clear" })),
-      slide: top("slide", (title, T, f) => made({ kind: "slide", title: String(title), name: next(), T: time(T), fn: f == null ? null : draw(f) })),
+      slide: top("slide", (title, T, f, frame) => {
+        if (f && typeof f === "object") [f, frame] = [null, f];
+        made({ kind: "slide", title: String(title), name: next(), T: time(T), fn: f == null ? null : draw(f), home: homeOf(frame) });
+      }),
       view: top("view", (target, ...rest) => {
         const named = typeof target === "string" || Array.isArray(target);
         const [pad, T, at] = named ? rest : [undefined, ...rest];
@@ -203,30 +213,30 @@ Board.engine = (() => {
       slide: { ...m.slide, parts: m.slide.parts.slice(0, caps.SLIDE.parts) }, refused: Math.max(0, m.slide.parts.length - caps.SLIDE.parts), stopAfter: m.stopAfter === undefined ? null : m.stopAfter,
       seed: m.slide.seed, motion: m.motion, manual: !!m.manual, skips: m.skips || [], packErrors, strokes: bound(m.slide.ink),
       steps: [], blank: new Set(), failed: new Set(), setup: [], errors: [],
-      scene: new Map(), stopsOf: [], cam: HOME, camOn: false, applied: -1, shown: -1, clockMs: 0, last: null, placed: null, carry: null, prepared: null, minText: Infinity, smallTag: Infinity, prepMs: 0,
+      scene: new Map(), stopsOf: [], cam: HOME, home: HOME, camOn: false, applied: -1, shown: -1, clockMs: 0, last: null, placed: null, carry: null, prepared: null, minText: Infinity, smallTag: Infinity, prepMs: 0,
     };
     compose(s);
     return s;
   };
 
   const reset = (s) => {
-    Object.assign(s, { scene: new Map(), stopsOf: [], errors: [], cam: HOME, camOn: false, applied: -1, shown: -1, clockMs: 0, last: null, placed: null, carry: null, prepared: null, minText: Infinity, smallTag: Infinity });
+    Object.assign(s, { scene: new Map(), stopsOf: [], errors: [], cam: HOME, home: HOME, camOn: false, applied: -1, shown: -1, clockMs: 0, last: null, placed: null, carry: null, prepared: null, minText: Infinity, smallTag: Infinity });
     compose(s);
   };
 
   const titleEntry = (s, i, title) => ({
     name: "#title", internal: true, T: 0.4, N: 1, step: i, startMs: s.clockMs, rec: kit.newRecord(),
-    fn: (g, t) => tags.label(g, title, 64, 64, INK, 34, "left", Math.min(1, t / 0.4), 600),
+    fn: (g, t) => tags.label(g, title, 64, 64, INK, TITLE_PX, "left", Math.min(1, t / 0.4), 600),
   });
 
   const plan = (s, i) => {
     const next = new Map(s.scene), born = new Set(), gone = [];
-    let T = 0.2, slide = false, look = null;
+    let T = 0.2, slide = false, look = null, home = s.home;
     const looks = [];
     const entry = (op, index) => ({ name: op.name, T: op.T, fn: op.fn, N: 1, step: i, index, startMs: s.clockMs, rec: kit.newRecord(), fit: undefined, ink: undefined, box: undefined });
     for (const [index, op] of s.steps[i].ops.entries()) {
       if (op.kind === "slide") {
-        next.clear(); born.clear(); slide = true;
+        next.clear(); born.clear(); slide = true; home = op.home;
         next.set("#title", titleEntry(s, i, op.title)); born.add("#title");
         if (op.fn) { next.set(op.name, entry(op, index)); born.add(op.name); }
       } else if (op.kind === "draw") {
@@ -245,7 +255,7 @@ Board.engine = (() => {
       T = Math.max(T, op.T || 0, op.kind === "remove" || op.kind === "clear" ? FADE_OUT : 0);
     }
     if (gone.length) T = Math.max(T, FADE_OUT);
-    return { next, born: [...born].filter((n) => next.has(n)), gone, T, slide, look, looks };
+    return { next, born: [...born].filter((n) => next.has(n)), gone, T, slide, look, looks, home };
   };
 
   const claim = (p) => {
@@ -458,10 +468,11 @@ Board.engine = (() => {
       return boxes.length ? pad(union(boxes), n) : null;
     };
     const camOn = s.camOn || !!p.look;
-    let goal = p.slide ? HOME : s.cam, T = p.T, span = CAM_T, resolve = null;
+    const { home } = p;
+    let goal = p.slide ? home : s.cam, T = p.T, span = CAM_T, resolve = null;
     if (camOn) {
       const all = fitOf([...p.next.keys()]), fresh = fitOf(p.born);
-      const fitAll = () => (sees(HOME, all, 0) ? HOME : fitCam(all, ZFIT, 1));
+      const fitAll = () => (sees(home, all, 0) ? home : fitCam(all, ZFIT, 1));
       let joinedNames = null;
       const joined = () => (joinedNames = joinedNames || [...p.born, ...touching(s, p)]);
       const named = (target) => {
@@ -490,7 +501,7 @@ Board.engine = (() => {
         if (validBox(look.box)) return fitCam(look.box, ZLOW, ZMAX);
         return fitAll();
       };
-      if (!all) goal = HOME;
+      if (!all) goal = home;
       else if (p.look) goal = resolve(p.look);
       else if (fresh && !sees(goal, fresh)) goal = fitAll().z >= ZMIN ? fitAll() : fitCam(fresh, ZFIT, ZMIN);
       if (p.look && p.look.T > 0) span = p.look.T;
@@ -498,7 +509,7 @@ Board.engine = (() => {
       const loose = strays(s, p, goal);
       const all = loose && fitOf(loose);
       if (all) {
-        goal = sees(HOME, all, 0) ? HOME : fitCam(all, ZFIT, 1);
+        goal = sees(home, all, 0) ? home : fitCam(all, ZFIT, 1);
         span = Math.max(CAM_T, p.T);
       }
     }
@@ -597,7 +608,7 @@ Board.engine = (() => {
         g.translate(640, 366);
         g.scale(cam.z, cam.z);
         g.translate(-cam.cx, -cam.cy);
-        setCam(cam);
+        setCam(cam, p.home.z);
         run.panning = a.goal !== a.from && t < a.span;
         try {
           const fade = Math.max(0, 1 - t / FADE_OUT);
@@ -661,6 +672,7 @@ Board.engine = (() => {
       return null;
     }
     s.scene = p.next;
+    s.home = p.home;
     s.stopsOf[i] = a.legs.map((l) => viewBox(l.goal));
     s.cam = a.goal;
     s.camOn = a.camOn;
@@ -806,7 +818,7 @@ Board.engine = (() => {
     return caps.finish({
       v: 1,
       step: Math.max(0, k),
-      size: { w: W, h: H },
+      size: { w: r1(W / s.home.z), h: r1(H / s.home.z) },
       view: viewBox(s.cam),
       views: s.stopsOf[k] || [viewBox(s.cam)],
       things,

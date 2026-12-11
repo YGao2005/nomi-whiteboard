@@ -260,6 +260,10 @@ test("route A: the cue starts the talker, the drawer draws the brief, and the qu
   expect(drawer.messages[0]?.content).toContain("You are the pen of Nomi");
   expect(drawer.messages[0]?.content).not.toContain("{{api}}");
   expect(drawer.messages[0]?.content).toContain("declare function slide(");
+  expect(drawer.messages[0]?.content).not.toContain("{{board}}");
+  expect(drawer.messages[0]?.content).toContain("The board is 1280 × 720");
+  expect(drawer.messages[0]?.content).toContain("You will place 2 things");
+  expect(drawer.messages[0]?.content).toContain("Leave generous space between things");
   expect(drawer.messages[1]?.content).toMatch(/^BRIEF:\n<brief frame="new" title="Two gears">/);
   await expect(page.locator("#app")).toHaveAttribute("data-frames", "1", { timeout: 30_000 });
   await expect.poll(() => asked(page), { timeout: 30_000 }).toBe(true);

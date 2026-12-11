@@ -1,6 +1,9 @@
 Synced from the Nomi repository, main at 0985cf77d plus the branch nomi-hackathon-b31-new-slides (d02210434), by scripts/sync-core.sh.
+vendor/board-runtime/ re-synced from Nomi main at 0b3132b01 (board text, labels and frames).
 
 vendor/board-runtime/  from apps/board-runtime/ (without test/)
 vendor/packs/          from packs/ (anatomy@2, health-icons@3, tabler@2), not changed by this sync
 vendor/schemas/        from schemas/board-canvas/ (the contract files)
 vendor/prompts/board-lesson/v17.md  from prompts/board-lesson/v17.md. The web lesson uses v17 (v16 plus a new slide for every KIND when PREVIOUS SLIDE cannot go on; K.picture; the gateway serves pictures at /demo/ai/picture).
+
+vendor/board-runtime/ then copied (the runtime step of scripts/sync-core.sh only) from the Nomi branch nomi-2770-board-frames (Nomi PRs #2778 and #2780): 28 px labels, an 18 px text floor, label placement, and slide frames up to 1920 x 1080. The wasm and the prompt were not synced again.
