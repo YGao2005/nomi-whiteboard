@@ -2,23 +2,11 @@
   "version": 1,
   "tools": [
     {
-      "id": "lock",
-      "name": "Lock",
-      "key": "Q",
-      "number": null,
-      "glyph": "lock-open",
-      "glyphOn": "lock",
-      "tray": false,
-      "tooltip": "Keep the tool after one use \u2014 Q"
-    },
-    {
       "id": "hand",
       "name": "Hand",
       "key": "H",
       "number": null,
       "glyph": "hand-stop",
-      "glyphOn": null,
-      "tray": false,
       "tooltip": "Hand \u2014 H"
     },
     {
@@ -27,8 +15,6 @@
       "key": "V",
       "number": "1",
       "glyph": "pointer",
-      "glyphOn": null,
-      "tray": false,
       "tooltip": "Selection \u2014 V or 1"
     },
     {
@@ -37,8 +23,6 @@
       "key": "R",
       "number": "2",
       "glyph": "square",
-      "glyphOn": null,
-      "tray": false,
       "tooltip": "Rectangle \u2014 R or 2"
     },
     {
@@ -47,8 +31,6 @@
       "key": "D",
       "number": "3",
       "glyph": "square-rotated",
-      "glyphOn": null,
-      "tray": false,
       "tooltip": "Diamond \u2014 D or 3"
     },
     {
@@ -57,8 +39,6 @@
       "key": "O",
       "number": "4",
       "glyph": "circle",
-      "glyphOn": null,
-      "tray": false,
       "tooltip": "Ellipse \u2014 O or 4"
     },
     {
@@ -67,8 +47,6 @@
       "key": "A",
       "number": "5",
       "glyph": "arrow-narrow-right",
-      "glyphOn": null,
-      "tray": false,
       "tooltip": "Arrow \u2014 A or 5"
     },
     {
@@ -77,8 +55,6 @@
       "key": "L",
       "number": "6",
       "glyph": "minus",
-      "glyphOn": null,
-      "tray": false,
       "tooltip": "Line \u2014 L or 6"
     },
     {
@@ -87,8 +63,6 @@
       "key": "P",
       "number": "7",
       "glyph": "pencil",
-      "glyphOn": null,
-      "tray": false,
       "tooltip": "Draw \u2014 P or 7"
     },
     {
@@ -97,19 +71,7 @@
       "key": "T",
       "number": "8",
       "glyph": "typography",
-      "glyphOn": null,
-      "tray": false,
       "tooltip": "Text \u2014 T or 8"
-    },
-    {
-      "id": "eraser",
-      "name": "Eraser",
-      "key": "E",
-      "number": "0",
-      "glyph": "eraser",
-      "glyphOn": null,
-      "tray": false,
-      "tooltip": "Eraser \u2014 E or 0"
     },
     {
       "id": "sticky",
@@ -117,9 +79,15 @@
       "key": "N",
       "number": null,
       "glyph": "note",
-      "glyphOn": null,
-      "tray": true,
       "tooltip": "Sticky note \u2014 N"
+    },
+    {
+      "id": "eraser",
+      "name": "Eraser",
+      "key": "E",
+      "number": "0",
+      "glyph": "eraser",
+      "tooltip": "Eraser \u2014 E or 0"
     }
   ]
 }

@@ -268,7 +268,6 @@ export const createShell = ({
     setChrome: (state) => {
       toolbar?.set({
         ...(state.tool === undefined ? {} : { tool: state.tool }),
-        ...(state.locked === undefined ? {} : { locked: state.locked }),
       });
       properties?.set({
         ...(state.tool === undefined ? {} : { tool: state.tool }),

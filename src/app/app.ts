@@ -194,7 +194,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let bar: LessonBar | null = null;
   const steps = createLessonSteps();
   let idleTool = "selection";
-  let locked = false;
   let begun = false;
   let ended = false;
   let stopped: ModelFailure | null = null;
@@ -222,11 +221,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     chrome: {
       keys: false,
       onTool: (id) => {
-        if (id === "lock") {
-          locked = !locked;
-          shell.setChrome({ locked });
-          return;
-        }
         if (id === "draw") mark("pen");
         useTool(id);
       },
@@ -328,7 +322,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     canRedo: false,
   });
   canvas.sketch.onMade = () => {
-    if (!locked) useTool("selection");
+    useTool("selection");
   };
   canvas.sketch.onSelect = (ids) => {
     shell.setChrome({ selected: ids.length, ...(canvas.sketch.selectedLook() ?? canvas.sketch.look) });
@@ -360,11 +354,6 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     const dock = shell.dock.state();
     if (/^[0-9]$/.test(event.key) && dock.questionOpen && Number(event.key) <= dock.options.length) return;
     event.preventDefault();
-    if (tool.id === "lock") {
-      locked = !locked;
-      shell.setChrome({ locked });
-      return;
-    }
     useTool(tool.id);
   });
   canvas.onUserMove = () => {

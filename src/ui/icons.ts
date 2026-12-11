@@ -123,8 +123,6 @@ export const ICON_FILES = {
   lessonPlay: "tabler/player-play",
   faceOff: "tabler/video-off",
   lost: "tabler/lifebuoy",
-  toolLock: "tabler/lock",
-  toolUnlock: "tabler/lock-open",
   toolHand: "tabler/hand-stop",
   toolSelect: "tabler/pointer",
   toolRectangle: "tabler/square",
