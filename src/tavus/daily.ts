@@ -1,3 +1,5 @@
+import type { DailyStartScreenShareFromStream } from "@daily-co/daily-js";
+
 export interface DailyOptions {
   audioSource: MediaStreamTrack | boolean;
   video: boolean;
@@ -8,6 +10,8 @@ export interface DailyPort {
   send(message: unknown): void;
   leave(): Promise<void>;
   setLocalAudio?(on: boolean): void;
+  startScreenShare?(stream: MediaStream): Promise<void>;
+  stopScreenShare?(): void;
   onMessage(fn: (data: unknown) => void): void;
   onTrack(fn: (kind: "video" | "audio", track: MediaStreamTrack) => void): void;
   onError(fn: (message: string) => void): void;
@@ -38,6 +42,14 @@ export const realDaily: DailyFactory = async ({ audioSource, video }) => {
     },
     setLocalAudio(on) {
       call.setLocalAudio(on);
+    },
+    startScreenShare(mediaStream) {
+      const share: DailyStartScreenShareFromStream = { mediaStream };
+      call.startScreenShare(share);
+      return Promise.resolve();
+    },
+    stopScreenShare() {
+      call.stopScreenShare();
     },
     async leave() {
       await call.leave().catch(() => undefined);

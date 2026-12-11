@@ -38,6 +38,7 @@ export class TavusCall {
   private palOn = false;
   private userOn = false;
   private present = false;
+  private sharing = false;
   private readonly unload = () => {
     void this.end("pagehide");
   };
@@ -153,6 +154,32 @@ export class TavusCall {
     this.mark(on ? "mic-on" : "mic-off");
   }
 
+  async shareBoard(stream: MediaStream): Promise<boolean> {
+    const port = this.port;
+    if (this.phase !== "live" || !port?.startScreenShare) return false;
+    try {
+      await port.startScreenShare(stream);
+    } catch (error) {
+      this.mark("board-share-failed", error instanceof Error ? error.message : String(error));
+      return false;
+    }
+    if (this.over()) return false;
+    this.sharing = true;
+    this.mark("board-share");
+    return true;
+  }
+
+  stopBoard(): void {
+    if (!this.sharing) return;
+    this.sharing = false;
+    try {
+      this.port?.stopScreenShare?.();
+    } catch {
+      this.mark("board-share-failed", "stop");
+    }
+    this.mark("board-share-stopped");
+  }
+
   interrupt(): boolean {
     const sent = this.send("conversation.interrupt");
     if (sent) this.mark("interrupt");
@@ -185,6 +212,7 @@ export class TavusCall {
     this.phase = "ended";
     this.endedAt = (this.options.now ?? (() => performance.now()))();
     this.mark("ending", this.endedBy ?? "");
+    this.stopBoard();
     const beaconed = id !== null && this.endedBy === "pagehide" && this.options.gateway.beacon?.(id) === true;
     if (beaconed) this.mark("beacon");
     await Promise.allSettled([

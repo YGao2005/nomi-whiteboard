@@ -18,6 +18,7 @@ import { Shelf } from "../pictures/shelf";
 import type { PictureSource } from "../pictures/source";
 import { WebPictures } from "../pictures/web-pictures";
 import { BrowserSpeaker } from "../tavus/browser-speaker";
+import { BoardShare, boardCanvas } from "../tavus/board-share";
 import { TavusCall } from "../tavus/call";
 import { realDaily, type DailyFactory } from "../tavus/daily";
 import { describeStartError } from "../tavus/errors";
@@ -71,6 +72,7 @@ export interface LessonAppOptions {
     hiddenMs?: number;
     idleMs?: number;
     micFirst?: boolean;
+    shareBoard?: boolean;
   };
   onNote?: (name: string, detail?: string) => void;
 }
@@ -485,6 +487,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       tavus.gateway ?? httpGateway({ url: gateway, code, talker: { cap: tavus.capSeconds ?? 120 } });
     const switcher = new FallbackSpeaker(new SilentSpeaker(), browser);
     speaker = switcher;
+    let boardShare: BoardShare | null = null;
     call = new TavusCall({
       gateway: tavusGateway,
       daily: tavus.daily ?? realDaily,
@@ -495,6 +498,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       },
       onEnd: (reason) => {
         mark("call-ended", reason);
+        boardShare?.stop();
         stopFace.hidden = true;
         face.clear();
         face.element.remove();
@@ -516,6 +520,17 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       return;
     }
     const live = call;
+    if (tavus.shareBoard !== false) {
+      const share = new BoardShare({
+        frame: () => boardCanvas(host.element),
+        ink: () => canvas.liveInk(),
+      });
+      boardShare = share;
+      share.start();
+      void live.shareBoard(share.stream()).then((started) => {
+        if (!started) share.stop();
+      });
+    }
     stopFace.hidden = false;
     faceSeconds.hidden = false;
     watch = new CallWatch(live, tavusGateway, {
