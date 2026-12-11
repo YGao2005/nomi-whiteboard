@@ -557,5 +557,5 @@
 }
 
 .nomi-dock:has(> .nomi-dock-back:not([hidden])) > .nomi-coach-tip {
-  bottom: calc(100% + 2 * var(--nomi-space-xs) + 32px);
+  display: none;
 }

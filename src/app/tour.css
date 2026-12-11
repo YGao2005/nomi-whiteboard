@@ -367,8 +367,7 @@
   margin-top: var(--nomi-space-s);
 }
 
-.end-actions:empty,
-.end-actions:has(> [hidden]:only-child) {
+.end-actions:empty {
   display: none;
 }
 

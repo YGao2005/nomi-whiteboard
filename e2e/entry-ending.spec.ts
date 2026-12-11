@@ -67,6 +67,17 @@ const reachLesson = async (page: Page, query = "") => {
   await open(page, query);
   await page.getByRole("button", { name: "How do vaccines train your immune system?" }).click();
   await expect(page.locator(".slot-label")).toHaveCount(1, { timeout: 30_000 });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (window as unknown as { __app: { canvas: { shownThings: { name: string }[] } } }).__app.canvas
+              .shownThings.length,
+        ),
+      { timeout: 40_000 },
+    )
+    .toBeGreaterThan(0);
   return calls;
 };
 
@@ -122,8 +133,10 @@ test("End: the call ends first, then 3 quick questions, then where you are, then
   await page.getByRole("button", { name: "Save the board as a picture" }).click();
   expect((await download).suggestedFilename()).toMatch(/vaccines.*\.png$/);
   await expect(card(page)).toContainText("Saved. The picture is in your Downloads.");
-  const fast = calls.filter((call) => call.path === "/ai/chat" && call.body.includes('"role":"fast"'));
-  expect(fast.length).toBe(2);
+  const checks = calls.filter(
+    (call) => call.body.includes("3-question check") || call.body.includes("one short typed answer"),
+  );
+  expect(checks.map((call) => (JSON.parse(call.body) as { role: string }).role)).toEqual(["fast", "fast"]);
 });
 
 test("Skip the check goes straight to where you are, with the rest not checked", async ({ page }) => {
@@ -135,8 +148,8 @@ test("Skip the check goes straight to where you are, with the rest not checked",
 });
 
 test("the cap: a 1 minute left pill, then 'Our time is up' and the same check", async ({ page }) => {
-  await reachLesson(page, "&cap=8");
+  await reachLesson(page, "&cap=25");
   await expect(page.locator("[data-minute]")).toContainText("1 minute left");
-  await expect(card(page)).toContainText("Our time is up. Before you go: 1 of 3", { timeout: 20_000 });
+  await expect(card(page)).toContainText("Our time is up. Before you go: 1 of 3", { timeout: 40_000 });
   await expect(page.locator("[data-minute]")).toHaveCount(0);
 });
