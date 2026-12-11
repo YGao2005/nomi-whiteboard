@@ -148,6 +148,7 @@ test("talking over Nomi with three real words stops it and the words are the per
   const lines = await played(page);
   expect(lines[0]).toBe(OPENING.length);
   expect(lines).not.toContain(SECOND.length);
+  expect((await dg.fetched()).some((call) => call.text === SECOND && call.aborted)).toBe(true);
 });
 
 test("Nomi's own words coming back through the mic never cut it, and its lines go on", async ({ page }) => {
