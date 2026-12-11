@@ -394,3 +394,15 @@ test("Nomi's drawn thing is selected, dragged and deleted as a whole; undo and r
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(() => inkIn(page, MOVED), { timeout: 40_000 }).toBeGreaterThan(200);
 });
+
+test("Zoom to selection fits the selected shape, not the whole slide", async ({ page }) => {
+  await open(page);
+  await tool(page, "Rectangle");
+  await drag(page, [600, 360], [680, 400]);
+  const before = Number(await page.locator(".viewport").getAttribute("data-zoom"));
+  await page.getByRole("button", { name: "Board menu" }).click();
+  await page.getByRole("menuitem", { name: "Zoom to selection" }).click();
+  await expect
+    .poll(async () => Number(await page.locator(".viewport").getAttribute("data-zoom")))
+    .toBeGreaterThan(before * 1.4);
+});

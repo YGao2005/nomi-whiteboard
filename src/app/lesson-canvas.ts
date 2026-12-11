@@ -5,7 +5,7 @@ import type { Arranged, Report, Slide, Stroke } from "../host/messages";
 import type { Cue, LessonBoard, SlideStage } from "../lesson/controller/ports";
 import type { Area, Move } from "../lesson/types";
 import { SketchBoard, type Change } from "../sketch/board";
-import { boxOfPoints, type Box, type Point, type Shape } from "../sketch/shapes";
+import { boundsOf, boxOfPoints, unionOf, type Box, type Point, type Shape } from "../sketch/shapes";
 import { SketchLayer } from "../sketch/layer";
 
 export const LABEL_H = 56;
@@ -639,6 +639,13 @@ export class LessonCanvas implements LessonBoard, SlideStage {
 
   private everything(onlyCurrent: boolean): Area {
     const current = this.shown === null ? undefined : this.slots.get(this.shown);
+    const chosen = unionOf(
+      this.sketch.selected.flatMap((id) => {
+        const shape = this.sketches.get(id);
+        return shape ? [boundsOf(shape)] : [];
+      }),
+    );
+    if (onlyCurrent && chosen) return chosen;
     if (onlyCurrent && current) return this.box(current.index);
     const last = Math.max(this.slots.size - 1, 0);
     return { x: 0, y: -LABEL_H, w: last * SLOT_W + BOARD_SIZE.w, h: BOARD_SIZE.h + LABEL_H };
