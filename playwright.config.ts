@@ -23,6 +23,7 @@ const moduleSpecs = [
   "lesson-wasm",
   "runtime",
   "tavus",
+  "tavus-notice",
   "tavus-relay",
   "tavus-words",
   "ui-bind",
