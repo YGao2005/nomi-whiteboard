@@ -10,6 +10,7 @@ const checkoutPort = (path: string): number =>
 const port = Number(process.env.E2E_PORT ?? checkoutPort(import.meta.dirname));
 
 const moduleSpecs = [
+  "board-share",
   "lesson-camera",
   "lesson-controller",
   "lesson-facade",

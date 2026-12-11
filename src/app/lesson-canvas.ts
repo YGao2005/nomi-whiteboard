@@ -304,6 +304,10 @@ export class LessonCanvas implements LessonBoard, SlideStage {
     };
   }
 
+  liveInk(): [number, number][][] {
+    return this.ink ? [this.ink.points] : [];
+  }
+
   submitInk(): void {
     const slot = this.shown === null ? undefined : this.slots.get(this.shown);
     if (slot) slot.sent = slot.strokes.length;
