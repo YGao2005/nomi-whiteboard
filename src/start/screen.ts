@@ -5,6 +5,7 @@ import { explainError, type Explained } from "./errors";
 import { CODE_KEY, MODE_KEY, type Chosen } from "./handoff";
 import { codeFrom } from "./link";
 import { checkInvite, checkKeys, type Probes } from "./probe";
+import { resetClock } from "./reset";
 
 export interface StartOptions {
   onReady: (choice: Chosen) => void;
@@ -38,7 +39,7 @@ const LINK_COPY = (): Record<
   },
   usedup: {
     title: "This invite is out of time for today",
-    text: "It works again tomorrow. Or ask the person who sent it for a new link.",
+    text: `It works again at ${resetClock()}. Or ask the person who sent it for a new link.`,
     paste: false,
   },
   off: {

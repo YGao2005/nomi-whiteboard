@@ -12,6 +12,7 @@ import { mountStart } from "../start/screen";
 import { installPictureServer } from "../pictures/shelf";
 import { GatewayPictures } from "../pictures/source";
 import { NO_FACE } from "../tavus/errors";
+import { gatewayStarts } from "../lesson/start";
 import { createFakeMic } from "../tavus/fake-mic";
 import { mountLesson, type VoiceMode } from "./app";
 
@@ -86,6 +87,9 @@ const launch = async (
     topic: params.get("topic") ?? choice?.topic ?? "How a cache speeds up reads",
     ...(own ? { transport: new DirectTransport(own.anthropic) } : {}),
     ...(pictures ? { pictures } : {}),
+    ...(inviteCode !== "" && !own && !replay
+      ? { starts: gatewayStarts({ url: gateway, code: inviteCode }) }
+      : {}),
     voice: replayName ? voiceOf(params.get("voice") ?? "none") : voice,
     ...(replay ? { replay } : {}),
     ...(media || faceOff ? { onboarding: { kind: "lesson" as const } } : {}),

@@ -1,14 +1,10 @@
 import type { ModelSink, ModelTransport } from "../lesson/transport";
 import type { ModelCall } from "../lesson/types";
+import { resetClock } from "../start/reset";
 import type { DockState } from "../ui/dock/lesson-dock";
 
-const clock = (at: Date): string => at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-
-const nextMidnightUtc = (now: Date): Date =>
-  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-
 export const demoLimitText = (resetAt?: number, now: Date = new Date()): string =>
-  `Your invite has used today's lessons. You can start again at ${clock(resetAt === undefined ? nextMidnightUtc(now) : new Date(resetAt))}.`;
+  `Your invite has used today's lessons. You can start again at ${resetClock(resetAt, now)}.`;
 
 export const describeModelFailure = (message: string, limit: boolean, resetAt?: number): string => {
   if (limit) return `${demoLimitText(resetAt)} Or ask the person who sent your invite.`;

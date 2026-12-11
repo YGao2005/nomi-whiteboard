@@ -204,15 +204,18 @@ export const endCard = (
   );
 };
 
-export const runEnding = async (ports: EndingPorts, capped: boolean): Promise<Mark[]> => {
+export const runEnding = async (ports: EndingPorts, stopped: string | null): Promise<Mark[]> => {
   const note = ports.note ?? (() => undefined);
-  const lead = capped ? "Our time is up. " : "";
+  if (stopped !== null) {
+    ports.show(endCard(ports, stopped, null));
+    return [];
+  }
   const controller = new AbortController();
   ports.show(
     el(
       "div",
       { class: "end-card", attrs: { "data-ending": "writing" } },
-      el("p", { class: "end-label", text: `${lead}Before you go: 3 quick questions` }),
+      el("p", { class: "end-label", text: "Before you go: 3 quick questions" }),
       el("p", { class: "end-sub", text: "Writing them from what we covered…" }),
     ),
   );
@@ -229,7 +232,7 @@ export const runEnding = async (ports: EndingPorts, capped: boolean): Promise<Ma
     : [];
   note("check-items", items.map((item) => item.kind).join(","));
   if (items.length === 0) {
-    ports.show(endCard(ports, capped ? "Our time is up" : "Session ended", null));
+    ports.show(endCard(ports, "Session ended", null));
     return [];
   }
   const marks: Mark[] = items.map(() => "none");
@@ -313,7 +316,7 @@ export const runEnding = async (ports: EndingPorts, capped: boolean): Promise<Ma
             "div",
             { class: "end-label" },
             el("span", {
-              text: `${index === 0 ? lead : ""}Before you go: ${(index + 1).toString()} of ${items.length.toString()}`,
+              text: `Before you go: ${(index + 1).toString()} of ${items.length.toString()}`,
             }),
             button("Skip the check", "ghost", () => {
               resolve("skip");

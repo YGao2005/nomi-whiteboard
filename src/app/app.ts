@@ -16,6 +16,7 @@ import {
 } from "../lesson/controller/controller";
 import type { Speaker } from "../lesson/controller/ports";
 import { GatewayTransport } from "../lesson/gateway";
+import type { Admission, LessonStarts } from "../lesson/start";
 import { facade } from "../lesson/brain";
 import { loadPromptAssets } from "../lesson/prompt";
 import { ReplayTransport, type ModelTransport } from "../lesson/transport";
@@ -54,7 +55,7 @@ import { createLessonSteps } from "../ui/shell/lesson-steps";
 import { createShell, type Shell } from "../ui/shell/shell";
 import { toolForKey } from "../ui/toolbar/catalog";
 import { BrowserEars, hasBrowserEars } from "./browser-ears";
-import { type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
+import { describeModelFailure, type ModelFailure, tapFailures, withoutUpgrade } from "./failure";
 import { coreChange } from "../sketch/core";
 import { gated, heldClock } from "./gated";
 import { startOnboarding, type Onboarding } from "./onboarding";
@@ -79,6 +80,7 @@ export interface LessonAppOptions {
   replay?: Fixtures;
   transport?: ModelTransport;
   pictures?: PictureSource;
+  starts?: LessonStarts;
   prompt?: PromptAssets;
   clock?: Clock;
   tavus?: {
@@ -203,6 +205,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
   let begun = false;
   let ended = false;
   let stopped: ModelFailure | null = null;
+  let admission: Promise<Admission> = Promise.resolve({ ok: true });
 
   const dockEvents = () => binding?.events;
 
@@ -518,7 +521,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
         },
         note: mark,
       },
-      false,
+      stopped?.limit ? stopped.text : null,
     ).then(() => {
       root.dataset["app"] = "ended";
     });
@@ -550,7 +553,9 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       ending();
       return;
     }
-    card.querySelector("h1")?.replaceChildren("Lesson ended");
+    card
+      .querySelector("h1")
+      ?.replaceChildren(stopped?.limit ? "Today's lessons are used up" : "Lesson ended");
     card.querySelector(".nomi-app-lede")?.replaceChildren(stopped?.text ?? "Thanks for learning with Nomi.");
     input.hidden = true;
     begin.textContent = "Start another lesson";
@@ -665,6 +670,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       audioSource: mic === "ok" ? (tavus.audioSource ?? true) : false,
       video,
     };
+    if (!(await admission).ok) return;
     if (tavus.route === "a") {
       await routeA(browser, { audioSource: media.audioSource, video: await video });
       return;
@@ -1111,6 +1117,7 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
     cover.hidden = true;
     progress.begin("board");
     if (options.notice) tell(options.notice);
+    admission = options.starts?.take() ?? Promise.resolve({ ok: true });
     try {
       mark("click:start");
       let chosen: () => void = () => undefined;
@@ -1125,6 +1132,18 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       const realClock = options.clock ?? new RealClock();
       const pictures = options.pictures ? await openPictures(options.pictures) : undefined;
       progress.done("board");
+      const admitted = await admission;
+      if (!admitted.ok) {
+        mark("start-refused", admitted.message.slice(0, 80));
+        stopped = {
+          text: describeModelFailure(admitted.message, admitted.limit, admitted.resetAt),
+          detail: admitted.message,
+          limit: admitted.limit,
+          ...(admitted.resetAt === undefined ? {} : { resetAt: admitted.resetAt }),
+        };
+        void endLesson();
+        return;
+      }
       await (options.tavus?.route === "a" ? joined : Promise.race([picked, joined]));
       const routeBTransport = (): ModelTransport => {
         const plain = new GatewayTransport({ url: gateway, code });
@@ -1185,8 +1204,11 @@ export const mountLesson = (options: LessonAppOptions): LessonApp => {
       const transport = tapFailures(gated(watched, gate), (failure) => {
         mark("model-failed", failure.detail.slice(0, 80));
         stopped = failure;
-        if (progress.over) tell(failure.text);
-        else progress.fail("plan", failure.text);
+        if (!progress.over) {
+          options.starts?.release();
+          progress.fail("plan", failure.text);
+        } else if (failure.limit && tour) void endLesson();
+        else tell(failure.text);
       });
       const clock = heldClock(realClock, gate);
       const wired = new LessonController({
